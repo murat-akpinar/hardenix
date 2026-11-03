@@ -27,6 +27,8 @@ Eleven defects, each reproduced and re-verified on the Ubuntu 24.04.4 and Rocky 
 --unapply deletes and restores only what backup.config_dirs covers, so anything the hardening wrote outside that list simply stayed applied. Only ubuntu-24.04.yml had the extended list; the other eight profiles still carried the original ~12 paths.
 - Make every command the tool prints actually runnable ([7a2c043](https://github.com/murat-akpinar/hardenix/commit/7a2c043cc10af3f49818224a6ad6a3b651a986a6))
 "Retry later with: sudo linuxharden.sh --install-lynis" never worked — the tool is not on $PATH. basename "$0" yields a bare linuxharden.sh whatever the invocation (measured: bash t.sh, ./t.sh and bash /tmp/t.sh all give "t.sh"), so every printed recovery command failed with command not found. It was used in 11 places, and inconsistently: one said "sudo bash", the other ten did not.
+- *(scan-cve)* Count debian/suse oval definitions and harden the cve layer ([53516b9](https://github.com/murat-akpinar/hardenix/commit/53516b9c972a213b71ccc9793553575cfdf0a7e4))
+- --scan-cve summary counted only class="patch" definitions (Ubuntu USN);   Debian and SUSE use class="vulnerability" and always reported 0 CVEs.   Debian carries the CVE only as <reference source="CVE">; SUSE's   Important/Moderate fold into High/Medium so the posture box counts them. - --fix-cve on apt lists updates via a dist-upgrade simulation; upgrade keeps   the new kernel ABI package back, so kernel fixes were never offered. - zypper exit 102/103 are informational, not failures; 103 re-runs the patch. - dnf: a failed updateinfo query is an error, not an empty "0 CVEs" report. - OVAL feed download is HTTPS-only and a broken decompress is never cached.
 
 ### 📚 Documentation
 
