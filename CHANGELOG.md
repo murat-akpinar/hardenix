@@ -20,6 +20,8 @@ One column per severity, each headed with its own count and carrying its own "‚Ä
 --scan always re-scanned, so seeing the previous result again cost a full run: 60 s on Ubuntu, minutes on Rocky. --last reprints the last posture box from disk in 0.02 s and runs no scan at all.
 - *(scan-cve)* List fixing advisories first and flag packages the feed cannot cover ([3bbdab6](https://github.com/murat-akpinar/hardenix/commit/3bbdab66f621604c9345757b0f0944c1f5ff05e8))
 On a live Ubuntu 24.04 GitLab server --scan-cve found 1427 CVEs in 42 USNs, 1302 of them in three kernel advisories: all 40 rows of the CVE list were kernel CVEs and OpenSSH, sudo, curl and Bind were hidden in "+1387 more".
+- *(scan-cve)* Report whether automatic security updates actually run ([cdbb41e](https://github.com/murat-akpinar/hardenix/commit/cdbb41e7b11999dff3033597e158124fd6675aa1))
+A live Ubuntu server had APT::Periodic::Unattended-Upgrade "1" and an enabled apt-daily-upgrade.timer, yet its unattended-upgrades stamp was 199 days old and 80 security updates were pending. "Enabled" in config said nothing.
 
 ### üêõ Bug Fixes
 
