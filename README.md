@@ -477,7 +477,10 @@ On Ubuntu/Debian an **advisory list** comes first — one line per update to
 install, worst first — because a single kernel advisory can carry 1000+ CVEs and
 would otherwise push every other package off the screen. Packages from outside
 the distro archive (Docker, GitLab, local `.deb`s) are named in a warning: the
-vendor feed does not know them, so neither does the scan.
+vendor feed does not know them, so neither does the scan. The scan ends with
+whether **automatic security updates** really run (unattended-upgrades /
+dnf-automatic): "enabled" in config is not enough — it warns when the last run is
+more than 7 days old.
 
 - The OVAL feed (`scap.oval_url` in the profile) is downloaded, decompressed with
   Python (no `bzip2`/`gzip` binary needed), and cached for 24h.

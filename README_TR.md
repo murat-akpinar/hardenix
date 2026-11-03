@@ -469,7 +469,9 @@ Ubuntu/Debian'da önce bir **advisory listesi** gelir — kurulacak her güncell
 tek satır, en kötüsü önce — çünkü tek bir kernel advisory'si 1000+ CVE taşıyıp diğer
 tüm paketleri ekrandan itebilir. Dağıtım arşivi dışından gelen paketler (Docker,
 GitLab, yerel `.deb`) bir uyarıda listelenir: vendor feed'i onları bilmez, tarama
-da bilemez.
+da bilemez. Tarama, **otomatik güvenlik güncellemelerinin** (unattended-upgrades /
+dnf-automatic) gerçekten çalışıp çalışmadığıyla biter: config'te "açık" olması
+yetmez — son çalışma 7 günden eskiyse uyarır.
 
 - OVAL feed'i (profildeki `scap.oval_url`) indirilir, Python ile açılır (`bzip2`/`gzip`
   binary'sine gerek yok) ve 24 saat önbelleğe alınır.

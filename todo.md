@@ -784,9 +784,13 @@ OpenSSH, sudo, curl, Bind "+1387 more" içinde kayboluyordu.
       back" bırakıyordu; `dist-upgrade -s` + `install --only-upgrade`
       `linux-image-6.8.0-147-generic`'i kuruyor (v1.5.1 düzeltmesi).
 - [ ] dnf karşılığı (üçüncü parti repo'dan gelen paketler, `@epel`/`@docker-ce-stable`).
-- [ ] `unattended-upgrades` açık (`Unattended-Upgrade "1"`) ama log Ağustos'tan beri
-      boş, 80 güvenlik paketi bekliyor → `--scan` "otomatik güncelleme açık ama
-      çalışmıyor" raporlamalı.
+      Bekliyor: vendor repo ID'leri distro başına farklı (`baseos`/`appstream`,
+      `rhel-9-for-…-rpms`, `fedora`/`updates`); gerçek dnf kutusu olmadan yazılırsa
+      yanlış alarm üretir.
+- [x] `unattended-upgrades` açık (`Unattended-Upgrade "1"`) ama stamp 2026-04-18'de
+      kalmış, 80 güvenlik paketi bekliyor → `report_auto_updates()` (v1.7.0).
+      Sunucuda doğrulandı: "enabled … but last ran 2026-04-18 (199 days ago)".
+      dnf-automatic yolu yalnız stub'la test edildi (dnf kutusu yok).
 
 ### Bulgular (kalıcı, davranışı etkiler)
 

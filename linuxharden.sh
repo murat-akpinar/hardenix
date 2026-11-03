@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.6.0"
+readonly SCRIPT_VERSION="1.7.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -2150,6 +2150,61 @@ run_scan_cve() {
         dnf|yum) scan_cve_dnf ;;     # RHEL family → native errata
         *)       scan_cve_oval ;;    # apt-get / zypper → OVAL feed
     esac
+    report_auto_updates
+}
+
+# Say whether the distro's automatic security updates actually run. "Enabled"
+# in config is not enough: a box can be set up for unattended-upgrades and not
+# have applied anything for months (seen on a live server: stamp 199 days old).
+report_auto_updates() {
+    local on=false last=0 what=""
+    case "$PKG_MANAGER" in
+        apt-get)
+            what="unattended-upgrades"
+            if dpkg-query -W -f='${db:Status-Abbrev}' unattended-upgrades 2>/dev/null | grep -q '^ii'; then
+                local uu
+                uu=$(apt-config dump 2>/dev/null \
+                     | sed -n 's/^APT::Periodic::Unattended-Upgrade "\(.*\)";$/\1/p' | tail -1)
+                [[ -n "$uu" && "$uu" != "0" ]] && on=true || true
+            fi
+            local stamp=/var/lib/apt/periodic/unattended-upgrades-stamp
+            [[ -f "$stamp" ]] && last=$(stat -c %Y "$stamp" 2>/dev/null || echo 0) || true
+            ;;
+        dnf|yum)
+            what="dnf-automatic"
+            local t ts
+            for t in dnf-automatic-install.timer dnf-automatic.timer; do
+                systemctl is-enabled -q "$t" 2>/dev/null || continue
+                on=true; what="$t"
+                # The plain timer only downloads unless automatic.conf says apply.
+                if [[ "$t" == dnf-automatic.timer ]] \
+                   && ! grep -qiE '^\s*apply_updates\s*=\s*(yes|true|1)\s*$' /etc/dnf/automatic.conf 2>/dev/null; then
+                    on=false; what="$t downloads only, apply_updates = no"
+                fi
+                ts=$(systemctl show "$t" -p LastTriggerUSec --value 2>/dev/null || true)
+                [[ -n "$ts" && "$ts" != "n/a" ]] && last=$(date -d "$ts" +%s 2>/dev/null || echo 0) || true
+                break
+            done
+            ;;
+        *) return 0 ;;
+    esac
+
+    log_gap
+    if [[ "$on" != true ]]; then
+        log_warn "Automatic security updates are off (${what}) — patching relies on someone running --fix-cve."
+        return 0
+    fi
+    if [[ "$last" -eq 0 ]]; then
+        log_warn "Automatic security updates are enabled (${what}) but have never run."
+        return 0
+    fi
+    local days=$(( ( $(date +%s) - last ) / 86400 ))
+    local when; when=$(date -d "@$last" '+%Y-%m-%d')
+    if [[ "$days" -gt 7 ]]; then
+        log_warn "Automatic security updates are enabled (${what}) but last ran ${when} (${days} days ago) — they are not working."
+    else
+        log_info "Automatic security updates: on (${what}), last run ${when}."
+    fi
 }
 
 # ── Lynis Audit (second-opinion engine) ─────────────────────────────────────────

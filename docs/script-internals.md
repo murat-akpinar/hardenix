@@ -238,6 +238,15 @@ then names installed packages that no `Origin: Ubuntu|Debian` list in
 `/var/lib/apt/lists/` ships — read from apt's own files, no network — because the
 vendor feed cannot cover them.
 
+`report_auto_updates()` closes every `--scan-cve`: apt checks that
+`unattended-upgrades` is installed, `APT::Periodic::Unattended-Upgrade` is not
+`0` (`apt-config dump`), and dates the last run from
+`/var/lib/apt/periodic/unattended-upgrades-stamp`; dnf looks for an enabled
+`dnf-automatic-install.timer` or `dnf-automatic.timer` (the latter counts only
+with `apply_updates = yes`) and dates it from `LastTriggerUSec`. Off, never run,
+or last run > 7 days ago → `log_warn`. zypper: no standard mechanism, nothing
+printed.
+
 ### `--fix-cve` (`run_fix_cve()`)
 
 `security_updates()` lists pending *security-only* updates per package manager
