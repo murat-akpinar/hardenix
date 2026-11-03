@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.5.0"
+readonly SCRIPT_VERSION="1.5.1"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1802,9 +1802,9 @@ download_oval_feed() {
     local tmp; tmp="${out}.download"
     log_info "Downloading OVAL feed..."
     if command -v curl &>/dev/null; then
-        curl -fsSL --retry 2 "$url" -o "$tmp" || { log_error "Feed download failed: $url"; return 1; }
+        curl -fsSL --proto '=https' --proto-redir '=https' --retry 2 "$url" -o "$tmp" || { log_error "Feed download failed: $url"; return 1; }
     elif command -v wget &>/dev/null; then
-        wget -q "$url" -O "$tmp" || { log_error "Feed download failed: $url"; return 1; }
+        wget -q --https-only "$url" -O "$tmp" || { log_error "Feed download failed: $url"; return 1; }
     else
         log_error "Neither curl nor wget available to fetch the OVAL feed."; return 1
     fi
@@ -1813,7 +1813,9 @@ download_oval_feed() {
     case "$url" in
         *.bz2|*.gz)
             local mod="bz2"; [[ "$url" == *.gz ]] && mod="gzip"
-            if ! python3 - "$tmp" "$out" "$mod" <<'PYEOF'
+            # Decompress beside the target and rename: a half-written feed must
+            # never be picked up as a "fresh" cache on the next run.
+            if ! python3 - "$tmp" "${out}.part" "$mod" <<'PYEOF'
 import sys, bz2, gzip
 src, dst, mod = sys.argv[1], sys.argv[2], sys.argv[3]
 op = bz2.open if mod == "bz2" else gzip.open
@@ -1822,8 +1824,10 @@ with op(src, "rb") as fi, open(dst, "wb") as fo:
         fo.write(chunk)
 PYEOF
             then
+                rm -f "$tmp" "${out}.part"
                 log_error "Failed to decompress feed (corrupt download?)"; return 1
             fi
+            mv "${out}.part" "$out"
             rm -f "$tmp"
             ;;
         *) mv "$tmp" "$out" ;;
@@ -1868,10 +1872,11 @@ adv_count = 0
 for ev, el in ET.iterparse(feed_f, ('end',)):
     if lname(el.tag) != 'definition':
         continue
-    # Only real vulnerability advisories — skip the 'inventory' (is-OS-installed) def.
-    if el.get('id') in vuln and el.get('class') == 'patch':
+    # Ubuntu/Debian DSA defs are class="patch", Debian/SUSE per-CVE defs are
+    # class="vulnerability"; skip the 'inventory' (is-OS-installed) def.
+    if el.get('id') in vuln and el.get('class') in ('patch', 'vulnerability'):
         adv_count += 1
-        title, adv_sev, found = '', 'Untriaged', []
+        title, adv_sev, found, refs = '', 'Untriaged', [], []
         for sub in el.iter():
             ln = lname(sub.tag)
             if ln == 'title' and sub.text and not title: title = sub.text.strip()
@@ -1881,8 +1886,13 @@ for ev, el in ET.iterparse(feed_f, ('end',)):
                 if m:
                     sev = (sub.get('cvss_severity') or sub.get('priority') or '').title()
                     found.append((m.group(), sev))
-        for cid, sev in found:
+            elif ln == 'reference' and sub.get('source') == 'CVE':
+                m = re.search(r'CVE-\d{4}-\d+', sub.get('ref_id') or '')
+                if m: refs.append((m.group(), ''))
+        # Debian has no <cve> elements — the CVE only appears as a reference.
+        for cid, sev in (found or refs):
             s = sev or adv_sev
+            s = {'Important': 'High', 'Moderate': 'Medium'}.get(s, s)  # SUSE scale
             # keep the most severe rating + first USN seen for each CVE
             if cid not in cve_map or rk(s) < rk(cve_map[cid][0]):
                 cve_map[cid] = [s, title]
@@ -1909,7 +1919,7 @@ if items and not combined:
     print(f"\n  {B}Vulnerable CVEs:{NC}")
     for cid, (s, t) in items[:LIMIT]:
         col = R if s in ('Critical','High') else (Y if s == 'Medium' else NC)
-        u = re.search(r'USN-[0-9-]+', t or '')
+        u = re.search(r'(USN|DSA|DLA)-[0-9-]+', t or '')
         print(f"    {col}{(s or 'Unknown'):<9}{NC} {cid:<18} {u.group() if u else ''}")
     if len(items) > LIMIT:
         print(f"    … (+{len(items) - LIMIT} more — full list in the HTML report)")
@@ -2006,13 +2016,17 @@ scan_cve_dnf() {
 
     log_detail "Source : ${pm} updateinfo (vendor errata)"
     log_gap
-    local pid
+    local pid rc=0
     "$pm" -q updateinfo list cves --security >"$report" 2>/dev/null &
     pid=$!
     _spin "$pid" "Querying security advisories..."
-    wait "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || rc=$?
 
-    [[ -f "$report" ]] || { log_error "CVE scan produced no output."; exit 1; }
+    # A failed query leaves an empty report, which would read as "0 CVEs".
+    if [[ $rc -ne 0 ]]; then
+        log_error "${pm} updateinfo failed (exit $rc) — repo metadata unreachable?"
+        exit 1
+    fi
     log_detail "Report : $report"
     stat_put cve_report "$report"
     print_cve_summary_dnf "$report" "$(cve_list_budget)"
@@ -2227,7 +2241,9 @@ run_scan_full() {
 security_updates() {
     case "$PKG_MANAGER" in
         apt-get)
-            apt-get -s upgrade 2>/dev/null \
+            # dist-upgrade, not upgrade: a kernel fix installs a new ABI package,
+            # which `upgrade` keeps back — kernel CVEs would never be listed.
+            apt-get -s dist-upgrade 2>/dev/null \
                 | awk '/^Inst/ && /[Ss]ecurity/ {print $2}'
             ;;
         dnf|yum)
@@ -2307,7 +2323,15 @@ run_fix_cve() {
             # shellcheck disable=SC2068
             DEBIAN_FRONTEND=noninteractive apt-get install -y --only-upgrade ${pkgs[@]} || rc=$? ;;
         dnf|yum) "$PKG_MANAGER" upgrade -y --security || rc=$? ;;
-        zypper)  zypper patch -y --category security || rc=$? ;;
+        zypper)
+            zypper patch -y --category security || rc=$?
+            # 103: the package manager itself was patched — run again.
+            if [[ $rc -eq 103 ]]; then
+                rc=0; zypper patch -y --category security || rc=$?
+            fi
+            # 102: success, reboot needed (reboot_pending_reason reports it).
+            [[ $rc -eq 102 ]] && rc=0 || true
+            ;;
     esac
 
     echo ""

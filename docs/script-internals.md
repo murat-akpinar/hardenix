@@ -223,17 +223,26 @@ Two engines, chosen by package manager:
 The OVAL path (`scan_cve_oval()`): feed is downloaded with curl/wget, decompressed
 by **python3** (`bz2`/`gzip` modules — no external binaries), cached under
 `./reports/oval-feed/` and reused if younger than 24 h — `--refresh-feed` skips
-the cache. Results are summarized
+the cache. Downloads are HTTPS-only (redirects included) and the decompressed feed
+is renamed into place, so a broken download is never cached. Ubuntu defines one
+`class="patch"` per USN; Debian and SUSE define one `class="vulnerability"` per
+CVE (Debian carries the CVE only as a `<reference source="CVE">`, SUSE's
+Important/Moderate are folded into High/Medium) — the summary reads both. On dnf,
+a failed `updateinfo` query is an error, not an empty "0 CVEs" report. Results
+are summarized
 **CVE-centric** (severity-grouped; the advisory/USN shown as the fix reference),
 full detail in `cve_<ts>.html`.
 
 ### `--fix-cve` (`run_fix_cve()`)
 
 `security_updates()` lists pending *security-only* updates per package manager
-(apt simulation grep, `dnf updateinfo list security`, `zypper list-patches
---category security`; Arch has no security channel → unsupported). Installs only
-those, then recommends re-running `--scan-cve` to verify. The scan→fix→rescan loop
-is the intended usage.
+(`apt-get -s dist-upgrade` grep — `dist-upgrade`, because a kernel fix installs a
+new ABI package that `upgrade` keeps back; `dnf updateinfo list security`;
+`zypper list-patches --category security`; Arch has no security channel →
+unsupported). Installs only those, then recommends re-running `--scan-cve` to
+verify. The scan→fix→rescan loop is the intended usage. zypper's informational
+exit codes are not failures: `103` (zypper patched itself) triggers a second
+`zypper patch`, `102` is success with a reboot pending.
 
 ### `--install` / `--install-openscap` / `--install-lynis` / `--uninstall`
 

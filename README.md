@@ -476,7 +476,8 @@ only as the advisory that ships the fix. The full list is in the HTML report.
 
 - The OVAL feed (`scap.oval_url` in the profile) is downloaded, decompressed with
   Python (no `bzip2`/`gzip` binary needed), and cached for 24h.
-- `--fix-cve` then installs only the available **security** updates; re-run
+- `--fix-cve` then installs only the available **security** updates (kernel
+  included); re-run
   `--scan-cve` to confirm they're cleared.
 - **A kernel fix is not live until you reboot.** `--fix-cve` says so explicitly
   when the machine is still running an older kernel than the one it just

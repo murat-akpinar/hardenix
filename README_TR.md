@@ -468,7 +468,7 @@ advisory referansı olarak gösterilir. Tam liste HTML raporda.
 
 - OVAL feed'i (profildeki `scap.oval_url`) indirilir, Python ile açılır (`bzip2`/`gzip`
   binary'sine gerek yok) ve 24 saat önbelleğe alınır.
-- `--fix-cve` yalnızca mevcut **güvenlik** güncellemelerini kurar; `--scan-cve`'yi
+- `--fix-cve` yalnızca mevcut **güvenlik** güncellemelerini kurar (kernel dahil); `--scan-cve`'yi
   tekrar çalıştırarak temizlendiğini doğrula.
 - **Çekirdek yaması reboot'a kadar devrede değildir.** Makine yeni kurduğu
   çekirdekten eskisiyle çalışmaya devam ediyorsa `--fix-cve` bunu açıkça söyler —

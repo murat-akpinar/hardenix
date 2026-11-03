@@ -750,6 +750,24 @@ eski:  linuxharden.sh --help                      → command not found
 yapıştırıldığında çalışmalı; kendine referans `$SELF_CMD`, paket yöneticisi
 komutları `$PKG_MANAGER` üzerinden ya da onu test etmiş bir dalın içinden.
 
+### CVE katmanı düzeltmeleri — v1.5.1 ✅ (2026-11-03)
+
+- [x] Debian/SUSE `--scan-cve` özeti her zaman **0 CVE** gösteriyordu: yalnız
+      `class="patch"` (Ubuntu USN) sayılıyordu; Debian/SUSE `class="vulnerability"`,
+      Debian'da CVE yalnız `<reference source="CVE">` içinde. Gerçek bookworm /
+      Leap 15.6 / noble feed'leri + sentetik results ile doğrulandı: Debian 0→1033,
+      SUSE 0→60, Ubuntu çıktısı ve posture istatistikleri birebir aynı.
+- [x] apt'de kernel güvenlik güncellemesi `--fix-cve` listesine girmiyordu
+      (`apt-get -s upgrade` yeni ABI paketini "kept back" bırakır) → `dist-upgrade -s`.
+- [x] zypper `102` (reboot gerekli) / `103` (zypper kendini yamaladı) "failed"
+      sayılıyordu → bilgi kodu; 103'te ikinci `zypper patch`.
+- [x] dnf `updateinfo` hatası boş rapor = "0 CVE" görünüyordu → hata.
+- [x] OVAL feed: yalnız HTTPS (redirect dahil); yarım açılan feed 24 saat cache'te
+      kalmıyor.
+- [ ] **VM doğrulaması bekliyor:** Ubuntu 24.04'te bekleyen kernel güncellemesiyle
+      `--fix-cve` → yeni kernel kuruluyor mu (`--only-upgrade` metapaketin yeni
+      bağımlılığını çekiyor mu); Debian 12 / Leap 15.6'da gerçek `--scan-cve`.
+
 ### Bulgular (kalıcı, davranışı etkiler)
 
 - **Mask sırası:** boş sistemi hardenleyip **sonra** nginx/apache kurarsan servis maskeli
