@@ -18,6 +18,8 @@ Two things a remote operator could not see.
 One column per severity, each headed with its own count and carrying its own "… +N more", so the box height stops following whichever severity dominates — medium is routinely 75% of every failure, and a flat list spends all its rows there before reaching anything else.
 - Add --last, move reports to a fixed path, add --with-epel ([96de285](https://github.com/murat-akpinar/hardenix/commit/96de28508ffbc6b270fa6fe1b539cb7b8c68ceb3))
 --scan always re-scanned, so seeing the previous result again cost a full run: 60 s on Ubuntu, minutes on Rocky. --last reprints the last posture box from disk in 0.02 s and runs no scan at all.
+- *(scan-cve)* List fixing advisories first and flag packages the feed cannot cover ([3bbdab6](https://github.com/murat-akpinar/hardenix/commit/3bbdab66f621604c9345757b0f0944c1f5ff05e8))
+On a live Ubuntu 24.04 GitLab server --scan-cve found 1427 CVEs in 42 USNs, 1302 of them in three kernel advisories: all 40 rows of the CVE list were kernel CVEs and OpenSSH, sudo, curl and Bind were hidden in "+1387 more".
 
 ### 🐛 Bug Fixes
 
