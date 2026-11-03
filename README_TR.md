@@ -465,6 +465,11 @@ sudo ./linuxharden.sh --scan-cve
 
 Liste **CVE-merkezlidir** (herkes CVE ile arar); USN yalnızca düzeltmeyi getiren
 advisory referansı olarak gösterilir. Tam liste HTML raporda.
+Ubuntu/Debian'da önce bir **advisory listesi** gelir — kurulacak her güncelleme için
+tek satır, en kötüsü önce — çünkü tek bir kernel advisory'si 1000+ CVE taşıyıp diğer
+tüm paketleri ekrandan itebilir. Dağıtım arşivi dışından gelen paketler (Docker,
+GitLab, yerel `.deb`) bir uyarıda listelenir: vendor feed'i onları bilmez, tarama
+da bilemez.
 
 - OVAL feed'i (profildeki `scap.oval_url`) indirilir, Python ile açılır (`bzip2`/`gzip`
   binary'sine gerek yok) ve 24 saat önbelleğe alınır.

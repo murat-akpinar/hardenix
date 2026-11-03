@@ -473,6 +473,11 @@ sudo ./linuxharden.sh --scan-cve
 
 The listing is **CVE-centric** (that's what people search for); the USN is shown
 only as the advisory that ships the fix. The full list is in the HTML report.
+On Ubuntu/Debian an **advisory list** comes first — one line per update to
+install, worst first — because a single kernel advisory can carry 1000+ CVEs and
+would otherwise push every other package off the screen. Packages from outside
+the distro archive (Docker, GitLab, local `.deb`s) are named in a warning: the
+vendor feed does not know them, so neither does the scan.
 
 - The OVAL feed (`scap.oval_url` in the profile) is downloaded, decompressed with
   Python (no `bzip2`/`gzip` binary needed), and cached for 24h.

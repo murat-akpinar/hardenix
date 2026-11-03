@@ -231,7 +231,12 @@ Important/Moderate are folded into High/Medium) — the summary reads both. On d
 a failed `updateinfo` query is an error, not an empty "0 CVEs" report. Results
 are summarized
 **CVE-centric** (severity-grouped; the advisory/USN shown as the fix reference),
-full detail in `cve_<ts>.html`.
+full detail in `cve_<ts>.html`. `class="patch"` advisories (USN/DSA) are listed
+first, one row each (worst severity, CVE count), capped at 10 rows on a terminal:
+a kernel USN alone can fill the whole CVE budget. On apt, `third_party_packages()`
+then names installed packages that no `Origin: Ubuntu|Debian` list in
+`/var/lib/apt/lists/` ships — read from apt's own files, no network — because the
+vendor feed cannot cover them.
 
 ### `--fix-cve` (`run_fix_cve()`)
 

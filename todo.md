@@ -768,6 +768,26 @@ komutları `$PKG_MANAGER` üzerinden ya da onu test etmiş bir dalın içinden.
       `--fix-cve` → yeni kernel kuruluyor mu (`--only-upgrade` metapaketin yeni
       bağımlılığını çekiyor mu); Debian 12 / Leap 15.6'da gerçek `--scan-cve`.
 
+### CVE çıktısı: advisory listesi + kapsam dışı paketler — v1.6.0 ✅ (2026-11-03)
+
+Canlı Ubuntu 24.04 GitLab sunucusunda (192.168.1.151) `--scan-cve`: 1427 CVE / 42 USN,
+**1302'si 3 kernel USN'inde**. CVE listesinin ilk 40 satırının tamamı kernel'di;
+OpenSSH, sudo, curl, Bind "+1387 more" içinde kayboluyordu.
+
+- [x] Advisory listesi CVE listesinden önce (USN/DSA başına tek satır, en kötü önce,
+      terminalde en çok 10 satır). Doğrulandı: TTY'de 10 + "+32 more", pipe'ta 42 satır
+      = kutudaki "Fixing advisories".
+- [x] Dağıtım arşivi dışı paket uyarısı (`third_party_packages()`, apt list
+      dosyalarındaki `Origin:`). Doğrulandı: 7 paket (docker-*, containerd.io,
+      gitlab-ce) — `pro security-status` ile aynı sayı.
+- [x] Aynı kutuda `apt-get -s` ile doğrulandı: eski `upgrade -s` kernel'i "kept
+      back" bırakıyordu; `dist-upgrade -s` + `install --only-upgrade`
+      `linux-image-6.8.0-147-generic`'i kuruyor (v1.5.1 düzeltmesi).
+- [ ] dnf karşılığı (üçüncü parti repo'dan gelen paketler, `@epel`/`@docker-ce-stable`).
+- [ ] `unattended-upgrades` açık (`Unattended-Upgrade "1"`) ama log Ağustos'tan beri
+      boş, 80 güvenlik paketi bekliyor → `--scan` "otomatik güncelleme açık ama
+      çalışmıyor" raporlamalı.
+
 ### Bulgular (kalıcı, davranışı etkiler)
 
 - **Mask sırası:** boş sistemi hardenleyip **sonra** nginx/apache kurarsan servis maskeli

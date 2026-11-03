@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.5.1"
+readonly SCRIPT_VERSION="1.6.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1868,6 +1868,7 @@ rank = {'Critical':0,'High':1,'Medium':2,'Low':3,'Negligible':4,'Untriaged':5,''
 def rk(s): return rank.get(s, 9)
 
 cve_map = {}     # CVE-id -> [severity, fixing USN title]
+adv_rows = []    # (worst severity, CVE count, title) per advisory (class="patch")
 adv_count = 0
 for ev, el in ET.iterparse(feed_f, ('end',)):
     if lname(el.tag) != 'definition':
@@ -1890,12 +1891,17 @@ for ev, el in ET.iterparse(feed_f, ('end',)):
                 m = re.search(r'CVE-\d{4}-\d+', sub.get('ref_id') or '')
                 if m: refs.append((m.group(), ''))
         # Debian has no <cve> elements — the CVE only appears as a reference.
+        worst, ids = '', set()
         for cid, sev in (found or refs):
             s = sev or adv_sev
             s = {'Important': 'High', 'Moderate': 'Medium'}.get(s, s)  # SUSE scale
+            ids.add(cid)
+            if not worst or rk(s) < rk(worst): worst = s
             # keep the most severe rating + first USN seen for each CVE
             if cid not in cve_map or rk(s) < rk(cve_map[cid][0]):
                 cve_map[cid] = [s, title]
+        if el.get('class') == 'patch':
+            adv_rows.append((worst or adv_sev, len(ids), title))
     el.clear()
 
 sev_count = {}
@@ -1915,6 +1921,21 @@ if stats_f:
             sf.write(f"{key}={sev_count.get(label, 0)}\n")
 
 LIMIT = budget if budget else 40
+
+# One kernel advisory can carry 1000+ CVEs and push every other package off the
+# CVE list, so show the advisories first: one line per package to update.
+if adv_rows and not combined:
+    adv_rows.sort(key=lambda r: (rk(r[0]), -r[1], r[2]))
+    ADV = len(adv_rows) if not budget else min(len(adv_rows), 10, max(3, LIMIT // 2))
+    print(f"\n  {B}Fixing advisories (worst first):{NC}")
+    for s, n, t in adv_rows[:ADV]:
+        col = R if s in ('Critical','High') else (Y if s == 'Medium' else NC)
+        print(f"    {col}{(s or 'Unknown'):<9}{NC} {n:>5} CVE  {t[:60]}")
+    if len(adv_rows) > ADV:
+        print(f"    … (+{len(adv_rows) - ADV} more advisories)")
+    if budget:
+        LIMIT = max(3, LIMIT - ADV - 3)
+
 if items and not combined:
     print(f"\n  {B}Vulnerable CVEs:{NC}")
     for cid, (s, t) in items[:LIMIT]:
@@ -2066,6 +2087,46 @@ scan_cve_oval() {
     log_detail "HTML report: $report"
 
     print_cve_summary "$results" "$feed" "$(cve_list_budget)"
+
+    if [[ "$PKG_MANAGER" == "apt-get" ]]; then
+        local third; mapfile -t third < <(third_party_packages)
+        if [[ ${#third[@]} -gt 0 ]]; then
+            log_warn "${#third[@]} installed package(s) come from outside the distro archive — this CVE scan does not cover them:"
+            echo "    $(printf '%s ' "${third[@]:0:12}")$([[ ${#third[@]} -gt 12 ]] && echo "… (+$(( ${#third[@]} - 12 )))" || true)"
+        fi
+    fi
+}
+
+# Installed packages no Ubuntu/Debian repo ships (Docker, GitLab, local .debs).
+# The vendor OVAL feed knows nothing about them, so the CVE scan cannot either.
+# Reads apt's own list files — no network, nothing written.
+third_party_packages() {
+    python3 - <<'PYEOF' 2>/dev/null || true
+import glob, gzip, os, re, subprocess
+L = '/var/lib/apt/lists/'
+rel = {}
+for f in glob.glob(L + '*InRelease') + glob.glob(L + '*_Release'):
+    m = re.search(r'^Origin:\s*(.+)$', open(f, errors='replace').read(), re.M)
+    rel[re.sub(r'_?(In)?Release$', '', os.path.basename(f))] = m.group(1) if m else ''
+distro = set()
+for f in glob.glob(L + '*_Packages') + glob.glob(L + '*_Packages.gz'):
+    name = os.path.basename(f)
+    pre = max((p for p in rel if name.startswith(p)), key=len, default=None)
+    if pre is None or not re.match(r'(Ubuntu|Debian)', rel[pre]):
+        continue
+    op = gzip.open if f.endswith('.gz') else open
+    with op(f, 'rt', errors='replace') as fh:
+        distro.update(l[9:].strip() for l in fh if l.startswith('Package: '))
+if not distro:
+    raise SystemExit   # can't tell — say nothing rather than flag everything
+out = subprocess.run(['dpkg-query', '-W', '-f', '${db:Status-Abbrev} ${Package}\n'],
+                     capture_output=True, text=True).stdout
+for line in out.splitlines():
+    st, _, pkg = line.partition(' ')
+    pkg = pkg.strip()
+    if st.startswith('ii') and pkg not in distro:
+        print(pkg)
+PYEOF
 }
 
 # How many CVE rows the listing may print. 0 = unlimited (pipe, --full).
