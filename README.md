@@ -477,7 +477,9 @@ On Ubuntu/Debian an **advisory list** comes first — one line per update to
 install, worst first — because a single kernel advisory can carry 1000+ CVEs and
 would otherwise push every other package off the screen. Packages from outside
 the distro archive (Docker, GitLab, local `.deb`s) are named in a warning: the
-vendor feed does not know them, so neither does the scan. The scan ends with
+vendor feed does not know them, so neither does the scan. Each CVE row also
+names the affected package (`glib2.0`, `kernel`, …): a CVE id is vendor-neutral,
+and looking one up on the web often lands on another vendor's page. The scan ends with
 whether **automatic security updates** really run (unattended-upgrades /
 dnf-automatic): "enabled" in config is not enough — it warns when the last run is
 more than 7 days old.
@@ -485,7 +487,8 @@ more than 7 days old.
 - The OVAL feed (`scap.oval_url` in the profile) is downloaded, decompressed with
   Python (no `bzip2`/`gzip` binary needed), and cached for 24h.
 - `--fix-cve` then installs only the available **security** updates (kernel
-  included); re-run
+  included) — before asking, it prints the running kernel and the kernel the batch
+  installs; re-run
   `--scan-cve` to confirm they're cleared.
 - **A kernel fix is not live until you reboot.** `--fix-cve` says so explicitly
   when the machine is still running an older kernel than the one it just

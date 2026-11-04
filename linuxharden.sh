@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.7.0"
+readonly SCRIPT_VERSION="1.8.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1869,6 +1869,7 @@ def rk(s): return rank.get(s, 9)
 
 cve_map = {}     # CVE-id -> [severity, fixing USN title]
 adv_rows = []    # (worst severity, CVE count, title) per advisory (class="patch")
+pkg_of = {}      # definition title -> affected (source) package
 adv_count = 0
 for ev, el in ET.iterparse(feed_f, ('end',)):
     if lname(el.tag) != 'definition':
@@ -1881,6 +1882,15 @@ for ev, el in ET.iterparse(feed_f, ('end',)):
         for sub in el.iter():
             ln = lname(sub.tag)
             if ln == 'title' and sub.text and not title: title = sub.text.strip()
+            elif ln == 'product' and sub.text and title not in pkg_of:   # Debian
+                pkg_of[title] = sub.text.strip()
+            elif ln == 'criterion' and title not in pkg_of:              # Ubuntu
+                # Kernel USNs test the *running* kernel across many flavours.
+                c = sub.get('comment') or ''
+                m = re.match(r'(\S+) source package in', c)
+                if m: pkg_of[title] = m.group(1)
+                elif c.startswith('Is kernel '): pkg_of[title] = 'kernel'
+                elif c.startswith('Is livepatch '): pkg_of[title] = 'livepatch'
             elif ln == 'severity' and sub.text: adv_sev = sub.text.strip().title()
             elif ln == 'cve' and sub.text:
                 m = re.search(r'CVE-\d{4}-\d+', sub.text)
@@ -1940,8 +1950,10 @@ if items and not combined:
     print(f"\n  {B}Vulnerable CVEs:{NC}")
     for cid, (s, t) in items[:LIMIT]:
         col = R if s in ('Critical','High') else (Y if s == 'Medium' else NC)
-        u = re.search(r'(USN|DSA|DLA)-[0-9-]+', t or '')
-        print(f"    {col}{(s or 'Unknown'):<9}{NC} {cid:<18} {u.group() if u else ''}")
+        u = re.search(r'(USN|LSN|DSA|DLA)-[0-9-]+', t or '')
+        # The package makes clear whose CVE it is — a bare CVE id looked up on
+        # the web often lands on another vendor's page.
+        print(f"    {col}{(s or 'Unknown'):<9}{NC} {cid:<18} {(u.group() if u else ''):<12} {pkg_of.get(t, '')}")
     if len(items) > LIMIT:
         print(f"    … (+{len(items) - LIMIT} more — full list in the HTML report)")
 
@@ -2429,6 +2441,23 @@ run_fix_cve() {
     log_warn "${#pkgs[@]} package(s) have a security update available:"
     printf '    • %s\n' "${pkgs[@]}" | head -40
     [[ ${#pkgs[@]} -gt 40 ]] && echo "    … (+$(( ${#pkgs[@]} - 40 )) more)"
+    echo ""
+
+    # The kernel is the one update that needs a reboot, and it is easy to miss
+    # in a 40-row list — name both versions up front.
+    local running target=""; running=$(uname -r)
+    case "$PKG_MANAGER" in
+        apt-get) target=$(printf '%s\n' "${pkgs[@]}" | sed -n 's/^linux-image-\([0-9].*\)$/\1/p' | sort -V | tail -1) ;;
+        dnf|yum) target=$(printf '%s\n' "${pkgs[@]}" | sed -n 's/^kernel-\([0-9].*\)$/\1/p' | sort -V | tail -1) ;;
+    esac
+    log_info "Running kernel : ${running}"
+    if [[ -z "$target" ]]; then
+        [[ "$PKG_MANAGER" == "zypper" ]] || log_info "Kernel update  : none in this batch"
+    elif [[ "$target" == "$running" ]]; then
+        log_warn "Kernel update  : ${target} (new build of the running version) — active after a reboot"
+    else
+        log_warn "Kernel update  : ${target} — active after a reboot"
+    fi
     echo ""
     confirm "Install these security updates now?" || { log_warn "Aborted."; exit 0; }
 

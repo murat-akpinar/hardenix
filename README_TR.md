@@ -469,13 +469,16 @@ Ubuntu/Debian'da önce bir **advisory listesi** gelir — kurulacak her güncell
 tek satır, en kötüsü önce — çünkü tek bir kernel advisory'si 1000+ CVE taşıyıp diğer
 tüm paketleri ekrandan itebilir. Dağıtım arşivi dışından gelen paketler (Docker,
 GitLab, yerel `.deb`) bir uyarıda listelenir: vendor feed'i onları bilmez, tarama
-da bilemez. Tarama, **otomatik güvenlik güncellemelerinin** (unattended-upgrades /
+da bilemez. Her CVE satırı etkilenen paketi de yazar (`glib2.0`, `kernel`, …): CVE
+numarası vendor'dan bağımsızdır, web'de aranınca çoğu zaman başka bir vendor'ın
+sayfası çıkar. Tarama, **otomatik güvenlik güncellemelerinin** (unattended-upgrades /
 dnf-automatic) gerçekten çalışıp çalışmadığıyla biter: config'te "açık" olması
 yetmez — son çalışma 7 günden eskiyse uyarır.
 
 - OVAL feed'i (profildeki `scap.oval_url`) indirilir, Python ile açılır (`bzip2`/`gzip`
   binary'sine gerek yok) ve 24 saat önbelleğe alınır.
-- `--fix-cve` yalnızca mevcut **güvenlik** güncellemelerini kurar (kernel dahil); `--scan-cve`'yi
+- `--fix-cve` yalnızca mevcut **güvenlik** güncellemelerini kurar (kernel dahil) — onay
+  sormadan önce çalışan kernel'i ve bu turda kurulacak kernel'i yazar; `--scan-cve`'yi
   tekrar çalıştırarak temizlendiğini doğrula.
 - **Çekirdek yaması reboot'a kadar devrede değildir.** Makine yeni kurduğu
   çekirdekten eskisiyle çalışmaya devam ediyorsa `--fix-cve` bunu açıkça söyler —

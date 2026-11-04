@@ -792,6 +792,16 @@ OpenSSH, sudo, curl, Bind "+1387 more" içinde kayboluyordu.
       Sunucuda doğrulandı: "enabled … but last ran 2026-04-18 (199 days ago)".
       dnf-automatic yolu yalnız stub'la test edildi (dnf kutusu yok).
 
+### `--fix-cve` kernel satırı + CVE satırında paket adı — v1.8.0 ✅ (2026-11-04)
+
+- [x] `--fix-cve` onaydan önce `Running kernel : …` / `Kernel update : …` yazıyor.
+      Sunucuda (çalışan 6.8.0-147, kernel güncellemesi yok) "none in this batch";
+      yeni ABI / aynı-ABI rebuild (Debian) / dnf / zypper stub'la doğrulandı.
+- [x] "Ubuntu'da RHEL CVE'si görünüyor" (CVE-2026-16118): yanlış alarm değil —
+      Ubuntu USN-8794-1 (glib2.0, düzeltme 2.80.0-6ubuntu3.9). CVE numarası vendor'dan
+      bağımsız; web araması Red Hat sayfasına düşüyor. Satıra paket adı eklendi:
+      `CVE-2026-16118  USN-8794-1  glib2.0`. Kernel USN'leri → `kernel`, LSN → `livepatch`.
+
 ### Bulgular (kalıcı, davranışı etkiler)
 
 - **Mask sırası:** boş sistemi hardenleyip **sonra** nginx/apache kurarsan servis maskeli

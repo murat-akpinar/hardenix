@@ -236,7 +236,9 @@ first, one row each (worst severity, CVE count), capped at 10 rows on a terminal
 a kernel USN alone can fill the whole CVE budget. On apt, `third_party_packages()`
 then names installed packages that no `Origin: Ubuntu|Debian` list in
 `/var/lib/apt/lists/` ships — read from apt's own files, no network — because the
-vendor feed cannot cover them.
+vendor feed cannot cover them. Each CVE row carries the affected package: Ubuntu's
+`<criterion comment="glib2.0 source package in noble …">` (`kernel` /
+`livepatch` for those USN/LSN kinds), Debian's `<product>`.
 
 `report_auto_updates()` closes every `--scan-cve`: apt checks that
 `unattended-upgrades` is installed, `APT::Periodic::Unattended-Upgrade` is not
@@ -254,7 +256,11 @@ printed.
 new ABI package that `upgrade` keeps back; `dnf updateinfo list security`;
 `zypper list-patches --category security`; Arch has no security channel →
 unsupported). Installs only those, then recommends re-running `--scan-cve` to
-verify. The scan→fix→rescan loop is the intended usage. zypper's informational
+verify. The scan→fix→rescan loop is the intended usage. Before the
+confirmation it prints `uname -r` and the incoming kernel (`linux-image-<ver>` on
+apt, `kernel-<ver>` on dnf; zypper patch names carry no version, so only the
+running kernel). Ubuntu's kernel USNs test the *running* kernel ("Is kernel
+'linux' running?"), so kernel CVEs stay listed until the reboot. zypper's informational
 exit codes are not failures: `103` (zypper patched itself) triggers a second
 `zypper patch`, `102` is success with a reboot pending.
 
