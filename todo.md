@@ -842,11 +842,16 @@ Temiz snapshot'tan Ubuntu 24.04 VM (192.168.1.151), uçtan uca:
 - [x] `cve_list_budget()` "0 = sınırsız (pipe, --full)" diyor ama iki özet de
       `LIMIT = budget if budget else 40` kullanıyordu. Artık `len(items)`. Doğrulandı:
       bütçe 0 → 4688/4688 satır, "+more" yok; bütçe 30 → kırpılıyor.
-- [ ] unattended-upgrades (192.168.1.151): elle `apt.systemd.daily install` **çalışıyor**
-      (stamp'ler yazıldı). Timer koşuları <1 sn'de bitiyor; ama VM her açılışta birkaç
-      dakika açık (boot'lar: 08-16 5 dk, 09-12 3 dk) ve snapshot'a dönüyor → stamp
-      Nisan'a geri gidiyor. "200 gün" uyarısının çoğu bu kullanım şeklinden. Kök neden
-      için: temiz snapshot + `APT::Periodic::Verbose "2"` + makineyi ≥1 saat açık tut.
+- [x] unattended-upgrades kök nedeni (temiz snapshot, `APT::Periodic::Verbose "2"`):
+      u-u **çalışıyor**; paket listeleri hiç yenilenmiyor. `apt-daily.timer`
+      `RandomizedDelaySec=12h`, `FixedRandomDelay=no` → her boot'ta timesyncd'nin ilk
+      senkronu (21:16:11) gecikmeyi yeniden zarlıyor (21:18 → 22:03 kaydı gözlendi);
+      VM her açılışta birkaç dakika açık → `update-success-stamp` 2026-09-12'de kaldı.
+      Bayat listeyle u-u "No packages found… (success)". Listeler yenilenince aynı u-u
+      kernel 147 dahil her şeyi kurdu ("All upgrades installed").
+      → v1.8.3: `report_auto_updates()` liste yaşını da kontrol ediyor; doğrulandı:
+      "ran 2026-11-04, but the package lists were last refreshed 2026-09-12 (53 days
+      ago)" → `apt-daily.service` sonrası "on … last run 2026-11-04".
 
 ### Bulgular (kalıcı, davranışı etkiler)
 

@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.8.2"
+readonly SCRIPT_VERSION="1.8.3"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -2171,7 +2171,7 @@ run_scan_cve() {
 # in config is not enough: a box can be set up for unattended-upgrades and not
 # have applied anything for months (seen on a live server: stamp 199 days old).
 report_auto_updates() {
-    local on=false last=0 what=""
+    local on=false last=0 lists=-1 what=""
     case "$PKG_MANAGER" in
         apt-get)
             what="unattended-upgrades"
@@ -2183,6 +2183,9 @@ report_auto_updates() {
             fi
             local stamp=/var/lib/apt/periodic/unattended-upgrades-stamp
             [[ -f "$stamp" ]] && last=$(stat -c %Y "$stamp" 2>/dev/null || echo 0) || true
+            # Touched by every successful `apt-get update` (15update-stamp).
+            stamp=/var/lib/apt/periodic/update-success-stamp
+            [[ -f "$stamp" ]] && lists=$(stat -c %Y "$stamp" 2>/dev/null || echo 0) || true
             ;;
         dnf|yum)
             what="dnf-automatic"
@@ -2216,9 +2219,21 @@ report_auto_updates() {
     local when; when=$(date -d "@$last" '+%Y-%m-%d')
     if [[ "$days" -gt 7 ]]; then
         log_warn "Automatic security updates are enabled (${what}) but last ran ${when} (${days} days ago) — they are not working."
-    else
-        log_info "Automatic security updates: on (${what}), last run ${when}."
+        return 0
     fi
+    # A run on stale package lists finds nothing to install and still "succeeds"
+    # (seen on a VM up only minutes per boot: apt-daily.timer's 12 h random
+    # delay never elapsed, lists stayed 2 months old).
+    if [[ "$lists" -ge 0 ]]; then
+        local ldays=$(( ( $(date +%s) - lists ) / 86400 ))
+        if [[ "$lists" -eq 0 || "$ldays" -gt 7 ]]; then
+            local lwhen="never"
+            [[ "$lists" -gt 0 ]] && lwhen="$(date -d "@$lists" '+%Y-%m-%d') (${ldays} days ago)" || true
+            log_warn "Automatic security updates ran ${when}, but the package lists were last refreshed ${lwhen} — they can only install fixes they know about."
+            return 0
+        fi
+    fi
+    log_info "Automatic security updates: on (${what}), last run ${when}."
 }
 
 # ── Lynis Audit (second-opinion engine) ─────────────────────────────────────────

@@ -483,7 +483,8 @@ names the affected package (`glib2.0`, `kernel`, …): a CVE id is vendor-neutra
 and looking one up on the web often lands on another vendor's page. The scan ends with
 whether **automatic security updates** really run (unattended-upgrades /
 dnf-automatic): "enabled" in config is not enough — it warns when the last run is
-more than 7 days old.
+more than 7 days old, or when it runs on package lists that have not been refreshed
+for more than 7 days (it then has nothing to install and still "succeeds").
 
 - The OVAL feed (`scap.oval_url` in the profile) is downloaded, decompressed with
   Python (no `bzip2`/`gzip` binary needed), and cached for 24h.

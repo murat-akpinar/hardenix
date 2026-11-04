@@ -244,7 +244,9 @@ vendor feed cannot cover them. Each CVE row carries the affected package: Ubuntu
 `report_auto_updates()` closes every `--scan-cve`: apt checks that
 `unattended-upgrades` is installed, `APT::Periodic::Unattended-Upgrade` is not
 `0` (`apt-config dump`), and dates the last run from
-`/var/lib/apt/periodic/unattended-upgrades-stamp`; dnf looks for an enabled
+`/var/lib/apt/periodic/unattended-upgrades-stamp`, then checks the package lists'
+age (`update-success-stamp`, touched by every successful `apt-get update`): a run
+on stale lists finds nothing to install and still reports success; dnf looks for an enabled
 `dnf-automatic-install.timer` or `dnf-automatic.timer` (the latter counts only
 with `apply_updates = yes`) and dates it from `LastTriggerUSec`. Off, never run,
 or last run > 7 days ago → `log_warn`. zypper: no standard mechanism, nothing

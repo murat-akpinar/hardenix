@@ -474,7 +474,8 @@ da bilemez. Her CVE satırı etkilenen paketi de yazar (`glib2.0`, `kernel`, …
 numarası vendor'dan bağımsızdır, web'de aranınca çoğu zaman başka bir vendor'ın
 sayfası çıkar. Tarama, **otomatik güvenlik güncellemelerinin** (unattended-upgrades /
 dnf-automatic) gerçekten çalışıp çalışmadığıyla biter: config'te "açık" olması
-yetmez — son çalışma 7 günden eskiyse uyarır.
+yetmez — son çalışma 7 günden eskiyse ya da paket listeleri 7 günden uzun süredir
+yenilenmediyse uyarır (o durumda kuracak bir şey bulamaz ve yine "başarılı" biter).
 
 - OVAL feed'i (profildeki `scap.oval_url`) indirilir, Python ile açılır (`bzip2`/`gzip`
   binary'sine gerek yok) ve 24 saat önbelleğe alınır.
