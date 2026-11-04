@@ -253,7 +253,9 @@ printed.
 
 `security_updates()` lists pending *security-only* updates per package manager
 (`apt-get -s dist-upgrade` grep — `dist-upgrade`, because a kernel fix installs a
-new ABI package that `upgrade` keeps back; `dnf updateinfo list security`;
+new ABI package that `upgrade` keeps back, and `-t <codename>-security`, because
+once `-updates` carries a newer build than the security fix the candidate's
+`Inst` line no longer names a security pocket; `dnf updateinfo list security`;
 `zypper list-patches --category security`; Arch has no security channel →
 unsupported). Installs only those, then recommends re-running `--scan-cve` to
 verify. The scan→fix→rescan loop is the intended usage. Before the

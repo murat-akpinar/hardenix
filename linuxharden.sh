@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.8.0"
+readonly SCRIPT_VERSION="1.8.1"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -2371,7 +2371,13 @@ security_updates() {
         apt-get)
             # dist-upgrade, not upgrade: a kernel fix installs a new ABI package,
             # which `upgrade` keeps back — kernel CVEs would never be listed.
-            apt-get -s dist-upgrade 2>/dev/null \
+            # -t <codename>-security: once -updates ships a newer build than the
+            # security fix, the candidate's Inst line no longer says "security"
+            # and the fix was skipped (glib2.0, sqlite3 on a live 24.04 box).
+            local cn t=()
+            cn=$( . /etc/os-release 2>/dev/null && echo "${VERSION_CODENAME:-}" ) || true
+            [[ -n "$cn" ]] && t=(-t "${cn}-security") || true
+            apt-get -s "${t[@]}" dist-upgrade 2>/dev/null \
                 | awk '/^Inst/ && /[Ss]ecurity/ {print $2}'
             ;;
         dnf|yum)

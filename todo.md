@@ -764,9 +764,9 @@ komutları `$PKG_MANAGER` üzerinden ya da onu test etmiş bir dalın içinden.
 - [x] dnf `updateinfo` hatası boş rapor = "0 CVE" görünüyordu → hata.
 - [x] OVAL feed: yalnız HTTPS (redirect dahil); yarım açılan feed 24 saat cache'te
       kalmıyor.
-- [ ] **VM doğrulaması bekliyor:** Ubuntu 24.04'te bekleyen kernel güncellemesiyle
-      `--fix-cve` → yeni kernel kuruluyor mu (`--only-upgrade` metapaketin yeni
-      bağımlılığını çekiyor mu); Debian 12 / Leap 15.6'da gerçek `--scan-cve`.
+- [x] Ubuntu 24.04 VM'de (192.168.1.151, temiz snapshot) uçtan uca doğrulandı —
+      bkz. v1.8.1 kaydı: `--fix-cve` `linux-image-6.8.0-147-generic`'i kurdu.
+- [ ] Debian 12 / Leap 15.6'da gerçek `--scan-cve` (VM yok).
 
 ### CVE çıktısı: advisory listesi + kapsam dışı paketler — v1.6.0 ✅ (2026-11-03)
 
@@ -801,6 +801,27 @@ OpenSSH, sudo, curl, Bind "+1387 more" içinde kayboluyordu.
       Ubuntu USN-8794-1 (glib2.0, düzeltme 2.80.0-6ubuntu3.9). CVE numarası vendor'dan
       bağımsız; web araması Red Hat sayfasına düşüyor. Satıra paket adı eklendi:
       `CVE-2026-16118  USN-8794-1  glib2.0`. Kernel USN'leri → `kernel`, LSN → `livepatch`.
+
+### `--fix-cve` `-updates`'te yenisi olan güvenlik yamalarını atlıyordu — v1.8.1 ✅ (2026-11-04)
+
+Temiz snapshot'tan Ubuntu 24.04 VM (192.168.1.151), uçtan uca:
+
+| Adım | Sonuç |
+|------|-------|
+| `--install --yes` | oscap + SSG + Lynis kuruldu |
+| `--scan-cve` (kernel 6.8.0-139) | **1439 CVE / 45 advisory** (1302'si 3 kernel USN'i) |
+| `--fix-cve --yes` | `Running kernel : 6.8.0-139` · `Kernel update : 6.8.0-147` · 77 upgraded + 7 new · reboot uyarısı ✓ |
+| `--scan-cve` (reboot öncesi) | 1312 — kernel 1302 + **GLib 9 + SQLite 1 hâlâ açık** ✗ |
+| düzeltme sonrası `--fix-cve` | 5 paket (glib ×4, libsqlite3-0) · 5 upgraded |
+| `--scan-cve` (reboot öncesi) | 1302 — yalnız kernel (çalışan kernel'e bakıyor) |
+| reboot → `--scan-cve` | **0 CVE / 0 advisory** · `--fix-cve`: "No pending security updates" |
+
+- [x] Kök neden: güvenlik yaması `noble-security`'de (glib `3.9`), ama `noble-updates`'te
+      daha yeni `3.10` var → aday 3.10, `Inst` satırında "security" geçmiyor → atlanıyor.
+      Çözüm: `apt-get -s -t <codename>-security dist-upgrade` (aday = güvenlik sürümü);
+      kurulum yine `--only-upgrade` ile en yeni sürümü (yamayı içeren) kuruyor.
+- [ ] `--apply` / `--unapply` smoke döngüsü bu VM'de koşulmadı (bugünkü değişiklikler
+      CVE katmanında; hardening yoluna dokunulmadı).
 
 ### Bulgular (kalıcı, davranışı etkiler)
 
