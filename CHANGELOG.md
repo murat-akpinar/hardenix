@@ -22,6 +22,8 @@ One column per severity, each headed with its own count and carrying its own "‚Ä
 On a live Ubuntu 24.04 GitLab server --scan-cve found 1427 CVEs in 42 USNs, 1302 of them in three kernel advisories: all 40 rows of the CVE list were kernel CVEs and OpenSSH, sudo, curl and Bind were hidden in "+1387 more".
 - *(scan-cve)* Report whether automatic security updates actually run ([cdbb41e](https://github.com/murat-akpinar/hardenix/commit/cdbb41e7b11999dff3033597e158124fd6675aa1))
 A live Ubuntu server had APT::Periodic::Unattended-Upgrade "1" and an enabled apt-daily-upgrade.timer, yet its unattended-upgrades stamp was 199 days old and 80 security updates were pending. "Enabled" in config said nothing.
+- *(fix-cve)* Name the running and the incoming kernel before installing ([a40635f](https://github.com/murat-akpinar/hardenix/commit/a40635fdb97936419a7a00375f384f208bfc85b0))
+--fix-cve prints the full package list capped at 40 rows, so a kernel update was easy to miss although it is the one change that needs a reboot. It now prints "Running kernel" (uname -r) and "Kernel update" (linux-image-<ver> on apt, kernel-<ver> on dnf) before the confirmation.
 
 ### üêõ Bug Fixes
 
