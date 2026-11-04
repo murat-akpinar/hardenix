@@ -39,6 +39,8 @@ Eleven defects, each reproduced and re-verified on the Ubuntu 24.04.4 and Rocky 
 - --scan-cve summary counted only class="patch" definitions (Ubuntu USN);   Debian and SUSE use class="vulnerability" and always reported 0 CVEs.   Debian carries the CVE only as <reference source="CVE">; SUSE's   Important/Moderate fold into High/Medium so the posture box counts them. - --fix-cve on apt lists updates via a dist-upgrade simulation; upgrade keeps   the new kernel ABI package back, so kernel fixes were never offered. - zypper exit 102/103 are informational, not failures; 103 re-runs the patch. - dnf: a failed updateinfo query is an error, not an empty "0 CVEs" report. - OVAL feed download is HTTPS-only and a broken decompress is never cached.
 - *(fix-cve)* Install security fixes that -updates has since superseded ([36961c7](https://github.com/murat-akpinar/hardenix/commit/36961c7c4925963cb3dddd4b95859394b52b230e))
 On a clean Ubuntu 24.04 VM --fix-cve left glib2.0 (9 CVEs) and sqlite3 unpatched. The fixes sit in noble-security (glib 2.80.0-6ubuntu3.9), but noble-updates carries a newer 3.10, so apt's candidate comes from -updates only and its Inst line never says "security": the package was skipped.
+- *(scan-cve)* Warn when automatic updates run on stale package lists ([083f541](https://github.com/murat-akpinar/hardenix/commit/083f5415e3f362c7f3920ceb72cd037f1e5ae881))
+On a VM that is up only minutes per boot, unattended-upgrades ran and reported success, yet installed nothing: apt-daily.timer (12 h random delay, re-rolled at every boot by the first NTP sync) never fired, so the package lists were two months old. Refreshing the lists made the same run install everything, kernel included.
 
 ### 📚 Documentation
 
