@@ -51,6 +51,7 @@ help has two levels and errors have neither:
 |-------------|----------|--------|
 | `--help`, no args | `usage()` | 5 modes, 5 options, 3 examples — **22 rows**, fits a 24-row console |
 | `--help all` (or `full`) | `usage_full()` | every flag, grouped: modes · options · single layer · reporting/CI · tuning · levels · examples · exit codes |
+| `--version` | `parse_args()` | `$SCRIPT_VERSION` alone on one line, exit 0 — before banner and root check, so deploy tooling can read it |
 | unknown flag, no mode | `usage_error()` | the error, one line of modes, one line pointing at `--help` |
 
 `usage_error()` deliberately does **not** print the help: on a console with no

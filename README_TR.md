@@ -279,6 +279,7 @@ istediğinde bunlara başvur.
 | `--format <tip>` | `html` \| `json` \| `both` (varsayılan: html) |
 | `--min-score <N>` | Uyumluluk skoru N'in altındaysa `2` ile çık (CI barajı) |
 | `--full` | Listeyi ekrana kırpmak yerine tüm bulguları yazdır |
+| `--version` | Yalnız sürümü yazdır — tek satır, root gerekmez |
 
 **İnce ayar**
 

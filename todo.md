@@ -103,7 +103,8 @@ oscap'sız ortamda temiz hata. → `v1.3.0`
 - [x] **Çıkış kodu sözleşmesi** (0 başarı / 1 hata / 2 eşik altı) + README'de tablo.
       ✅ v1.2.1: her iki README'de ve `docs/script-internals.md`'de tablo var; kullanım
       hataları artık 1 dönüyor (eskiden 0 dönüp CI'da temiz koşu gibi görünüyordu).
-- [ ] **`--version`** (tek satır, makine-okur). Web UI planının script'e dokunmasına izin
+- [x] **`--version`** (tek satır, makine-okur). ✅ v1.8.2: yalnız `$SCRIPT_VERSION`,
+      banner ve root kontrolünden önce; VM'de root'suz `1.8.2`, tek satır, rc 0. Web UI planının script'e dokunmasına izin
       verilen **tek** istisnası; şimdi eklenirse deploy sürüm tespiti script'i hiç
       açmadan çalışır.
 
@@ -820,8 +821,32 @@ Temiz snapshot'tan Ubuntu 24.04 VM (192.168.1.151), uçtan uca:
       daha yeni `3.10` var → aday 3.10, `Inst` satırında "security" geçmiyor → atlanıyor.
       Çözüm: `apt-get -s -t <codename>-security dist-upgrade` (aday = güvenlik sürümü);
       kurulum yine `--only-upgrade` ile en yeni sürümü (yamayı içeren) kuruyor.
-- [ ] `--apply` / `--unapply` smoke döngüsü bu VM'de koşulmadı (bugünkü değişiklikler
-      CVE katmanında; hardening yoluna dokunulmadı).
+- [x] `--apply` / `--unapply` smoke döngüsü aynı VM'de (v1.8.2):
+
+      | Adım | Compliance (L2) | Lynis |
+      |------|-----------------|-------|
+      | baseline | 64.7 % (240/131) | 62 · 0 uyarı |
+      | `--dry-run --level 1` | L1 68.2 %, 108 kural | — |
+      | `--apply --level 1 --deadman 40` | L1 68.2 → **93.4 %**, hata 0, SSH ayakta | — |
+      | `--confirm` | dead-man timer kalktı | — |
+      | `--scan` | 88.0 % (L1 ölçümü 93.4 %) | 73 |
+      | `--unapply --yes` | 7 paket geri kuruldu, servisler, sshd restart | — |
+      | `--scan` | **66.5 %** (256/129) | 67 · 3 uyarı |
+
+      3 Lynis uyarısı unapply kalıntısı değil: remediation'ın *eklediği* `aide`, `postfix`
+      (aide → bsd-mailx) bilinçli olarak kalıyor (SMTP banner, AIDE DB yok) + oturumda
+      yüklenen iptables modülleri (reboot'ta gider).
+
+### `--full` / pipe CVE listesi 40 satırda kesiliyordu — v1.8.2 ✅ (2026-11-05)
+
+- [x] `cve_list_budget()` "0 = sınırsız (pipe, --full)" diyor ama iki özet de
+      `LIMIT = budget if budget else 40` kullanıyordu. Artık `len(items)`. Doğrulandı:
+      bütçe 0 → 4688/4688 satır, "+more" yok; bütçe 30 → kırpılıyor.
+- [ ] unattended-upgrades (192.168.1.151): elle `apt.systemd.daily install` **çalışıyor**
+      (stamp'ler yazıldı). Timer koşuları <1 sn'de bitiyor; ama VM her açılışta birkaç
+      dakika açık (boot'lar: 08-16 5 dk, 09-12 3 dk) ve snapshot'a dönüyor → stamp
+      Nisan'a geri gidiyor. "200 gün" uyarısının çoğu bu kullanım şeklinden. Kök neden
+      için: temiz snapshot + `APT::Periodic::Verbose "2"` + makineyi ≥1 saat açık tut.
 
 ### Bulgular (kalıcı, davranışı etkiler)
 

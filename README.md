@@ -281,6 +281,7 @@ want one of them on its own.
 | `--format <type>` | `html` \| `json` \| `both` (default: html) |
 | `--min-score <N>` | Exit `2` if the compliance score is below N (CI gate) |
 | `--full` | Print every finding instead of trimming the listing to the screen |
+| `--version` | Print the version and nothing else — one line, no root needed |
 
 **Tuning**
 

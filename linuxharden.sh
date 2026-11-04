@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.8.1"
+readonly SCRIPT_VERSION="1.8.2"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -242,6 +242,7 @@ usage_full() {
     echo "  --format <type>      Report format: html | json | both (default: html)"
     echo "  --min-score <N>      Exit 2 if the compliance score is below N (CI gate)"
     echo "  --full               Print every finding instead of trimming to the screen"
+    echo "  --version            Print the version, nothing else (one line, no root)"
     echo ""
     echo -e "${BOLD}Tuning${NC}"
     echo "  --keep <N>           Keep only the newest N backups (default: 5, 0 = all)"
@@ -348,6 +349,7 @@ parse_args() {
             --level)     require_val "$1" "${2:-}"; SEC_LEVEL="$2"; shift ;;
             --format)    require_val "$1" "${2:-}"; REPORT_FORMAT="$2"; shift ;;
             --conf)      require_val "$1" "${2:-}"; LOCAL_CONF="$2"; shift ;;
+            --version)   echo "$SCRIPT_VERSION"; exit 0 ;;
             --help|-h)
                 # `--help all` (or `--help full`) opens the complete surface.
                 if [[ "${2:-}" == "all" || "${2:-}" == "full" ]]; then usage_full; fi
@@ -1930,7 +1932,7 @@ if stats_f:
                            ('cve_medium','Medium'), ('cve_low','Low')):
             sf.write(f"{key}={sev_count.get(label, 0)}\n")
 
-LIMIT = budget if budget else 40
+LIMIT = budget if budget else len(items)
 
 # One kernel advisory can carry 1000+ CVEs and push every other package off the
 # CVE list, so show the advisories first: one line per package to update.
@@ -2012,7 +2014,7 @@ if stats_f:
                            ('cve_medium','Moderate'), ('cve_low','Low')):
             sf.write(f"{key}={sev_count.get(label, 0)}\n")
 
-LIMIT = budget if budget else 40
+LIMIT = budget if budget else len(items)
 if items and not combined:
     print(f"\n  {B}Vulnerable CVEs:{NC}")
     for c, s in items[:LIMIT]:
