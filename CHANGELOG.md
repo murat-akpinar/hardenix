@@ -46,6 +46,8 @@ On a clean Ubuntu 24.04 VM --fix-cve left glib2.0 (9 CVEs) and sqlite3 unpatched
 - *(scan-cve)* Warn when automatic updates run on stale package lists ([083f541](https://github.com/murat-akpinar/hardenix/commit/083f5415e3f362c7f3920ceb72cd037f1e5ae881))
 On a VM that is up only minutes per boot, unattended-upgrades ran and reported success, yet installed nothing: apt-daily.timer (12 h random delay, re-rolled at every boot by the first NTP sync) never fired, so the package lists were two months old. Refreshing the lists made the same run install everything, kernel included.
 - *(scan-cve)* Refuse cve modes when the profile targets another distro ([b0cd40a](https://github.com/murat-akpinar/hardenix/commit/b0cd40a112a5d22863b359349751895591334575))
+- *(unapply)* Restore service enable state ([27597a9](https://github.com/murat-akpinar/hardenix/commit/27597a9be9cde0e650fdcb7ea18bb56dbdb5dea3))
+Backups recorded services with `systemctl list-units --state=enabled`, which matches the active state and is always empty, so --unapply never restored service state. Use list-unit-files instead, and record the enabled set again right after remediation: --unapply now disables only what the remediation enabled, never a service enabled after the apply. Backups taken before this release carry no service state.
 
 ### 📚 Documentation
 
