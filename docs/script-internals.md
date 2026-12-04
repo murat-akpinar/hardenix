@@ -67,7 +67,7 @@ Anything added to `usage_full()` must also land in the `Parameters` tables of
 | Code | Meaning |
 |------|---------|
 | `0` | Success, `--help` included |
-| `1` | Usage error, missing dependency, no usable backup, backup failure, patch failure |
+| `1` | Usage error, missing dependency, no usable backup, backup failure, patch failure, oscap watchdog timeout |
 | `2` | `--min-score N` gate: compliance score below the threshold |
 
 `--apply` returns `0` on success regardless of `--deadman`.
@@ -451,8 +451,15 @@ per-severity banners cost three rows each that a short console cannot spare.
   via `mktemp -d`. The scratch path must stay unpredictable — the script runs as
   root, and a symlink pre-planted at a guessable `/tmp` name would redirect root's
   writes. `install_ssg_from_github()` follows the same rule for its download dir.
-- `oscap` exit codes are tolerated (`|| true`) where non-zero is informational
+- `oscap` exit codes are tolerated where non-zero is informational
   (e.g. "fails found"), and hard-checked where it means the operation failed.
+- **Every `oscap` eval runs under a watchdog** (`oscap_wd()`: coreutils
+  `timeout -k 30`, `--timeout <min>`, default 60, `0` = none). OpenSCAP 1.3.9 was
+  seen deadlocked in its probe layer with SIGTERM swallowed — without the
+  watchdog `--scan` hung forever under cron. `oscap_wd_check()` turns 124/137 into
+  exit 1 with a phase-specific message; inside `--apply` it says what state the
+  box is in (unchanged / partially hardened / fully applied, backup path), and a
+  requested `--deadman` is still armed once remediation has started.
 - Verification gates for changes: `bash -n`, shellcheck, and the smoke cycle in
   `todo.md` (scan → dry-run → apply L1 → scan → unapply → scan on a
   snapshot-restorable VM; Ubuntu 24.04 L2 baseline ≈ 65 %).

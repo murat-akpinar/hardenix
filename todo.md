@@ -72,8 +72,13 @@ oscap watchdog) hâlâ açık ve üçü de üretimde canını yakacak türden:
       `E: Could not get lock /var/lib/dpkg/lock-frontend` ile düştü — hardenix
       seviyesinde tek satır mesaj yok. `fuser /var/lib/dpkg/lock-frontend` /
       `dnf` `/var/run/dnf.pid` kontrolü + anlaşılır hata.
-- [ ] **`oscap` çağrılarında watchdog yok — asılı kalan tarama sonsuza kadar asılı
-      kalıyor.** 2026-08-15, Ubuntu 24.04.4, oscap **1.3.9**: `--scan --level 1
+- [x] **`oscap` çağrılarında watchdog yok — asılı kalan tarama sonsuza kadar asılı
+      kalıyor.** ✅ v1.9.0 — `oscap_wd()` (`timeout -k 30`, `--timeout <dk>`,
+      varsayılan 60, `0` = kapalı) altı eval çağrısının hepsinde; aşımda exit 1 +
+      faza özel mesaj (değişmedi / kısmen sertleşti / tamamen uygulandı + yedek yolu),
+      remediation başladıysa istenen `--deadman` yine kuruluyor. Ubuntu VM'de
+      TERM'i yutan sahte oscap ile: tarama 91 sn'de exit 1, apply ortası 110 sn'de
+      exit 1 + dead-man kuruldu; gerçek oscap ile smoke cycle 64.7 → 93.4 (L1 doğrulama) → unapply sonrası 66.5. 2026-08-15, Ubuntu 24.04.4, oscap **1.3.9**: `--scan --level 1
       --full` çalışırken oscap **deadlock**'a girdi. Ölçülen kanıt: 15 dakika
       boyunca `%CPU 0.1`, `utime/stime` iki örnekleme arasında **birebir aynı**
       (95/23 jiffies), `rchar`/`syscr` **sabit** (372334035 / 174101), ARF dosyası
@@ -204,7 +209,7 @@ apply/unapply sözleşmesine uymak zorunda (bu yüzden ucuz değiller):
 
 ### Önerilen sıra (2026-12-04 güncel)
 
-1. **oscap watchdog** — en gerçek risk (cron/timer altında sonsuz asılı iş), küçük iş.
+1. ~~**oscap watchdog**~~ ✅ v1.9.0.
 2. **shellcheck + `bash -n` CI** — bugünden yeşil başlar, en ucuz kalıcı kazanç.
 3. **Pre-flight** (disk, `/etc`, paket yöneticisi kilidi) + **`--unapply --from`**.
 4. **Dosyaya log** → otomasyon tabanı tamamlanır.

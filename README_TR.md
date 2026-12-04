@@ -286,6 +286,7 @@ istediğinde bunlara başvur.
 | Parametre | Açıklama |
 |-----------|----------|
 | `--keep <N>` | `--apply` ile: yalnız en yeni N yedeği tut (varsayılan 5, `0` = hepsi) |
+| `--timeout <dk>` | N dakikayı aşan oscap çalışmasını öldür ve `1` ile çık (varsayılan 60, `0` = kapalı) |
 | `--refresh-feed` | OVAL feed'ini 24 saatlik cache yerine yeniden indir |
 | `--conf <dosya>` | Gömülü profil yerine yerel bir .yml profili kullan |
 | `--report-dir <dizin>` | Raporların yazılacağı yer (varsayılan `/var/lib/linuxharden/reports`) |

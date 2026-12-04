@@ -288,6 +288,7 @@ want one of them on its own.
 | Parameter | Description |
 |-----------|-------------|
 | `--keep <N>` | With `--apply`: keep only the newest N backups (default 5, `0` keeps all) |
+| `--timeout <min>` | Kill an oscap run that exceeds N minutes and exit `1` (default 60, `0` disables) |
 | `--refresh-feed` | Re-download the OVAL feed instead of using the 24 h cache |
 | `--conf <file>` | Use a local .yml profile instead of the bundled one |
 | `--report-dir <dir>` | Where reports are written (default `/var/lib/linuxharden/reports`) |

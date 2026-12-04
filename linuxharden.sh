@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.8.4"
+readonly SCRIPT_VERSION="1.9.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -35,6 +35,7 @@ ASSUME_YES=false        # --yes / --non-interactive: skip confirmation prompts
 MIN_SCORE=""            # --min-score N: exit non-zero if scan score < N
 DEADMAN_MIN=""          # --deadman N: auto-revert N min after apply unless --confirm
 BACKUP_KEEP=5           # --keep N: backups to retain after an apply; 0 = keep all
+OSCAP_TIMEOUT=60        # --timeout N: minutes per oscap run before it is killed; 0 = none
 REFRESH_FEED=false      # --refresh-feed: ignore the 24h OVAL cache
 WITH_EPEL=false         # --with-epel: let --install add EPEL (RHEL: lynis lives there)
 DEFER_MIN_SCORE=false   # true during --scan (combined): gate runs after all layers
@@ -246,6 +247,7 @@ usage_full() {
     echo ""
     echo -e "${BOLD}Tuning${NC}"
     echo "  --keep <N>           Keep only the newest N backups (default: 5, 0 = all)"
+    echo "  --timeout <min>      Kill an oscap run after N minutes, exit 1 (default: 60, 0 = none)"
     echo "  --refresh-feed       Re-download the OVAL feed instead of using the 24h cache"
     echo "  --conf <file>        Use a local .yml profile instead of the bundled one"
     echo "  --report-dir <dir>   Report location (default /var/lib/linuxharden/reports)"
@@ -345,6 +347,7 @@ parse_args() {
             --report-dir) require_val "$1" "${2:-}"; REPORT_DIR="$2"; shift ;;
             --last)      set_mode "show_last" ;;
             --keep)      require_val "$1" "${2:-}"; BACKUP_KEEP="$2"; shift ;;
+            --timeout)   require_val "$1" "${2:-}"; OSCAP_TIMEOUT="$2"; shift ;;
             --min-score) require_val "$1" "${2:-}"; MIN_SCORE="$2"; shift ;;
             --level)     require_val "$1" "${2:-}"; SEC_LEVEL="$2"; shift ;;
             --format)    require_val "$1" "${2:-}"; REPORT_FORMAT="$2"; shift ;;
@@ -379,6 +382,9 @@ parse_args() {
 
     if [[ ! "$BACKUP_KEEP" =~ ^[0-9]+$ ]]; then
         log_error "Invalid --keep: $BACKUP_KEEP (use a non-negative integer; 0 keeps everything)"; exit 1
+    fi
+    if [[ ! "$OSCAP_TIMEOUT" =~ ^[0-9]+$ ]]; then
+        log_error "Invalid --timeout: $OSCAP_TIMEOUT (minutes, non-negative integer; 0 disables)"; exit 1
     fi
 
     if [[ -n "$DEADMAN_MIN" ]]; then
@@ -889,6 +895,29 @@ PYEOF
         local count; count=$(echo "$EXCLUSION_RULES" | wc -w)
         log_info "Tailoring: ${count} rule(s) excluded"
     } || log_warn "Tailoring generation failed — using original profile"
+}
+
+# oscap with a watchdog. OpenSCAP 1.3.9 can deadlock in its probe layer and
+# swallow SIGTERM, so SIGKILL follows 30 s later. Under cron/timers an unbounded
+# run is a job stuck forever.
+oscap_wd() {
+    if [[ "$OSCAP_TIMEOUT" -gt 0 ]]; then
+        timeout -k 30 "$(( OSCAP_TIMEOUT * 60 ))" oscap "$@"
+    else
+        oscap "$@"
+    fi
+}
+
+# 124 = TERM worked, 137 = needed KILL (also an outside SIGKILL/OOM — same outcome).
+oscap_wd_hit() { [[ "$1" -eq 124 || "$1" -eq 137 ]]; }
+
+# oscap_wd_check <rc> <what> [note] — exit 1 if the run hit the watchdog.
+oscap_wd_check() {
+    local rc=$1 what=$2 note=${3:-}
+    oscap_wd_hit "$rc" || return 0
+    log_error "${what}: oscap did not finish within ${OSCAP_TIMEOUT} min and was killed (--timeout)."
+    if [[ -n "$note" ]]; then log_error "$note"; fi
+    exit 1
 }
 
 # Build oscap eval arguments array
@@ -1731,10 +1760,12 @@ run_scan() {
 
     local scan_pid err_log="${REPORT_DIR}/scan_${ts}.err"
     # shellcheck disable=SC2046
-    oscap xccdf eval $(oscap_eval_args "$arf_file") >"$err_log" 2>&1 &
+    oscap_wd xccdf eval $(oscap_eval_args "$arf_file") >"$err_log" 2>&1 &
     scan_pid=$!
     _spin "$scan_pid" "Scanning system..."
-    wait "$scan_pid" 2>/dev/null || true
+    local rc=0
+    wait "$scan_pid" 2>/dev/null || rc=$?
+    oscap_wd_check "$rc" "Compliance scan"
 
     if [[ ! -f "$arf_file" ]]; then
         log_error "Scan produced no output."
@@ -2092,10 +2123,12 @@ scan_cve_oval() {
     log_gap
 
     local pid
-    oscap oval eval --results "$results" --report "$report" "$feed" >/dev/null 2>&1 &
+    oscap_wd oval eval --results "$results" --report "$report" "$feed" >/dev/null 2>&1 &
     pid=$!
     _spin "$pid" "Evaluating CVEs against installed packages..."
-    wait "$pid" 2>/dev/null || true   # oscap oval eval may exit non-zero
+    local rc=0
+    wait "$pid" 2>/dev/null || rc=$?   # oscap oval eval may exit non-zero
+    oscap_wd_check "$rc" "CVE scan"
 
     [[ -f "$results" ]] || { log_error "CVE scan produced no output."; exit 1; }
     log_detail "HTML report: $report"
@@ -2551,10 +2584,12 @@ run_apply() {
 
         local scan_pid
         # shellcheck disable=SC2046
-        oscap xccdf eval $(oscap_eval_args "$arf") >/dev/null 2>&1 &
+        oscap_wd xccdf eval $(oscap_eval_args "$arf") >/dev/null 2>&1 &
         scan_pid=$!
         _spin "$scan_pid" "Scanning system..."
-        wait "$scan_pid" 2>/dev/null || true
+        local rc=0
+        wait "$scan_pid" 2>/dev/null || rc=$?
+        oscap_wd_check "$rc" "Dry-run scan" "Nothing was changed."
 
         if [[ -f "$arf" ]]; then
             print_failing_rules "$arf"
@@ -2594,10 +2629,13 @@ run_apply() {
     local pre_arf="${backup_dir}/pre_hardening.arf"
     local pre_pid
     # shellcheck disable=SC2046
-    oscap xccdf eval $(oscap_eval_args "$pre_arf") >"${backup_dir}/pre.err" 2>&1 &
+    oscap_wd xccdf eval $(oscap_eval_args "$pre_arf") >"${backup_dir}/pre.err" 2>&1 &
     pre_pid=$!
     _spin "$pre_pid" "Baseline scan (before)..."
-    wait "$pre_pid" 2>/dev/null || true
+    local rc=0
+    wait "$pre_pid" 2>/dev/null || rc=$?
+    oscap_wd_check "$rc" "Baseline scan" \
+        "No fix was applied — the system is unchanged. Backup taken: ${backup_dir}"
     local pre_score; pre_score=$(get_score "$pre_arf")
     log_info "Baseline score: ${pre_score}%"
 
@@ -2605,10 +2643,16 @@ run_apply() {
     echo ""
     local fix_pid
     # shellcheck disable=SC2046
-    oscap xccdf eval $(oscap_eval_args "${backup_dir}/remediation.arf" "true") >"${backup_dir}/fix.err" 2>&1 &
+    oscap_wd xccdf eval $(oscap_eval_args "${backup_dir}/remediation.arf" "true") >"${backup_dir}/fix.err" 2>&1 &
     fix_pid=$!
     _spin "$fix_pid" "Applying fixes — this may take several minutes..."
-    wait "$fix_pid" 2>/dev/null || true
+    rc=0
+    wait "$fix_pid" 2>/dev/null || rc=$?
+    # System already (partly) changed: a requested dead-man switch must still
+    # arm, or a remote box that just locked us out has no way back.
+    if oscap_wd_hit "$rc" && [[ -n "$DEADMAN_MIN" ]]; then arm_deadman "$DEADMAN_MIN"; fi
+    oscap_wd_check "$rc" "Remediation" \
+        "The system may be PARTIALLY hardened. The backup is complete: ${backup_dir} — run --unapply to restore."
     log_info "Fixes applied."
 
     # Verification scan after remediation
@@ -2616,10 +2660,14 @@ run_apply() {
     local post_arf="${backup_dir}/post_hardening.arf"
     local post_pid
     # shellcheck disable=SC2046
-    oscap xccdf eval $(oscap_eval_args "$post_arf") >"${backup_dir}/post.err" 2>&1 &
+    oscap_wd xccdf eval $(oscap_eval_args "$post_arf") >"${backup_dir}/post.err" 2>&1 &
     post_pid=$!
     _spin "$post_pid" "Verification scan (after)..."
-    wait "$post_pid" 2>/dev/null || true
+    rc=0
+    wait "$post_pid" 2>/dev/null || rc=$?
+    if oscap_wd_hit "$rc" && [[ -n "$DEADMAN_MIN" ]]; then arm_deadman "$DEADMAN_MIN"; fi
+    oscap_wd_check "$rc" "Verification scan" \
+        "All fixes were applied; only the check failed. Backup: ${backup_dir} — --scan to re-check, --unapply to restore."
     local post_score; post_score=$(get_score "$post_arf")
 
     echo ""
