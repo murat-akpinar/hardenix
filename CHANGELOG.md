@@ -26,6 +26,8 @@ A live Ubuntu server had APT::Periodic::Unattended-Upgrade "1" and an enabled ap
 --fix-cve prints the full package list capped at 40 rows, so a kernel update was easy to miss although it is the one change that needs a reboot. It now prints "Running kernel" (uname -r) and "Kernel update" (linux-image-<ver> on apt, kernel-<ver> on dnf) before the confirmation.
 - Add --version and stop capping the full cve list at 40 rows ([e9f6fda](https://github.com/murat-akpinar/hardenix/commit/e9f6fdaafe0d17965165a1e2b0a7bb97db6dc9b3))
 - --version prints SCRIPT_VERSION alone on one line and exits 0, before the   banner and the root check, so deploy tooling can read it (the todo.md P0   item the web UI plan depends on). - cve_list_budget() documents 0 as unlimited for a pipe and --full, but both   CVE summaries fell back to 40 rows; they now print every CVE.
+- *(scan)* Kill hung oscap runs after --timeout minutes ([0d64a16](https://github.com/murat-akpinar/hardenix/commit/0d64a163b732efa68dd69bc81dc7df80726f87de))
+OpenSCAP 1.3.9 can deadlock in its probe layer and swallow SIGTERM, which left --scan hanging forever under cron. Every oscap eval now runs under coreutils timeout (-k 30). On expiry the script exits 1 with a phase-specific message; mid-apply it states whether the box is unchanged, partially hardened or fully applied, and still arms a requested --deadman.
 
 ### 🐛 Bug Fixes
 
