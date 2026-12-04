@@ -557,6 +557,12 @@ skor aynı.
       artık `meta.distro`/`meta.version` okuyup `DISTRO_ID` ile karşılaştırıyor;
       uyuşmuyorsa uyarıp devam ediyor (`--conf` bir override, hata değil).
       İki kutuda doğrulandı: `--conf profiles/arch.yml` uyarıyor, doğru profil 0 uyarı.
+- [x] **CVE modları yabancı profille sessizce yanlış sonuç veriyor.** ✅ v1.8.4.
+      Rocky'de `--conf ubuntu-24.04.yml` ile `--scan-cve` Ubuntu OVAL feed'ini
+      indirip "0 CVE", `--fix-cve` apt-get bulamayıp "up to date" diyordu.
+      `require_native_profile()`: `--scan-cve`/`--fix-cve` `meta.distro` ≠ `DISTRO_ID`
+      ise exit 1 (`--scan` içinde CVE katmanı uyarıya düşer). Diğer modlar uyarıp devam.
+      Rocky 9.9 + Ubuntu 24.04'te doğrulandı: yerel profil etkilenmedi, yabancı profil exit 1.
 - [x] **Yedekler birikiyor (ölçüldü).** ✅ v1.4.0 `--keep N` ile çözüldü (yukarı).
 
 ### Yardım çıktısını katmanlama — v1.4.1 ✅ (2026-08-15)

@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.8.3"
+readonly SCRIPT_VERSION="1.8.4"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -2152,8 +2152,19 @@ cve_list_budget() {
     echo "$b"
 }
 
+# CVE data is distro-specific: another distro's OVAL feed or package manager
+# yields a meaningless "0 CVEs" / "up to date". parse_conf() only warns on a
+# --conf mismatch; the CVE modes must refuse.
+require_native_profile() {
+    [[ -z "$META_DISTRO" || "$META_DISTRO" == "$DISTRO_ID" ]] && return 0
+    log_error "Profile $(basename "$CONF_FILE") targets '${META_DISTRO}', this machine is '${DISTRO_ID}' — CVE results would be wrong."
+    echo -e "  Use a profile whose ${BOLD}meta.distro${NC} is '${DISTRO_ID}', or drop ${BOLD}--conf${NC}." >&2
+    exit 1
+}
+
 run_scan_cve() {
     log_section "CVE / Vulnerability Scan"
+    require_native_profile
 
     if [[ "$ARCH_FALLBACK" == "true" ]]; then
         log_error "CVE scan is not supported on this distro."
@@ -2440,6 +2451,7 @@ reboot_pending_reason() {
 
 run_fix_cve() {
     log_section "Security Patching (--fix-cve)"
+    require_native_profile
 
     if [[ "$ARCH_FALLBACK" == "true" || "$PKG_MANAGER" == "pacman" ]]; then
         log_warn "Arch has no security-only update channel."
