@@ -3284,15 +3284,20 @@ cleanup() {
 # Persistent trace of what a run did — the only record an apply from cron or
 # the dead-man timer leaves. Root-only (0700/0600); never fatal; newest 100 kept.
 open_run_log() {
+    # /var/log is group-writable on Ubuntu (root:syslog 0775): a pre-planted
+    # symlink or foreign-owned dir would redirect root's writes. Refuse both, and
+    # create the file with noclobber so an existing path (symlink) is never written.
+    [[ -L "$LOG_DIR" ]] && return 0
     mkdir -p "$LOG_DIR" 2>/dev/null && chmod 700 "$LOG_DIR" 2>/dev/null || return 0
+    [[ ! -L "$LOG_DIR" && "$(stat -c %u "$LOG_DIR" 2>/dev/null)" == 0 ]] || return 0
     LOG_FILE="${LOG_DIR}/run-$(date +%Y%m%d_%H%M%S)-$$.log"
-    if ! ( umask 077; printf '# hardenix %s on %s\n# args: %s\n' \
+    if ! ( umask 077; set -C; printf '# hardenix %s on %s\n# args: %s\n' \
              "$SCRIPT_VERSION" "$(hostname 2>/dev/null || echo '?')" "$*" > "$LOG_FILE" ) 2>/dev/null; then
         LOG_FILE=""
         return 0
     fi
-    find "$LOG_DIR" -maxdepth 1 -name 'run-*.log' -printf '%f\n' 2>/dev/null \
-        | sort -r | tail -n +101 | sed "s|^|${LOG_DIR}/|" | xargs -r rm -f || true
+    find "$LOG_DIR" -maxdepth 1 -type f -name 'run-*.log' -printf '%f\n' 2>/dev/null \
+        | sort -r | tail -n +101 | sed "s|^|${LOG_DIR}/|" | xargs -r -d '\n' rm -f || true
     return 0
 }
 trap cleanup EXIT
