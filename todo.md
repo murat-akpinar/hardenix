@@ -130,6 +130,8 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       çıkış kodu. stdout bilerek `tee`'lenmiyor (`-t 1` davranışı değişirdi). Ubuntu VM:
       `cd / && --scan` rc 0 + rapor + log (compliance 67.5, lynis 67), `--min-score 99`
       rc 2 ve log'da `END exit 2`, `--version` tek satır, log'da ANSI yok.
+      v1.11.1: yol `/var/lib/linuxharden/logs` — `/var/log` Ubuntu'da root:syslog 0775,
+      orada symlink yarışı üç düzeltmeye rağmen kapanmadı (`set -C` cihaz dosyalarını açıyor).
 - [x] **Çıkış kodu sözleşmesi** (0 başarı / 1 hata / 2 eşik altı) + README'de tablo.
       ✅ v1.2.1: her iki README'de ve `docs/script-internals.md`'de tablo var; kullanım
       hataları artık 1 dönüyor (eskiden 0 dönüp CI'da temiz koşu gibi görünüyordu).

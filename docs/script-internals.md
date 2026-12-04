@@ -461,7 +461,8 @@ per-severity banners cost three rows each that a short console cannot spare.
 - All output goes through `log_info/warn/error/section`; long operations get a
   `_spin` spinner around a background PID.
 - **Run log.** `open_run_log()` (right after `check_root`) creates
-  `/var/log/hardenix/run-<ts>-<pid>.log` (0700 dir, 0600 file, newest 100 kept);
+  `/var/lib/linuxharden/logs/run-<ts>-<pid>.log` (0700 dir, 0600 file, newest 100 kept;
+  not `/var/log`, which is group-writable on Ubuntu and made every path check racy);
   the `log_*` functions append each status line to it via `_logf()`, colour
   stripped and timestamped, and the EXIT trap writes the exit code. Only status
   lines: stdout is deliberately never `tee`'d, since a pipe there flips every

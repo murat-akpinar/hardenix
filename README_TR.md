@@ -446,7 +446,7 @@ değiştirilebilir). Yol çalışma dizinine göre değil sabit; böylece cron/s
 | `scan_<tarih>.json` | Özet: pass/fail sayıları, skor, failed rule listesi |
 | `cve_<tarih>.html` | `--scan-cve`'den CVE/OVAL raporu |
 
-Root olarak her çalıştırma ayrıca `/var/log/hardenix/run-<tarih>-<pid>.log`'a düz metin
+Root olarak her çalıştırma ayrıca `/var/lib/linuxharden/logs/run-<tarih>-<pid>.log`'a düz metin
 bir iz bırakır (yalnız root okur, en yeni 100 tutulur): sürüm, argümanlar, zaman
 damgalı her durum satırı ve çıkış kodu — cron'dan ya da dead-man zamanlayıcısından
 çalışan bir apply'ın gerçekte ne yaptığının kaydı.

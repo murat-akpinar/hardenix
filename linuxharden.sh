@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.11.0"
+readonly SCRIPT_VERSION="1.11.1"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -24,7 +24,7 @@ REPORT_DIR="/var/lib/linuxharden/reports"
 TMP_DIR=""              # created on demand by ensure_tmpdir(); removed by the EXIT trap
 readonly STATE_FILE="/var/lib/linuxharden/applied_level"   # records the applied hardening level
 readonly LYNIS_REPORT_DAT="/var/log/lynis-report.dat"   # written by `lynis audit system`
-readonly LOG_DIR="/var/log/hardenix"   # one run-<ts>-<pid>.log per root run
+readonly LOG_DIR="/var/lib/linuxharden/logs"   # one run-<ts>-<pid>.log per root run
 LOG_FD=""                              # all log writes go here; empty = not logging
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
@@ -3283,24 +3283,17 @@ cleanup() {
 
 # Persistent trace of what a run did — the only record an apply from cron or
 # the dead-man timer leaves. Root-only (0700/0600); never fatal; newest 100 kept.
+# Under /var/lib, not /var/log: Ubuntu's /var/log is root:syslog 0775, and no
+# path check inside a directory someone else can write to is race-free (v1.11.0
+# needed three rounds of fixes there). Every directory above this one is root's.
 open_run_log() {
-    # /var/log is group-writable on Ubuntu (root:syslog 0775): a pre-planted
-    # symlink or foreign-owned dir would redirect root's writes. Refuse both, then
-    # create the file exclusively (noclobber → O_EXCL, never follows a symlink) and
-    # keep that one descriptor: later writes never re-resolve the path, so swapping
-    # the directory after the check cannot redirect them.
-    # No chmod: it follows symlinks. mkdir -m sets the mode atomically, and an
-    # existing dir is used only if it is root's and not group/other-writable.
-    mkdir -m 700 "$LOG_DIR" 2>/dev/null || true
-    [[ -d "$LOG_DIR" && ! -L "$LOG_DIR" ]] || return 0
-    local own perm f
-    read -r own perm < <(stat -c '%u %a' "$LOG_DIR" 2>/dev/null) || return 0
-    [[ "$own" == 0 && $(( 8#$perm & 8#022 )) -eq 0 ]] || return 0
+    # shellcheck disable=SC2174  # 0700 is meant for logs/ only; its parents stay 0755
+    mkdir -p -m 700 "$LOG_DIR" 2>/dev/null || return 0
+    local f fd="" old_umask
     f="${LOG_DIR}/run-$(date +%Y%m%d_%H%M%S)-$$.log"
-    local fd="" old_umask; old_umask=$(umask)
-    umask 077; set -C
-    { exec {fd}>"$f"; } 2>/dev/null || fd=""
-    set +C; umask "$old_umask"
+    old_umask=$(umask); umask 077
+    { exec {fd}>>"$f"; } 2>/dev/null || fd=""
+    umask "$old_umask"
     [[ -n "$fd" ]] || return 0
     LOG_FD="$fd"
     printf '# hardenix %s on %s\n# args: %s\n' "$SCRIPT_VERSION" \
