@@ -50,6 +50,8 @@ On a VM that is up only minutes per boot, unattended-upgrades ran and reported s
 - *(scan-cve)* Refuse cve modes when the profile targets another distro ([b0cd40a](https://github.com/murat-akpinar/hardenix/commit/b0cd40a112a5d22863b359349751895591334575))
 - *(unapply)* Restore service enable state ([27597a9](https://github.com/murat-akpinar/hardenix/commit/27597a9be9cde0e650fdcb7ea18bb56dbdb5dea3))
 Backups recorded services with `systemctl list-units --state=enabled`, which matches the active state and is always empty, so --unapply never restored service state. Use list-unit-files instead, and record the enabled set again right after remediation: --unapply now disables only what the remediation enabled, never a service enabled after the apply. Backups taken before this release carry no service state.
+- *(scan)* Refuse a symlinked or foreign-owned run log directory ([447fd03](https://github.com/murat-akpinar/hardenix/commit/447fd032fb2502202e10ff3829e0473beecdbaee))
+/var/log is group-writable on Ubuntu (root:syslog 0775), so a member of syslog could pre-plant /var/log/hardenix as a symlink and redirect root's log writes. Skip logging unless the directory is a real root-owned dir, create the file with noclobber, and prune only regular files.
 
 ### 📚 Documentation
 
