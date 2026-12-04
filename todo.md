@@ -78,7 +78,8 @@ oscap watchdog) hâlâ açık ve üçü de üretimde canını yakacak türden:
       faza özel mesaj (değişmedi / kısmen sertleşti / tamamen uygulandı + yedek yolu),
       remediation başladıysa istenen `--deadman` yine kuruluyor. Ubuntu VM'de
       TERM'i yutan sahte oscap ile: tarama 91 sn'de exit 1, apply ortası 110 sn'de
-      exit 1 + dead-man kuruldu; gerçek oscap ile smoke cycle 64.7 → 93.4 (L1 doğrulama) → unapply sonrası 66.5. 2026-08-15, Ubuntu 24.04.4, oscap **1.3.9**: `--scan --level 1
+      exit 1 + dead-man kuruldu; gerçek oscap ile smoke cycle 64.7 → 93.4 (L1 doğrulama) → unapply sonrası 66.5.
+      Bağlam: 2026-08-15, Ubuntu 24.04.4, oscap **1.3.9**: `--scan --level 1
       --full` çalışırken oscap **deadlock**'a girdi. Ölçülen kanıt: 15 dakika
       boyunca `%CPU 0.1`, `utime/stime` iki örnekleme arasında **birebir aynı**
       (95/23 jiffies), `rchar`/`syscr` **sabit** (372334035 / 174101), ARF dosyası
@@ -160,7 +161,9 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
 
 ### P2 — Kalite / CI
 
-- [ ] **GitHub Actions: `bash -n` + `shellcheck`.** Gate'ler bugün elle çalıştırılıyor;
+- [x] **GitHub Actions: `bash -n` + `shellcheck`.** ✅ `.github/workflows/gates.yml`
+      — push/PR'da `bash -n` + `shellcheck --severity=warning` + `check-docs.py`.
+      CLAUDE.md'deki yerel gate de `--severity=warning`'e çekildi (CI ile aynı). Gate'ler bugün elle çalıştırılıyor;
       "her commit öncesi" pratikte insan disiplinine bağlı. En ucuz kalıcı kazanç.
       v1.8.4'te shellcheck yalnız 6 `note` veriyor (SC1003/2001/2015×3/1091, hepsi
       zararsız) → `--severity=warning` ile bugünden yeşil başlar.
@@ -210,7 +213,7 @@ apply/unapply sözleşmesine uymak zorunda (bu yüzden ucuz değiller):
 ### Önerilen sıra (2026-12-04 güncel)
 
 1. ~~**oscap watchdog**~~ ✅ v1.9.0.
-2. **shellcheck + `bash -n` CI** — bugünden yeşil başlar, en ucuz kalıcı kazanç.
+2. ~~**shellcheck + `bash -n` CI**~~ ✅
 3. **Pre-flight** (disk, `/etc`, paket yöneticisi kilidi) + **`--unapply --from`**.
 4. **Dosyaya log** → otomasyon tabanı tamamlanır.
 5. **bats** birim testleri → bundan sonrası regresyonsuz gider.
@@ -380,7 +383,7 @@ gerektirir.
 
 ```sh
 bash -n linuxharden.sh        # syntax — zorunlu
-shellcheck linuxharden.sh     # lint — kuruluysa
+shellcheck --severity=warning linuxharden.sh  # lint — CI de koşuyor
 python3 scripts/check-docs.py # doküman linkleri
 ```
 

@@ -1,0 +1,15 @@
+name: gates
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  gates:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash -n ./linuxharden.sh
+      # info/style notes (SC1003/2001/2015/1091) are reviewed and harmless
+      - run: shellcheck --severity=warning ./linuxharden.sh
+      - run: python3 scripts/check-docs.py

@@ -38,7 +38,7 @@ unless the maintainer reverses it and the reversal is recorded in `todo.md`.
    still read-only, unguarded commands under `set -e`, version bump.
 2. Gates — all must pass:
    ```sh
-   bash -n ./linuxharden.sh && shellcheck ./linuxharden.sh && python3 scripts/check-docs.py
+   bash -n ./linuxharden.sh && shellcheck --severity=warning ./linuxharden.sh && python3 scripts/check-docs.py
    ```
 3. Green gates ≠ working. Behavioral changes need the VM smoke cycle (below);
    report what you actually saw, with numbers. Never say "done" untested.
