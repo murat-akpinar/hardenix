@@ -453,6 +453,11 @@ or systemd run writes where you expect and `--last` can find yesterday's scan:
 | `scan_<date>.json` | Summary: pass/fail counts, score, failed rule list |
 | `cve_<date>.html` | CVE/OVAL report from `--scan-cve` |
 
+Every root run also leaves a plain-text trace in `/var/log/hardenix/run-<date>-<pid>.log`
+(root-only, newest 100 kept): version, arguments, each status line with a
+timestamp, and the exit code — the record of what an apply from cron or the
+dead-man timer actually did.
+
 ---
 
 ## CVE / Vulnerability Scanning

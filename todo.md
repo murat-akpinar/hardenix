@@ -123,8 +123,13 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
 - [x] **`REPORT_DIR` → sabit yol.** ✅ v1.5.0. `/var/lib/linuxharden/reports`,
       `--report-dir <dizin>` ile değiştirilebilir. `--last`'ın ön şartıydı: cwd'ye
       bağlı bir rapor dizini "son taramayı göster" ile birlikte çalışmaz.
-- [ ] **Dosyaya log** (`/var/log/hardenix/run-<ts>.log`), TTY'den bağımsız. Otomasyondan
+- [x] **Dosyaya log** (`/var/log/hardenix/run-<ts>.log`), TTY'den bağımsız. Otomasyondan
       çalışan bir apply'ın ne yaptığına dair bugün kalıcı iz yok.
+      ✅ v1.11.0 — `run-<ts>-<pid>.log` (dizin 0700, dosya 0600, en yeni 100): sürüm,
+      argümanlar, her `log_*`/section satırı, `confirm()` cevabı, `stat_put` sonuçları,
+      çıkış kodu. stdout bilerek `tee`'lenmiyor (`-t 1` davranışı değişirdi). Ubuntu VM:
+      `cd / && --scan` rc 0 + rapor + log (compliance 67.5, lynis 67), `--min-score 99`
+      rc 2 ve log'da `END exit 2`, `--version` tek satır, log'da ANSI yok.
 - [x] **Çıkış kodu sözleşmesi** (0 başarı / 1 hata / 2 eşik altı) + README'de tablo.
       ✅ v1.2.1: her iki README'de ve `docs/script-internals.md`'de tablo var; kullanım
       hataları artık 1 dönüyor (eskiden 0 dönüp CI'da temiz koşu gibi görünüyordu).
@@ -232,7 +237,7 @@ apply/unapply sözleşmesine uymak zorunda (bu yüzden ucuz değiller):
 1. ~~**oscap watchdog**~~ ✅ v1.9.0.
 2. ~~**shellcheck + `bash -n` CI**~~ ✅
 3. ~~**Pre-flight** + **`--unapply --from`**~~ ✅ v1.10.0
-4. **Dosyaya log** → otomasyon tabanı tamamlanır.
+4. ~~**Dosyaya log**~~ ✅ v1.11.0
 5. **bats** birim testleri → bundan sonrası regresyonsuz gider.
 6. Diff raporu + zamanlı tarama + trend → "tek seferlik araç"tan "sürekli duruş"a.
 7. dnf tarafı açıkları (aşağıda, Rocky VM artık var).

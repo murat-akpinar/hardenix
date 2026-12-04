@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.10.1"
+readonly SCRIPT_VERSION="1.11.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -24,6 +24,8 @@ REPORT_DIR="/var/lib/linuxharden/reports"
 TMP_DIR=""              # created on demand by ensure_tmpdir(); removed by the EXIT trap
 readonly STATE_FILE="/var/lib/linuxharden/applied_level"   # records the applied hardening level
 readonly LYNIS_REPORT_DAT="/var/log/lynis-report.dat"   # written by `lynis audit system`
+readonly LOG_DIR="/var/log/hardenix"   # one run-<ts>-<pid>.log per root run
+LOG_FILE=""                            # set by open_run_log(); empty = not logging
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
 BLUE='\033[0;34m'; CYAN='\033[0;36m'; NC='\033[0m'; BOLD='\033[1m'
@@ -69,9 +71,17 @@ ACTIVE_PROFILE_ID="" TAILORING_FILE=""
 
 # ── Logging ───────────────────────────────────────────────────────────────────
 
-log_info()    { echo -e "${GREEN}[✓]${NC} $1"; }
-log_warn()    { echo -e "${YELLOW}[!]${NC} $1"; }
-log_error()   { echo -e "${RED}[✗]${NC} $1" >&2; }
+# Append one colourless, timestamped line to the run log. Status lines only —
+# stdout is never tee'd: a pipe there would flip every `-t 1` check (spinner,
+# terminal sizing) and change what a run prints.
+_logf() {
+    [[ -n "$LOG_FILE" ]] || return 0
+    local m; m=$(printf '%s' "$2" | sed 's/\\033\[[0-9;]*m//g')
+    printf '%(%F %T)T %s %s\n' -1 "$1" "$m" >> "$LOG_FILE" 2>/dev/null || true
+}
+log_info()    { echo -e "${GREEN}[✓]${NC} $1"; _logf INFO "$1"; }
+log_warn()    { echo -e "${YELLOW}[!]${NC} $1"; _logf WARN "$1"; }
+log_error()   { echo -e "${RED}[✗]${NC} $1" >&2; _logf ERROR "$1"; }
 
 # Spinner: _spin <pid> <message> — shows animated progress while pid is running
 _spin() {
@@ -93,6 +103,7 @@ _spin() {
     printf "\r%-72s\r" ""
 }
 log_section() {
+    _logf "==" "$1"
     # In compact mode a rule takes one row, not four — three layers of --scan
     # would otherwise spend a dozen rows of a 24-row console on decoration.
     if [[ "$COMPACT" == true ]]; then
@@ -154,6 +165,7 @@ term_height() {
 
 # Record a metric for the combined posture box. No-op outside --scan.
 stat_put() {
+    _logf STAT "$1=$2"   # every layer's result counts land in the run log too
     [[ -n "$POSTURE_STATS" ]] || return 0
     printf '%s=%s\n' "$1" "$2" >> "$POSTURE_STATS"
 }
@@ -297,6 +309,7 @@ confirm() {
     fi
     echo -n "  ${prompt} [y/N] "
     local answer; read -r answer
+    _logf ASK "${prompt} → ${answer:-<empty>}"
     [[ "${answer,,}" == "y" ]]
 }
 
@@ -3261,7 +3274,27 @@ EOF
 
 # ── Cleanup ───────────────────────────────────────────────────────────────────
 
-cleanup() { [[ -d "${TMP_DIR:-}" ]] && rm -rf "$TMP_DIR" || true; }   # || true: a failing EXIT trap must not overwrite the script's exit status
+# Every `|| true`: a failing EXIT trap must not overwrite the script's exit status.
+cleanup() {
+    local rc=$?
+    [[ -d "${TMP_DIR:-}" ]] && rm -rf "$TMP_DIR" || true
+    _logf END "exit ${rc}"
+}
+
+# Persistent trace of what a run did — the only record an apply from cron or
+# the dead-man timer leaves. Root-only (0700/0600); never fatal; newest 100 kept.
+open_run_log() {
+    mkdir -p "$LOG_DIR" 2>/dev/null && chmod 700 "$LOG_DIR" 2>/dev/null || return 0
+    LOG_FILE="${LOG_DIR}/run-$(date +%Y%m%d_%H%M%S)-$$.log"
+    if ! ( umask 077; printf '# hardenix %s on %s\n# args: %s\n' \
+             "$SCRIPT_VERSION" "$(hostname 2>/dev/null || echo '?')" "$*" > "$LOG_FILE" ) 2>/dev/null; then
+        LOG_FILE=""
+        return 0
+    fi
+    find "$LOG_DIR" -maxdepth 1 -name 'run-*.log' -printf '%f\n' 2>/dev/null \
+        | sort -r | tail -n +101 | sed "s|^|${LOG_DIR}/|" | xargs -r rm -f || true
+    return 0
+}
 trap cleanup EXIT
 
 # ── Main ──────────────────────────────────────────────────────────────────────
@@ -3274,6 +3307,7 @@ main() {
     parse_args "$@"
     banner
     check_root "$@"
+    open_run_log "$@"
     detect_distro
     resolve_profile
 

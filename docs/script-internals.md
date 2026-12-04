@@ -460,6 +460,14 @@ per-severity banners cost three rows each that a short console cannot spare.
   non-TTY execution — the script is CI-safe by construction.
 - All output goes through `log_info/warn/error/section`; long operations get a
   `_spin` spinner around a background PID.
+- **Run log.** `open_run_log()` (right after `check_root`) creates
+  `/var/log/hardenix/run-<ts>-<pid>.log` (0700 dir, 0600 file, newest 100 kept);
+  the `log_*` functions append each status line to it via `_logf()`, colour
+  stripped and timestamped, and the EXIT trap writes the exit code. Only status
+  lines: stdout is deliberately never `tee`'d, since a pipe there flips every
+  `-t 1` check (`_spin`, terminal sizing). Interactive
+  `confirm()` answers are logged too. Failing to open the log
+  never fails the run.
 - `trap cleanup EXIT` removes `TMP_DIR`, created on demand by `ensure_tmpdir()`
   via `mktemp -d`. The scratch path must stay unpredictable — the script runs as
   root, and a symlink pre-planted at a guessable `/tmp` name would redirect root's
