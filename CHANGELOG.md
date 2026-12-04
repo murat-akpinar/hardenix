@@ -30,6 +30,8 @@ A live Ubuntu server had APT::Periodic::Unattended-Upgrade "1" and an enabled ap
 OpenSCAP 1.3.9 can deadlock in its probe layer and swallow SIGTERM, which left --scan hanging forever under cron. Every oscap eval now runs under coreutils timeout (-k 30). On expiry the script exits 1 with a phase-specific message; mid-apply it states whether the box is unchanged, partially hardened or fully applied, and still arms a requested --deadman.
 - *(apply)* Add pre-flight checks and --unapply --from ([2f93096](https://github.com/murat-akpinar/hardenix/commit/2f930966f3629c7fdbab7e68e17f30fcc20eb383))
 --apply now refuses to start, with the system unchanged, when the backup location lacks space, /etc or the backup dir is not writable, or another process holds the package manager; a missing default route only warns. The package-lock check is fatal for --fix-cve and --install*, but only a warning for --unapply/--uninstall so the unattended dead-man revert can still restore configs.
+- *(scan)* Write a per-run log to /var/log/hardenix ([05dc087](https://github.com/murat-akpinar/hardenix/commit/05dc087380b781e0e24cc590e2c5e522139e57bb))
+Every root run appends its status lines, confirm() answers, result counts and exit code, colour-stripped and timestamped, to /var/log/hardenix/run-<ts>-<pid>.log (0700 dir, 0600 files, newest 100 kept). Stdout is deliberately not tee'd so TTY detection is unchanged. Failing to open the log never fails the run.
 
 ### 🐛 Bug Fixes
 
