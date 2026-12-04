@@ -110,4 +110,4 @@ Conventional Commits, mandatory — `cliff.toml` drops anything else from the ch
 - SSG only masks services present at apply time → harden first, install apps after.
 - `detect_active_services()` auto-excludes service rules off-TTY; prompts on a TTY.
 - `.gitattributes` forces LF on `*.sh`/`*.yml` — a CRLF script fails opaquely.
-- `reports/`, `tmp/`, `.claude/` are gitignored; `tmp/*.sh` are legacy drafts.
+- `reports/`, `.claude/` are gitignored.

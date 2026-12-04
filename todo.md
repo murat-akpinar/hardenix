@@ -5,7 +5,7 @@ Projenin tek planlama dosyası. Eski `todo/plan.md`, `todo/lynis-plan.md`,
 
 | Bölüm | İçerik |
 |---|---|
-| [1. Durum](#1-durum-v120) | Bugün ne var |
+| [1. Durum](#1-durum-v184) | Bugün ne var |
 | [2. Yapılacaklar](#2-yapılacaklar) | Sıralı iş listesi (P0 → P3) |
 | [3. Web UI planı](#3-web-ui-planı-faz-w0w8) | Filo yönetimi, FAZ W0–W8 (başlanmadı) |
 | [4. Test prosedürü](#4-test-prosedürü) | Smoke döngüsü + statik kontrol |
@@ -13,7 +13,7 @@ Projenin tek planlama dosyası. Eski `todo/plan.md`, `todo/lynis-plan.md`,
 
 ---
 
-## 1. Durum (v1.2.0)
+## 1. Durum (v1.8.4)
 
 Üç katmanlı güvenlik modeli:
 
@@ -29,7 +29,9 @@ Projenin tek planlama dosyası. Eski `todo/plan.md`, `todo/lynis-plan.md`,
 
 Ayrıca: 9 distro profili, tailoring + exclusions, hooks, dead-man switch
 (`--deadman`/`--confirm`), `--yes`, `--min-score`, backup→apply→verify sözleşmesi,
-exact-restore unapply, Arch fallback.
+exact-restore unapply, Arch fallback, backup rotasyonu (`--keep`), SSH lockout uyarısı,
+sabit rapor yolu + `--last`, `--refresh-feed`, `--with-epel`, `--version`,
+otomatik güncelleme durumu raporu, yabancı profille CVE modlarını reddetme.
 
 > **Kapsam:** hardenix = compliance + açık duruşu aracı. Tam güvenlik yığını değil
 > (ağ kontrolü, en az yetki, SIEM, yedek, olay müdahalesi ayrıca gerekir).
@@ -41,10 +43,10 @@ exact-restore unapply, Arch fallback.
 
 Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmalı.
 
-### P0 — Planda ✅ görünüyor ama kodda yok
+### P0 — Güvenlik ağı
 
-Eski FAZ 2 tamamlanmış işaretlenmişti; gerçekte yalnız **backup kapsamı genişletme**
-kısmı yapıldı. Kalan 5 madde hâlâ açık ve hepsi üretimde canını yakacak türden:
+Eski FAZ 2'nin artığı. 5 maddeden 3'ü bitti; kalan 3'ü (`--from`, pre-flight,
+oscap watchdog) hâlâ açık ve üçü de üretimde canını yakacak türden:
 
 - [x] **Backup rotasyonu — `--keep N` (varsayılan 5).** ✅ v1.4.0. `prune_backups()`
       `latest`'in gösterdiği dizini yaşı ne olursa olsun asla budamıyor (unapply'ın
@@ -91,7 +93,7 @@ kısmı yapıldı. Kalan 5 madde hâlâ açık ve hepsi üretimde canını yakac
 
 **Test geçidi:** rotasyon eski backup'ları buduyor · bozuk tarball apply'ı durduruyor ·
 `--from` doğru backup'ı seçiyor · uzak oturumda lockout uyarısı çıkıyor · disksiz/
-oscap'sız ortamda temiz hata. → `v1.3.0`
+oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → sonraki minor sürüm
 
 ### P0 — İşletim ergonomisi
 
@@ -109,7 +111,7 @@ oscap'sız ortamda temiz hata. → `v1.3.0`
       açmadan çalışır.
 
 **Test geçidi:** `cd / && linuxharden.sh --scan` rapor üretiyor · log dosyası yazılıyor ·
-`--min-score 99` belgelenmiş kodu dönüyor · `--version` tek satır basıyor. → `v1.4.0`
+`--min-score 99` belgelenmiş kodu dönüyor · `--version` tek satır basıyor. (Yalnız dosyaya log açık.)
 
 ### P1 — Yeni yetenekler
 
@@ -129,30 +131,41 @@ oscap'sız ortamda temiz hata. → `v1.3.0`
 
 ### P1 — Distro & profil kapsamı
 
-- [ ] **9 profilin gerçek doğrulaması.** Yalnız Ubuntu 24.04 + Rocky 9.8 VM'de koşturuldu;
+- [ ] **9 profilin gerçek doğrulaması.** Yalnız Ubuntu 24.04 + Rocky 9.x VM'de koşturuldu;
       kalan 7 profil "yazıldı, denenmedi". En azından Debian 12 + AlmaLinux 9 +
       openSUSE Leap 15 → `--scan`.
-- [ ] **Profil ID'lerini datastream'e karşı otomatik doğrula** (`oscap info`). SSG sürüm
-      yükseltmesi profil ID'sini değiştirdiğinde bugün ancak makinede hata alarak
-      öğreniliyor (bkz. `34566d1`).
+- [ ] **Profil ID'lerini datastream'e karşı önceden doğrula.** Çalışma anında
+      `validate_profile()` (`oscap info --profiles`) yanlış ID'yi yakalayıp exit 1
+      veriyor — ama yine ancak hedef makinede. Eksik olan: SSG sürüm yükseltmesinde
+      (bkz. `34566d1`) 9 profilin ID'lerini makinesiz kontrol eden bir script/CI adımı.
 - [ ] **STIG profili desteği** (`--level stig`). SSG'de zaten var; `--level` case'ine
       üçüncü dal + profil anahtarı yeter.
 - [ ] **Yeni profiller:** Ubuntu 20.04, Debian 11, RHEL/Rocky/Alma 8, Amazon Linux 2023,
       SLES. Her biri bir YAML — kod değişmiyor.
 - [ ] SSG paketi eksikse otomatik indirme/uyarı (kısmen `install_ssg_from_github()` var).
+- [ ] **dnf: dağıtım dışı paket uyarısı** (`third_party_packages()`'in dnf karşılığı,
+      `@epel`/`@docker-ce-stable`). Vendor repo ID'leri distro başına farklı
+      (`baseos`/`appstream`, `rhel-9-for-…-rpms`, `fedora`/`updates`). Arşivden taşındı;
+      artık gerçek dnf kutusu var (Rocky 9.9 VM).
+- [ ] **dnf-automatic yolunu gerçek kutuda doğrula.** `report_auto_updates()`'in dnf
+      dalı yalnız stub'la test edildi; Rocky 9.9 VM'de (temiz: "off") doğrulandı,
+      "enabled"/"bayat" dalları denenmedi.
+- [ ] **Debian 12 / Leap 15.6'da gerçek `--scan-cve`.** Sentetik results ile doğrulandı
+      (v1.5.1), gerçek kutuda değil — VM yok.
 
 ### P2 — Kalite / CI
 
 - [ ] **GitHub Actions: `bash -n` + `shellcheck`.** Gate'ler bugün elle çalıştırılıyor;
       "her commit öncesi" pratikte insan disiplinine bağlı. En ucuz kalıcı kazanç.
+      v1.8.4'te shellcheck yalnız 6 `note` veriyor (SC1003/2001/2015×3/1091, hepsi
+      zararsız) → `--severity=warning` ile bugünden yeşil başlar.
 - [ ] **bats birim testleri** — root gerektirmeyen saf fonksiyonlar: `parse_args`
       doğrulamaları, `parse_conf`, tailoring XML üretimi, exclusion birleştirme, CVE
       özet parse'ı. Mutasyon yolları VM'de kalır.
 - [ ] **Docker tabanlı `--scan` matrisi.** Apply/unapply container'da anlamsız
       (systemd/kernel), ama `--install` + `--scan-compliance` + `--scan-cve` distro başına
       container'da koşar → 9 profilin çoğu insansız doğrulanır.
-- [ ] **`tmp/*.sh` temizliği** — eski `oscap generate fix` müsveddeleri; sil veya
-      `examples/legacy/`'ye taşı.
+- [x] **`tmp/*.sh` temizliği.** ✅ Repoda `tmp/` dizini artık yok (2026-12-04 kontrol).
 - [x] **Bilinen kozmetik hata:** `revert_hardening()`'de `xargs -I{} log_info` shell
       fonksiyonunu çağıramıyor → "sysctl reloaded" yerine stderr'e xargs hatası düşüyor.
       ✅ v1.2.1: sayım değişkene alınıp `log_info` doğrudan çağrılıyor.
@@ -166,8 +179,9 @@ apply/unapply sözleşmesine uymak zorunda (bu yüzden ucuz değiller):
       firewalld). Firewall kuralları profillerde bilinçli olarak `exclusions` içinde;
       yani hardening sonrası makinede firewall politikası **yok**. En büyük kapsam
       boşluğu, en yüksek kilitlenme riski → dead-man switch zorunlu.
-- [ ] **unattended-upgrades / dnf-automatic** — `--fix-cve`'yi elle çalıştırmayı unutan
-      herkes için. Küçük ve yüksek değerli.
+- [ ] **unattended-upgrades / dnf-automatic kurulumu.** Durumu *raporlamak* bitti
+      (`report_auto_updates()`, v1.7.0 + v1.8.3 bayat liste uyarısı); *açmak/yapılandırmak*
+      yok. `--fix-cve`'yi elle çalıştırmayı unutan herkes için. Küçük ve yüksek değerli.
 - [ ] **fail2ban + sshd jail**, **AIDE init + zamanlı kontrol**, **mount sıkılaştırma**
       (`/tmp`, `/var/tmp`, `/dev/shm`), **kernel modül kara listesi**, **login banner /
       MOTD**, **core dump/ptrace kısıtları**, **NTP**, **uzak log**.
@@ -180,20 +194,24 @@ apply/unapply sözleşmesine uymak zorunda (bu yüzden ucuz değiller):
   çıkış kodları) bitmeden başlanırsa UI onların etrafında yamalanır.
 - **Container/imaj taraması, SIEM entegrasyonu, ajan mimarisi** — hardenix'in kapsamı
   değil; tamamlayıcı araçlar listesi bölüm 1'de.
-- **Script'i modüllere bölmek.** 2130 satır tek dosya rahatsız edici, ama tek-dosya
+- **Script'i modüllere bölmek** (ve başka dile — Rust/Python — yeniden yazmak).
+  ~3150 satır tek dosya rahatsız edici, ama tek-dosya
   dağıtım modeli aracın en güçlü yanı; bölmek dağıtımı bozar, karşılığında hiçbir
   kullanıcı sorununu çözmez.
 - **`--apply` + `--fix-cve` birleşimi** — revert sözleşmesi gereği ayrı kalırlar.
 - **Lynis'i vendor'lamak** — her zaman paket yöneticisi. `--min-index` (Lynis eşiği) de
   yok; ihtiyaç doğarsa ayrı küçük faz.
 
-### Önerilen sıra
+### Önerilen sıra (2026-12-04 güncel)
 
-1. P0 backup/pre-flight beşlisi → `v1.3.0` (hepsi aynı test geçidinde).
-2. Rapor yolu + dosya log + çıkış kodları + `--version` → otomasyon tabanı, `v1.4.0`.
-3. shellcheck CI + bats → bundan sonrası regresyonsuz gider.
-4. Diff raporu + zamanlı tarama + trend → "tek seferlik araç"tan "sürekli duruş"a.
-5. Firewall modülü ve Web UI en sona; ikisi de yukarıdaki tabana yaslanıyor.
+1. **oscap watchdog** — en gerçek risk (cron/timer altında sonsuz asılı iş), küçük iş.
+2. **shellcheck + `bash -n` CI** — bugünden yeşil başlar, en ucuz kalıcı kazanç.
+3. **Pre-flight** (disk, `/etc`, paket yöneticisi kilidi) + **`--unapply --from`**.
+4. **Dosyaya log** → otomasyon tabanı tamamlanır.
+5. **bats** birim testleri → bundan sonrası regresyonsuz gider.
+6. Diff raporu + zamanlı tarama + trend → "tek seferlik araç"tan "sürekli duruş"a.
+7. dnf tarafı açıkları (aşağıda, Rocky VM artık var).
+8. Firewall modülü ve Web UI en sona; ikisi de yukarıdaki tabana yaslanıyor.
 
 ---
 
@@ -358,11 +376,16 @@ gerektirir.
 ```sh
 bash -n linuxharden.sh        # syntax — zorunlu
 shellcheck linuxharden.sh     # lint — kuruluysa
+python3 scripts/check-docs.py # doküman linkleri
 ```
 
 ### Test ortamı
 
-- Temiz Ubuntu 24.04 VM. **Pristine baseline: %65.2** (L2, 242 pass / 129 fail).
+- Ubuntu 24.04 VM (`192.168.1.151`). **Pristine baseline: %65.2** (L2, 242 pass / 129 fail);
+  2026-12-04 snapshot'ında %64.7 (240 / 131).
+- Rocky 9.9 VM (`192.168.1.190`). 2026-12-04 snapshot'ında L2 **%46.9** (172 / 195);
+  Lynis için EPEL gerekir (`--install --with-epel`).
+- İkisi de SSH key + parolasız sudo, temiz snapshot'lı.
 - Kurulum: `git clone -b <branch> ... && sudo bash linuxharden.sh --install`
 
 ### Smoke döngüsü (her faz)
@@ -773,7 +796,7 @@ komutları `$PKG_MANAGER` üzerinden ya da onu test etmiş bir dalın içinden.
       kalmıyor.
 - [x] Ubuntu 24.04 VM'de (192.168.1.151, temiz snapshot) uçtan uca doğrulandı —
       bkz. v1.8.1 kaydı: `--fix-cve` `linux-image-6.8.0-147-generic`'i kurdu.
-- [ ] Debian 12 / Leap 15.6'da gerçek `--scan-cve` (VM yok).
+- ↪ Debian 12 / Leap 15.6'da gerçek `--scan-cve` → bölüm 2 P1'e taşındı.
 
 ### CVE çıktısı: advisory listesi + kapsam dışı paketler — v1.6.0 ✅ (2026-11-03)
 
@@ -790,10 +813,7 @@ OpenSSH, sudo, curl, Bind "+1387 more" içinde kayboluyordu.
 - [x] Aynı kutuda `apt-get -s` ile doğrulandı: eski `upgrade -s` kernel'i "kept
       back" bırakıyordu; `dist-upgrade -s` + `install --only-upgrade`
       `linux-image-6.8.0-147-generic`'i kuruyor (v1.5.1 düzeltmesi).
-- [ ] dnf karşılığı (üçüncü parti repo'dan gelen paketler, `@epel`/`@docker-ce-stable`).
-      Bekliyor: vendor repo ID'leri distro başına farklı (`baseos`/`appstream`,
-      `rhel-9-for-…-rpms`, `fedora`/`updates`); gerçek dnf kutusu olmadan yazılırsa
-      yanlış alarm üretir.
+- ↪ dnf karşılığı (üçüncü parti paketler) → bölüm 2 P1'e taşındı.
 - [x] `unattended-upgrades` açık (`Unattended-Upgrade "1"`) ama stamp 2026-04-18'de
       kalmış, 80 güvenlik paketi bekliyor → `report_auto_updates()` (v1.7.0).
       Sunucuda doğrulandı: "enabled … but last ran 2026-04-18 (199 days ago)".
