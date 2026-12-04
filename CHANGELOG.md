@@ -52,6 +52,8 @@ On a VM that is up only minutes per boot, unattended-upgrades ran and reported s
 Backups recorded services with `systemctl list-units --state=enabled`, which matches the active state and is always empty, so --unapply never restored service state. Use list-unit-files instead, and record the enabled set again right after remediation: --unapply now disables only what the remediation enabled, never a service enabled after the apply. Backups taken before this release carry no service state.
 - *(scan)* Refuse a symlinked or foreign-owned run log directory ([447fd03](https://github.com/murat-akpinar/hardenix/commit/447fd032fb2502202e10ff3829e0473beecdbaee))
 /var/log is group-writable on Ubuntu (root:syslog 0775), so a member of syslog could pre-plant /var/log/hardenix as a symlink and redirect root's log writes. Skip logging unless the directory is a real root-owned dir, create the file with noclobber, and prune only regular files.
+- *(scan)* Write the run log through one exclusively opened descriptor ([a6d2e68](https://github.com/murat-akpinar/hardenix/commit/a6d2e685ac6ffe536e3b6f44a7c1a2c3ce0cceb4))
+The previous hardening still re-resolved the log path on every append and chmod'ed the directory after checking it, so swapping /var/log/hardenix for a symlink after the check could redirect root's appends or chmod another directory. Create the directory with mkdir -m 700 (no chmod), accept an existing one only if root-owned and not group/other-writable, open the file once with noclobber (O_EXCL) and write only to that descriptor.
 
 ### 📚 Documentation
 
