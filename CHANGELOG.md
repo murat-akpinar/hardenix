@@ -59,6 +59,7 @@ A kernel fix is not live until reboot, so --scan-cve keeps reporting those CVEs 
 - Record the post-reboot CVE verification ([fa96c49](https://github.com/murat-akpinar/hardenix/commit/fa96c499d6592e30ce925a9f3239c24fd3d8ba52))
 - Check off the exit-code contract, record the MaxAuthTries lockout ([646036e](https://github.com/murat-akpinar/hardenix/commit/646036e35324690b1b8ca9e06731058cd7a5a2cb))
 The exit-code contract shipped in v1.2.1 — both READMEs and script-internals carry the table and usage errors return 1 — but the todo entry was never ticked. An unchecked done item is the same bug as a checked undone one.
+- Trim claude.md and fix stale version facts ([d1c27ee](https://github.com/murat-akpinar/hardenix/commit/d1c27ee9a356e9122a6428f434d5fc3cf9ce6a12))
 
 ### 🎨 Styling
 
