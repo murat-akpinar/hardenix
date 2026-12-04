@@ -419,6 +419,7 @@ the one `latest` points at is never pruned.
 ├── 20260524_153000/
 │   ├── configs.tar.gz          # All backed-up config directories
 │   ├── services_enabled.txt    # Enabled services at backup time
+│   ├── services_enabled_after.txt  # …and right after the remediation
 │   ├── packages.txt            # Installed packages at backup time
 │   ├── manifest.conf           # Metadata (distro, profile, hook info)
 │   ├── profile.yml             # Copy of the profile at that time

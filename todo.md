@@ -67,6 +67,14 @@ oscap watchdog) hâlâ açık ve üçü de üretimde canını yakacak türden:
       (`latest_backup_dir()`); iki apply üst üste gelmişse ilkine dönmenin tek yolu
       elle symlink oynatmak.
 - [x] **SSH lockout uyarısı.** ✅ v1.5.0 — `warn_ssh_lockout()` (arşiv).
+- [x] **`--unapply` servis durumunu hiç geri yüklemiyordu.** ✅ v1.10.1. Yedek
+      `list-units --state=enabled` ile alınıyordu — o hep boş döner (`services_enabled.txt`
+      0 byte), yani 2. invariant fiilen kırıktı. Artık `enabled_services()`
+      (`list-unit-files`) + remediation sonrası `services_enabled_after.txt`; unapply
+      yalnız hardening'in açtığını kapatıyor, sonradan kurulan uygulamaya dokunmuyor.
+      VM: Rocky `bluetooth`, Ubuntu `ufw` geri açıldı, listeler orijinalle birebir;
+      sonradan enable edilen servis korundu; after-listesine eklenen servis kapatıldı.
+      Bu sürümden önceki yedekler servis durumu taşımıyor.
 - [x] **Pre-flight kontrolleri:** ✅ v1.10.0 — `preflight_apply()` (disk = config
       `du` + 200 MiB, `/etc` ve yedek dizini yazılabilir, paket kilidi → exit 1; default
       route yoksa yalnız uyarı). Kilit `--fix-cve`/`--install*`'da ölümcül,

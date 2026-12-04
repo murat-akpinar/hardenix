@@ -412,7 +412,8 @@ altına yedek alır:
 /var/lib/linuxharden/
 ├── 20260524_153000/
 │   ├── configs.tar.gz          # Yedeklenen tüm config dizinleri
-│   ├── services_enabled.txt    # Yedek anındaki aktif servisler
+│   ├── services_enabled.txt    # Yedek anındaki enabled servisler
+│   ├── services_enabled_after.txt  # …ve remediation'dan hemen sonra
 │   ├── packages.txt            # Yedek anındaki kurulu paketler
 │   ├── manifest.conf           # Metadata (distro, profil, hook bilgisi)
 │   ├── profile.yml             # O anki profil kopyası

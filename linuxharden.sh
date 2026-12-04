@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.10.0"
+readonly SCRIPT_VERSION="1.10.1"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1039,6 +1039,19 @@ pkg_install() {
     esac
 }
 
+# Enabled service unit files, minus exclusions.services, sorted. NOT
+# `list-units --state=enabled`: that matches the *active* state and returns
+# nothing, so every backup before v1.10.1 recorded an empty list and --unapply
+# never restored service state.
+enabled_services() {
+    local ex=""
+    [[ -n "$EXCLUSION_SERVICES" ]] && ex=$(echo "$EXCLUSION_SERVICES" | tr ' ' '|')
+    systemctl list-unit-files --type=service --state=enabled --no-legend --plain 2>/dev/null \
+        | awk '{print $1}' \
+        | { if [[ -n "$ex" ]]; then grep -vE "($ex)" || true; else cat; fi; } \
+        | sort -u
+}
+
 # ── Pre-flight ────────────────────────────────────────────────────────────────
 
 # pkg_lock_holder <pm> — print "<pid> (<name>)" of whoever holds the package
@@ -1204,17 +1217,7 @@ create_backup() {
         log_info "Config files archived and verified (${#existing[@]} paths)" >&2
     fi
 
-    # Exclude specified services from saved state
-    local svc_filter="cat"
-    if [[ -n "$EXCLUSION_SERVICES" ]]; then
-        local ex_pattern; ex_pattern=$(echo "$EXCLUSION_SERVICES" | tr ' ' '|')
-        svc_filter="grep -vE '($ex_pattern)'"
-    fi
-
-    systemctl list-units --type=service --state=enabled --no-legend --plain 2>/dev/null \
-        | awk '{print $1}' \
-        | eval "$svc_filter" \
-        | sort > "${backup_dir}/services_enabled.txt"
+    enabled_services > "${backup_dir}/services_enabled.txt"
     log_info "Service states saved" >&2
 
     # Snapshot installed packages so --unapply can reinstall any the
@@ -2747,6 +2750,10 @@ run_apply() {
     _spin "$fix_pid" "Applying fixes — this may take several minutes..."
     rc=0
     wait "$fix_pid" 2>/dev/null || rc=$?
+    # What the remediation enabled = after − before. --unapply disables only
+    # that set (also after a watchdog kill), never a service installed and enabled
+    # after the apply.
+    enabled_services > "${backup_dir}/services_enabled_after.txt" || true
     # System already (partly) changed: a requested dead-man switch must still
     # arm, or a remote box that just locked us out has no way back.
     if oscap_wd_hit "$rc" && [[ -n "$DEADMAN_MIN" ]]; then arm_deadman "$DEADMAN_MIN"; fi
@@ -3002,12 +3009,18 @@ revert_hardening() {
     if [[ -f "${backup_dir}/services_enabled.txt" ]]; then
         log_info "Restoring service states..."
         local current; current=$(mktemp)
-        systemctl list-units --type=service --state=enabled --no-legend --plain 2>/dev/null \
-            | awk '{print $1}' | sort > "$current"
+        enabled_services > "$current"
 
-        # Disable services not in original list
-        comm -23 "$current" "${backup_dir}/services_enabled.txt" \
-            | xargs -r systemctl disable --now 2>/dev/null || true
+        # Disable what the hardening enabled and is still enabled. Older backups
+        # have no after-list: skip rather than guess — "enabled now, not before"
+        # would also catch apps installed after the apply.
+        if [[ -f "${backup_dir}/services_enabled_after.txt" ]]; then
+            while read -r svc; do
+                [[ -z "$svc" ]] && continue
+                systemctl disable --now "$svc" 2>/dev/null || true
+            done < <(comm -23 "${backup_dir}/services_enabled_after.txt" "${backup_dir}/services_enabled.txt" \
+                     | comm -12 - "$current")
+        fi
 
         # Re-enable services that were originally enabled — unmask first, since
         # hardening may have masked them (a masked service cannot be enabled).

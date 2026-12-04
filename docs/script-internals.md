@@ -210,8 +210,14 @@ the dead-man unit are left alone, and a miss lists the backups that exist
 3. **Packages.** `comm -23 backup_pkgs current_pkgs` → reinstall what hardening
    removed. Packages hardening *added* (and OpenSCAP itself) are kept — unapply
    reverts settings, it does not uninstall applications (`--uninstall` does).
-4. **Services.** Diff enabled-service lists both directions: disable newly-enabled,
-   re-enable originally-enabled (unmask first — hardening may have masked them).
+4. **Services.** Re-enable what was enabled before and is not now (unmask first —
+   hardening may have masked it). Disable only what the *remediation* enabled
+   (`services_enabled_after.txt` − `services_enabled.txt`) and is still enabled, so
+   a service installed after the apply is never touched; backups without the
+   after-list skip this half. Lists come from `enabled_services()`
+   (`list-unit-files --state=enabled`); before v1.10.1 they came from
+   `list-units --state=enabled`, which is always empty — older backups restore
+   no service state.
 5. **Reload.** `sysctl --system`, `systemctl daemon-reload`, restart
    sshd/ssh/auditd; run the `on_rollback` hook recorded in the backup's
    `manifest.conf`; clear `STATE_FILE`.
@@ -303,6 +309,7 @@ Written by `create_backup()` before any mutation; consumed by `revert_hardening(
 /var/lib/linuxharden/<YYYYmmdd_HHMMSS>/
 ├── configs.tar.gz          # profile's backup.config_dirs (minus exclusions.paths)
 ├── services_enabled.txt    # enabled units (minus exclusions.services)
+├── services_enabled_after.txt  # same, right after remediation
 ├── packages.txt            # installed-package snapshot
 ├── manifest.conf           # distro, profile IDs, env, xml_path, rollback hook
 ├── profile.yml             # the profile used, frozen at apply time
