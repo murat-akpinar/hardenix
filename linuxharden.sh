@@ -25,7 +25,7 @@ TMP_DIR=""              # created on demand by ensure_tmpdir(); removed by the E
 readonly STATE_FILE="/var/lib/linuxharden/applied_level"   # records the applied hardening level
 readonly LYNIS_REPORT_DAT="/var/log/lynis-report.dat"   # written by `lynis audit system`
 readonly LOG_DIR="/var/log/hardenix"   # one run-<ts>-<pid>.log per root run
-LOG_FILE=""                            # set by open_run_log(); empty = not logging
+LOG_FD=""                              # all log writes go here; empty = not logging
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
 BLUE='\033[0;34m'; CYAN='\033[0;36m'; NC='\033[0m'; BOLD='\033[1m'
@@ -75,9 +75,9 @@ ACTIVE_PROFILE_ID="" TAILORING_FILE=""
 # stdout is never tee'd: a pipe there would flip every `-t 1` check (spinner,
 # terminal sizing) and change what a run prints.
 _logf() {
-    [[ -n "$LOG_FILE" ]] || return 0
+    [[ -n "$LOG_FD" ]] || return 0
     local m; m=$(printf '%s' "$2" | sed 's/\\033\[[0-9;]*m//g')
-    printf '%(%F %T)T %s %s\n' -1 "$1" "$m" >> "$LOG_FILE" 2>/dev/null || true
+    printf '%(%F %T)T %s %s\n' -1 "$1" "$m" 1>&"$LOG_FD" 2>/dev/null || true
 }
 log_info()    { echo -e "${GREEN}[✓]${NC} $1"; _logf INFO "$1"; }
 log_warn()    { echo -e "${YELLOW}[!]${NC} $1"; _logf WARN "$1"; }
@@ -3285,17 +3285,26 @@ cleanup() {
 # the dead-man timer leaves. Root-only (0700/0600); never fatal; newest 100 kept.
 open_run_log() {
     # /var/log is group-writable on Ubuntu (root:syslog 0775): a pre-planted
-    # symlink or foreign-owned dir would redirect root's writes. Refuse both, and
-    # create the file with noclobber so an existing path (symlink) is never written.
-    [[ -L "$LOG_DIR" ]] && return 0
-    mkdir -p "$LOG_DIR" 2>/dev/null && chmod 700 "$LOG_DIR" 2>/dev/null || return 0
-    [[ ! -L "$LOG_DIR" && "$(stat -c %u "$LOG_DIR" 2>/dev/null)" == 0 ]] || return 0
-    LOG_FILE="${LOG_DIR}/run-$(date +%Y%m%d_%H%M%S)-$$.log"
-    if ! ( umask 077; set -C; printf '# hardenix %s on %s\n# args: %s\n' \
-             "$SCRIPT_VERSION" "$(hostname 2>/dev/null || echo '?')" "$*" > "$LOG_FILE" ) 2>/dev/null; then
-        LOG_FILE=""
-        return 0
-    fi
+    # symlink or foreign-owned dir would redirect root's writes. Refuse both, then
+    # create the file exclusively (noclobber → O_EXCL, never follows a symlink) and
+    # keep that one descriptor: later writes never re-resolve the path, so swapping
+    # the directory after the check cannot redirect them.
+    # No chmod: it follows symlinks. mkdir -m sets the mode atomically, and an
+    # existing dir is used only if it is root's and not group/other-writable.
+    mkdir -m 700 "$LOG_DIR" 2>/dev/null || true
+    [[ -d "$LOG_DIR" && ! -L "$LOG_DIR" ]] || return 0
+    local own perm f
+    read -r own perm < <(stat -c '%u %a' "$LOG_DIR" 2>/dev/null) || return 0
+    [[ "$own" == 0 && $(( 8#$perm & 8#022 )) -eq 0 ]] || return 0
+    f="${LOG_DIR}/run-$(date +%Y%m%d_%H%M%S)-$$.log"
+    local fd="" old_umask; old_umask=$(umask)
+    umask 077; set -C
+    { exec {fd}>"$f"; } 2>/dev/null || fd=""
+    set +C; umask "$old_umask"
+    [[ -n "$fd" ]] || return 0
+    LOG_FD="$fd"
+    printf '# hardenix %s on %s\n# args: %s\n' "$SCRIPT_VERSION" \
+        "$(hostname 2>/dev/null || echo '?')" "$*" 1>&"$LOG_FD" 2>/dev/null || true
     find "$LOG_DIR" -maxdepth 1 -type f -name 'run-*.log' -printf '%f\n' 2>/dev/null \
         | sort -r | tail -n +101 | sed "s|^|${LOG_DIR}/|" | xargs -r -d '\n' rm -f || true
     return 0
