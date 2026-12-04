@@ -91,6 +91,9 @@ run; `--min-score` gates the compliance score only.
 
 - **Dead-man switch** (`--deadman <min>` / `--confirm`) — auto-reverts unless you
   confirm you still have access. This is what makes hardening over SSH survivable.
+- **Pre-flight checks** — before `--apply` touches anything it checks disk space for
+  the backup, that `/etc` is writable and that no other process holds the package
+  manager (e.g. `unattended-upgrades`); any failure stops it with the system unchanged.
 - **SSH lockout warning** — the baseline sets `PermitRootLogin no`, so hardening a
   box you reached as root over SSH closes the door you came in through. `--apply`
   and `--dry-run` say so by name before the prompt, and check whether any non-root
@@ -258,6 +261,7 @@ the fold.
 | `--yes` | Assumes yes for every prompt (non-interactive / CI) |
 | `--deadman <min>` | With `--apply`: auto-revert after `<min>` minutes unless `--confirm` |
 | `--confirm` | Keeps the hardening — cancels a pending auto-revert |
+| `--from <timestamp>` | With `--unapply`: restore that backup (e.g. `20261204_203042`) instead of `latest` |
 
 <details>
 <summary><b>Everything else</b> — single-layer scans, reporting, CI, tuning</summary>

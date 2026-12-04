@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.9.0"
+readonly SCRIPT_VERSION="1.10.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -36,6 +36,7 @@ MIN_SCORE=""            # --min-score N: exit non-zero if scan score < N
 DEADMAN_MIN=""          # --deadman N: auto-revert N min after apply unless --confirm
 BACKUP_KEEP=5           # --keep N: backups to retain after an apply; 0 = keep all
 OSCAP_TIMEOUT=60        # --timeout N: minutes per oscap run before it is killed; 0 = none
+UNAPPLY_FROM=""         # --from TS: --unapply this backup instead of `latest`
 REFRESH_FEED=false      # --refresh-feed: ignore the 24h OVAL cache
 WITH_EPEL=false         # --with-epel: let --install add EPEL (RHEL: lynis lives there)
 DEFER_MIN_SCORE=false   # true during --scan (combined): gate runs after all layers
@@ -230,6 +231,7 @@ usage_full() {
     echo "  --yes                Assume yes for every prompt (CI / unattended)"
     echo "  --deadman <min>      Auto-revert after <min> minutes unless --confirm arrives"
     echo "  --confirm            Keep the hardening — cancels a pending auto-revert"
+    echo "  --from <timestamp>   With --unapply: restore that backup, not the latest"
     echo ""
     echo -e "${BOLD}Run a single layer${NC}"
     echo "  --scan-compliance    Compliance scan only (OpenSCAP)"
@@ -348,6 +350,7 @@ parse_args() {
             --last)      set_mode "show_last" ;;
             --keep)      require_val "$1" "${2:-}"; BACKUP_KEEP="$2"; shift ;;
             --timeout)   require_val "$1" "${2:-}"; OSCAP_TIMEOUT="$2"; shift ;;
+            --from)      require_val "$1" "${2:-}"; UNAPPLY_FROM="$2"; shift ;;
             --min-score) require_val "$1" "${2:-}"; MIN_SCORE="$2"; shift ;;
             --level)     require_val "$1" "${2:-}"; SEC_LEVEL="$2"; shift ;;
             --format)    require_val "$1" "${2:-}"; REPORT_FORMAT="$2"; shift ;;
@@ -393,6 +396,17 @@ parse_args() {
         fi
         if [[ "$MODE" != "apply" ]]; then
             log_error "--deadman only applies to --apply."; exit 1
+        fi
+    fi
+
+    # Strict shape, not just existence: the value becomes a path whose tarball
+    # root extracts over /etc — `../` must never get that far.
+    if [[ -n "$UNAPPLY_FROM" ]]; then
+        if [[ ! "$UNAPPLY_FROM" =~ ^[0-9]{8}_[0-9]{6}$ ]]; then
+            log_error "Invalid --from: $UNAPPLY_FROM (a backup timestamp, e.g. 20261204_203042)"; exit 1
+        fi
+        if [[ "$MODE" != "unapply" ]]; then
+            log_error "--from only applies to --unapply."; exit 1
         fi
     fi
 
@@ -1023,6 +1037,84 @@ pkg_install() {
         zypper)  zypper install -y "$@" ;;
         pacman)  pacman -S --noconfirm "$@" ;;
     esac
+}
+
+# ── Pre-flight ────────────────────────────────────────────────────────────────
+
+# pkg_lock_holder <pm> — print "<pid> (<name>)" of whoever holds the package
+# manager; nothing when it is free. Read-only. dnf keeps no lock file it holds
+# open between transactions (checked on Rocky 9), so dnf/yum go by process name.
+pkg_lock_holder() {
+    local pm=$1 pid=""
+    case "$pm" in
+        apt-get)
+            pid=$(find /proc/[0-9]*/fd -lname '/var/lib/dpkg/lock*' 2>/dev/null | head -1 | cut -d/ -f3) ;;
+        dnf|yum)
+            pid=$(pgrep -x 'dnf|yum|dnf-automatic|dnf5' 2>/dev/null | head -1 || true) ;;
+        zypper)
+            [[ -s /run/zypp.pid ]] && pid=$(cat /run/zypp.pid 2>/dev/null)
+            [[ -n "$pid" ]] && ! kill -0 "$pid" 2>/dev/null && pid="" ;;
+        pacman)
+            [[ -e /var/lib/pacman/db.lck ]] && { echo "/var/lib/pacman/db.lck"; return 0; } ;;
+    esac
+    if [[ -n "$pid" ]]; then echo "${pid} ($(cat "/proc/${pid}/comm" 2>/dev/null || echo '?'))"; fi
+    return 0
+}
+
+# pkg_lock_check <pm> <fatal:true|false> — a held lock would otherwise surface
+# mid-run as a raw "Could not get lock". Non-fatal for --unapply/--uninstall:
+# the dead-man revert runs unattended and its config restore needs no package
+# manager — blocking it would leave a locked-out box locked out.
+pkg_lock_check() {
+    local holder; holder=$(pkg_lock_holder "$1")
+    [[ -z "$holder" ]] && return 0
+    if [[ "$2" == true ]]; then
+        log_error "Package manager is busy — held by ${holder}. Wait for it to finish, then re-run."
+        exit 1
+    fi
+    log_warn "Package manager is busy — held by ${holder}. Configs will be restored; reinstalling removed packages may fail."
+    return 0
+}
+
+# Checks before --apply touches anything: half-applied hardening is the worst state.
+# Returns 1 (after logging every problem) when apply must not start.
+preflight_apply() {
+    local bad=0 holder
+    holder=$(pkg_lock_holder "$PKG_MANAGER")
+    if [[ -n "$holder" ]]; then
+        log_error "Package manager is busy — held by ${holder}. Wait for it to finish, then re-run."
+        bad=1
+    fi
+    # [[ -w ]] is access(2): false on a read-only mount even for root (verified).
+    if [[ ! -w /etc ]]; then
+        log_error "/etc is not writable (read-only filesystem?)."
+        bad=1
+    fi
+    local base="$BACKUP_BASE"
+    [[ -d "$base" ]] || base=$(dirname "$base")
+    if [[ ! -w "$base" ]]; then
+        log_error "${base} is not writable — no backup, no apply."
+        bad=1
+    else
+        # Backup = config tarball + three ARFs (~50 MB on Ubuntu L1); the margin
+        # also covers packages the remediation installs when it shares the fs.
+        local need avail
+        # shellcheck disable=SC2086  # BACKUP_DIRS is a word list by design
+        need=$(du -sk $BACKUP_DIRS 2>/dev/null | awk '{s+=$1} END{print s+0}' || true)
+        need=$(( need + 200 * 1024 ))
+        avail=$(df -Pk "$base" 2>/dev/null | awk 'NR==2{print $4}' || true)
+        if [[ "$avail" =~ ^[0-9]+$ && "$avail" -lt "$need" ]]; then
+            log_error "Not enough disk space in ${base}: ~$(( need / 1024 )) MiB needed, $(( avail / 1024 )) MiB free."
+            bad=1
+        fi
+    fi
+    # Warn only: offline hardening works, but the remediation's package installs
+    # (and a later --unapply reinstall) will not. No outbound probe on purpose.
+    if ! awk 'NR>1 && $2=="00000000"{f=1} END{exit !f}' /proc/net/route 2>/dev/null \
+       && ! awk '$1=="00000000000000000000000000000000" && $2=="00" && $NF!="lo"{f=1} END{exit !f}' /proc/net/ipv6_route 2>/dev/null; then
+        log_warn "No default route — rules that install packages will fail, and --unapply cannot reinstall packages offline."
+    fi
+    return "$bad"
 }
 
 # ── Backup ────────────────────────────────────────────────────────────────────
@@ -1662,6 +1754,7 @@ run_install_deps() {
             log_error "Unsupported distro for automatic installation: $DISTRO_ID"
             exit 1 ;;
     esac
+    pkg_lock_check "$pm" true
 
     # Ubuntu: enable universe repo first
     if [[ "$DISTRO_ID" == "ubuntu" ]]; then
@@ -2491,6 +2584,7 @@ run_fix_cve() {
         log_info "Use ${BOLD}pacman -Syu${NC} to apply all updates."
         return
     fi
+    pkg_lock_check "$PKG_MANAGER" true
 
     # Refresh metadata so the security list is current.
     log_info "Refreshing package metadata..."
@@ -2604,6 +2698,11 @@ run_apply() {
         echo ""
         log_info "Run without --dry-run to apply the above fixes."
         return
+    fi
+
+    if ! preflight_apply; then
+        log_error "Pre-flight failed — nothing was changed."
+        exit 1
     fi
 
     log_section "Applying Hardening"
@@ -2814,8 +2913,9 @@ run_confirm() {
 # ── Unapply ───────────────────────────────────────────────────────────────────
 
 # Locate the most recent backup directory; echo its path, or return 1 if none.
+# latest_backup_dir [timestamp] — default: what `latest` points to.
 latest_backup_dir() {
-    local latest="${BACKUP_BASE}/latest"
+    local latest="${BACKUP_BASE}/${1:-latest}"
     [[ -e "$latest" ]] || return 1
     local dir; dir=$(readlink -f "$latest")
     [[ -f "${dir}/manifest.conf" ]] || return 1
@@ -2945,9 +3045,16 @@ run_unapply() {
     log_section "Reverting Hardening"
 
     local backup_dir
-    if ! backup_dir=$(latest_backup_dir); then
-        log_error "No usable backup found at ${BACKUP_BASE}/latest"
-        echo "  Run --apply first."
+    if ! backup_dir=$(latest_backup_dir "$UNAPPLY_FROM"); then
+        log_error "No usable backup found at ${BACKUP_BASE}/${UNAPPLY_FROM:-latest}"
+        local avail; avail=$(find "$BACKUP_BASE" -mindepth 2 -maxdepth 2 -name manifest.conf \
+                              -printf '%h\n' 2>/dev/null | xargs -r -n1 basename | sort -r)
+        if [[ -n "$avail" ]]; then
+            echo "  Available backups (newest first):"
+            echo "$avail" | sed 's/^/    /'
+        else
+            echo "  Run --apply first."
+        fi
         exit 1
     fi
 
@@ -2955,6 +3062,7 @@ run_unapply() {
     log_info "Restoring from: $ts"
     confirm "Continue?" || { log_warn "Aborted."; exit 0; }
 
+    pkg_lock_check "$PKG_MANAGER" false
     revert_hardening "$backup_dir"
 
     log_info "Revert complete. OpenSCAP stays installed — use --uninstall to remove it."
@@ -2977,6 +3085,7 @@ run_uninstall() {
         local ts; ts=$(awk -F'=' '/^timestamp/{print $2}' "${backup_dir}/manifest.conf")
         echo ""
         log_info "Reverting hardening from: $ts"
+        pkg_lock_check "$PKG_MANAGER" false
         revert_hardening "$backup_dir"
     else
         log_warn "No backup found — skipping settings revert, removing packages only."

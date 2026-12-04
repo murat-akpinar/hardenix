@@ -92,6 +92,10 @@ biter. Eksik bir motor çalıştırmayı hataya düşürmek yerine uyarıyla atl
 - **Dead-man switch** (`--deadman <dk>` / `--confirm`) — erişiminin sürdüğünü
   onaylamazsan otomatik geri alır. SSH üzerinden sıkılaştırmayı hayatta kalınabilir
   kılan şey budur.
+- **Pre-flight kontrolleri** — `--apply` hiçbir şeye dokunmadan önce yedek için disk
+  alanını, `/etc`'nin yazılabilir olduğunu ve paket yöneticisini başka bir sürecin
+  (örn. `unattended-upgrades`) tutmadığını kontrol eder; biri bile tutmazsa sistem
+  değişmeden durur.
 - **SSH lockout uyarısı** — baseline `PermitRootLogin no` yapıyor; yani SSH'tan root
   olarak girdiğin kutuyu sıkılaştırmak, girdiğin kapıyı kapatıyor. `--apply` ve
   `--dry-run` bunu prompt'tan önce **kuralın adıyla** söylüyor ve `sudo`/`wheel`
@@ -256,6 +260,7 @@ sudo ./linuxharden.sh --scan --min-score 90 || echo "baseline altında — deplo
 | `--yes` | Her prompta evet varsayar (etkileşimsiz / CI) |
 | `--deadman <dk>` | `--apply` ile: `<dk>` dakika sonra `--confirm` yoksa otomatik geri al |
 | `--confirm` | Sıkılaştırmayı korur — bekleyen otomatik geri almayı iptal eder |
+| `--from <zaman damgası>` | `--unapply` ile: `latest` yerine o yedeğe dön (örn. `20261204_203042`) |
 
 <details>
 <summary><b>Geri kalan her şey</b> — tek katmanlı taramalar, raporlama, CI, ince ayar</summary>

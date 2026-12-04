@@ -67,7 +67,7 @@ Anything added to `usage_full()` must also land in the `Parameters` tables of
 | Code | Meaning |
 |------|---------|
 | `0` | Success, `--help` included |
-| `1` | Usage error, missing dependency, no usable backup, backup failure, patch failure, oscap watchdog timeout |
+| `1` | Usage error, missing dependency, no usable backup, backup failure, patch failure, oscap watchdog timeout, pre-flight failure, package manager busy |
 | `2` | `--min-score N` gate: compliance score below the threshold |
 
 `--apply` returns `0` on success regardless of `--deadman`.
@@ -166,6 +166,8 @@ directly via `--scan-lynis`.
 ### `--apply` (`run_apply()`)
 
 ```
+preflight_apply()                       # disk, /etc + backup dir writable, pkg lock → exit 1
+                                        # (no default route → warning only)
 warn + confirm()                        # ASSUME_YES-aware
 → run_hook(pre_hardening)
 → create_backup()                       # see Backup contract below
@@ -191,7 +193,11 @@ arming a new one.
 
 ### `--unapply` (`run_unapply()` → `revert_hardening()`)
 
-Restores the **exact** pre-apply state from `${BACKUP_BASE}/latest`:
+Restores the **exact** pre-apply state from `${BACKUP_BASE}/latest`, or from
+`--from <timestamp>` — the way back past two stacked applies. The value must match
+`^[0-9]{8}_[0-9]{6}$` (it becomes a path root restores over `/etc`), `latest` and
+the dead-man unit are left alone, and a miss lists the backups that exist
+(`--keep` may have pruned the one asked for).
 
 1. **Configs — exact restore.** `configs.tar.gz` is extracted to a staging dir;
    for each backed-up path, files that exist now but are absent from the backup
@@ -453,6 +459,12 @@ per-severity banners cost three rows each that a short console cannot spare.
   writes. `install_ssg_from_github()` follows the same rule for its download dir.
 - `oscap` exit codes are tolerated where non-zero is informational
   (e.g. "fails found"), and hard-checked where it means the operation failed.
+- **A held package manager is caught up front** (`pkg_lock_holder()`: apt by the
+  process holding `/var/lib/dpkg/lock*`, dnf/yum by process name — dnf keeps no
+  lock file open between transactions — zypper by `/run/zypp.pid`, pacman by
+  `db.lck`). Fatal for `--apply`, `--fix-cve`, `--install*`; **warning only** for
+  `--unapply`/`--uninstall`, because the dead-man revert runs unattended and its
+  config restore needs no package manager.
 - **Every `oscap` eval runs under a watchdog** (`oscap_wd()`: coreutils
   `timeout -k 30`, `--timeout <min>`, default 60, `0` = none). OpenSCAP 1.3.9 was
   seen deadlocked in its probe layer with SIGTERM swallowed — without the

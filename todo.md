@@ -60,11 +60,20 @@ oscap watchdog) hâlâ açık ve üçü de üretimde canını yakacak türden:
       Düşünüldüğünden ağırdı: `revert_hardening()` arşivde **olmayan** dosyaları
       siliyor, yani sessizce eksik bir arşiv `--unapply`'ı config öğütücüsüne
       çeviriyordu.
-- [ ] **`--unapply --from <timestamp>`.** Bugün yalnız `latest` symlink'i okunuyor
+- [x] **`--unapply --from <timestamp>`.** ✅ v1.10.0 — `^[0-9]{8}_[0-9]{6}$` zorunlu
+      (path traversal yok), yalnız `--unapply` ile, `latest`'e dokunmuyor; bulunamazsa
+      mevcut yedekleri listeliyor. Ubuntu VM: 64.7 → 2× L1 apply (A, B) 92.1 →
+      `--unapply --from A` 67.5 (baseline), `latest` hâlâ B. Bugün yalnız `latest` symlink'i okunuyor
       (`latest_backup_dir()`); iki apply üst üste gelmişse ilkine dönmenin tek yolu
       elle symlink oynatmak.
 - [x] **SSH lockout uyarısı.** ✅ v1.5.0 — `warn_ssh_lockout()` (arşiv).
-- [ ] **Pre-flight kontrolleri:** disk alanı (backup için), `/etc` yazılabilir mi, ağ
+- [x] **Pre-flight kontrolleri:** ✅ v1.10.0 — `preflight_apply()` (disk = config
+      `du` + 200 MiB, `/etc` ve yedek dizini yazılabilir, paket kilidi → exit 1; default
+      route yoksa yalnız uyarı). Kilit `--fix-cve`/`--install*`'da ölümcül,
+      `--unapply`/`--uninstall`'da uyarı (dead-man revert'i engellenmesin). VM: dpkg
+      kilidi tutulurken apply/install exit 1, dry-run 0, unapply uyarıyla geri yükledi;
+      Rocky'de çalışan `dnf` apply/fix-cve'yi durdurdu. Disk eşiği VM'de tetiklenmedi.
+      Eski not: disk alanı (backup için), `/etc` yazılabilir mi, ağ
       var mı (unapply'ın paket reinstall'ı için). Şu an hepsi iş ortasında patlıyor —
       yarım uygulanmış hardening en kötü durum.
       **Paket yöneticisi kilidi de buraya:** 2026-08-15 testinde 151'de
@@ -214,7 +223,7 @@ apply/unapply sözleşmesine uymak zorunda (bu yüzden ucuz değiller):
 
 1. ~~**oscap watchdog**~~ ✅ v1.9.0.
 2. ~~**shellcheck + `bash -n` CI**~~ ✅
-3. **Pre-flight** (disk, `/etc`, paket yöneticisi kilidi) + **`--unapply --from`**.
+3. ~~**Pre-flight** + **`--unapply --from`**~~ ✅ v1.10.0
 4. **Dosyaya log** → otomasyon tabanı tamamlanır.
 5. **bats** birim testleri → bundan sonrası regresyonsuz gider.
 6. Diff raporu + zamanlı tarama + trend → "tek seferlik araç"tan "sürekli duruş"a.
