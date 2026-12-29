@@ -113,6 +113,8 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
 - [x] **Arch'ta `--apply` onay sormuyordu, `--deadman`'i sessizce yok sayıyordu** ✅ v1.11.13 — Arch yolu
       `apply_guards()` + `confirm()` + SSH kilitlenme uyarısından geçiyor. Ubuntu 24.04'te `--conf profiles/arch.yml`
       ve sahte `pacman` ile: cevapsız → `Aborted`, `--deadman 1` geri aldı. Denenmedi: gerçek Arch.
+- [x] **Arch `--unapply` apply'dan sonra eklenen dosyaları siliyordu** ✅ v1.11.14 — Arch yolu `files_after.txt`
+      yazmıyordu. Yedeği eski sürümle alınmış kutuda liste yok; `--unapply` uyarıp eskisi gibi siliyor.
 - [ ] **Dead-man geri alması `--conf`'u taşımıyor:** `--unapply --yes` profili yeniden otomatik seçiyor;
       özel profille yapılan apply başka profilin `config_dirs` ve paket yöneticisiyle geri alınıyor.
 - [ ] **GitHub'dan inen SSG doğrulanmıyor:** içindeki düzeltmeler root olarak çalışıyor. Yayındaki

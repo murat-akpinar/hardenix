@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.11.13"
+readonly SCRIPT_VERSION="1.11.14"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -3480,7 +3480,6 @@ run_apply_arch() {
     survive_hangup
     run_hook "$HOOK_PRE" "pre_hardening"
     arch_basic_harden
-    run_hook "$HOOK_POST" "post_hardening"
     if [[ -n "$DEADMAN_MIN" ]]; then
         arm_deadman "$DEADMAN_MIN" \
             || log_warn "Countdown not restarted — the revert armed before the fixes may still fire."
@@ -3565,6 +3564,10 @@ EOF
         printf '* hard core 0\n* soft core 0\n' >> /etc/security/limits.conf
         log_info "Core dumps disabled"
     fi
+
+    run_hook "$HOOK_POST" "post_hardening"
+    # Without this list --unapply removes every file added since the backup.
+    backed_files > "${backup_dir}/files_after.txt" || true
 
     # Same contract as run_apply(): record the applied state so the banner and the
     # web UI see a hardened box instead of "None".
