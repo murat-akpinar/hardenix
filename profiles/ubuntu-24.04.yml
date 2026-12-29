@@ -72,6 +72,7 @@ backup:
     - /etc/aide.conf
     - /etc/bash.bashrc
     - /etc/ufw
+    - /etc/inet-filter.rules   # created by the remediation
 
 exclusions:
   rules:

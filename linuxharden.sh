@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.11.3"
+readonly SCRIPT_VERSION="1.11.4"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -38,6 +38,7 @@ MIN_SCORE=""            # --min-score N: exit non-zero if scan score < N
 DEADMAN_MIN=""          # --deadman N: auto-revert N min after apply unless --confirm
 BACKUP_KEEP=5           # --keep N: backups to retain after an apply; 0 = keep all
 OSCAP_TIMEOUT=60        # --timeout N: minutes per oscap run before it is killed; 0 = none
+REVERT_FAILED=false     # set by revert_hardening(): some step did not restore
 UNAPPLY_FROM=""         # --from TS: --unapply this backup instead of `latest`
 REFRESH_FEED=false      # --refresh-feed: ignore the 24h OVAL cache
 WITH_EPEL=false         # --with-epel: let --install add EPEL (RHEL: lynis lives there)
@@ -1065,6 +1066,28 @@ enabled_services() {
         | sort -u
 }
 
+# only_in <a> <b> — lines of a that are not in b. Re-sorts both: backup and revert
+# may run under different locales, and comm on a foreign order invents differences.
+only_in() {
+    LC_ALL=C comm -23 <(LC_ALL=C sort -u "$1") <(LC_ALL=C sort -u "$2")
+}
+
+# "name:min:max:warn:inactive" per account. Never the hash, and not the expiry
+# date either: rolling that back could re-open an account someone closed.
+password_aging() {
+    awk -F: -v OFS=: '{print $1,$4,$5,$6,$7}' /etc/shadow
+}
+
+# pkg_owns <path> — does an installed package ship this file?
+pkg_owns() {
+    case "$PKG_MANAGER" in
+        apt-get)        dpkg -S "$1" ;;
+        dnf|yum|zypper) rpm -qf "$1" ;;
+        pacman)         pacman -Qo "$1" ;;
+        *)              return 1 ;;
+    esac &>/dev/null
+}
+
 # ── Pre-flight ────────────────────────────────────────────────────────────────
 
 # pkg_lock_holder <pm> — print "<pid> (<name>)" of whoever holds the package
@@ -1179,7 +1202,7 @@ create_backup() {
     local dirs_to_backup=()
     IFS=' ' read -ra dirs_to_backup <<< "$BACKUP_DIRS"
 
-    local existing=()
+    local existing=() absent=()
     for d in "${dirs_to_backup[@]}"; do
         # Skip exclusion paths
         local skip=false
@@ -1188,8 +1211,11 @@ create_backup() {
                 [[ "$d" == "$ex" || "$d" == "$ex"/* ]] && skip=true && break
             done
         fi
-        [[ "$skip" == false && -e "$d" ]] && existing+=("$d")
+        [[ "$skip" == true ]] && continue
+        if [[ -e "$d" || -L "$d" ]]; then existing+=("$d"); else absent+=("$d"); fi
     done
+    # So --unapply can tell "hardening created it" from "never backed up".
+    printf '%s\n' "${absent[@]}" > "${backup_dir}/absent_paths.txt"
 
     # The archive is not just a convenience: revert_hardening() DELETES files that
     # exist now but are absent from it. A silently partial archive therefore turns
@@ -1233,14 +1259,20 @@ create_backup() {
     enabled_services > "${backup_dir}/services_enabled.txt"
     log_info "Service states saved" >&2
 
+    if ! (umask 077; password_aging > "${backup_dir}/password_aging.txt"); then
+        log_error "Could not read password aging from /etc/shadow." >&2
+        return 1
+    fi
+
     # Snapshot installed packages so --unapply can reinstall any the
-    # remediation removed (and remove any it added).
+    # remediation removed.
     snapshot_packages > "${backup_dir}/packages.txt"
     log_info "Package list saved ($(wc -l < "${backup_dir}/packages.txt") packages)" >&2
 
     # Save current .yml profile alongside backup
     cp "$CONF_FILE" "${backup_dir}/profile.yml" 2>/dev/null || true
 
+    local applied; applied=$(cat "$STATE_FILE" 2>/dev/null || true)
     cat > "${backup_dir}/manifest.conf" <<EOF
 [meta]
 timestamp=$(date -Iseconds)
@@ -1252,11 +1284,18 @@ active_profile_id=${ACTIVE_PROFILE_ID}
 env=${ENV_PROFILE}
 xml_path=${XML_PATH}
 hook_rollback=${HOOK_ROLLBACK}
+applied_level=${applied}
 EOF
 
-    ln -sfn "$backup_dir" "${BACKUP_BASE}/latest"
+    # `latest` is what --unapply restores and what pruning spares, so it must stay
+    # on the pre-hardening state: a backup of an already hardened box never takes it.
+    if [[ -n "$applied" && -f "${BACKUP_BASE}/latest/manifest.conf" ]]; then
+        log_info "Already hardened — --unapply will still restore $(basename "$(readlink -f "${BACKUP_BASE}/latest")")" >&2
+    else
+        ln -sfn "$backup_dir" "${BACKUP_BASE}/latest"
+    fi
     log_info "Backup complete: $backup_dir" >&2
-    prune_backups          # after `latest` is repointed, so it is never the victim
+    prune_backups          # after `latest` is settled, so it is never the victim
     echo "$backup_dir"
 }
 
@@ -2754,6 +2793,10 @@ run_apply() {
     local pre_score; pre_score=$(get_score "$pre_arf")
     log_info "Baseline score: ${pre_score}%"
 
+    # Before the first change: an apply that dies half-way must not let the next
+    # one mistake the half-hardened box for the original state.
+    echo "${SEC_LEVEL_LABEL} (incomplete)" > "$STATE_FILE"
+
     # Apply fixes
     echo ""
     local fix_pid
@@ -2767,6 +2810,16 @@ run_apply() {
     # that set (also after a watchdog kill), never a service installed and enabled
     # after the apply.
     enabled_services > "${backup_dir}/services_enabled_after.txt" || true
+    # On a repeated apply --unapply uses the original backup: tell it what this
+    # run enabled as well.
+    local orig_dir; orig_dir=$(latest_backup_dir || true)
+    if [[ -n "$orig_dir" && "$orig_dir" != "$backup_dir" ]]; then
+        local merged
+        merged=$( { cat "${orig_dir}/services_enabled_after.txt" 2>/dev/null || true
+                    only_in "${backup_dir}/services_enabled_after.txt" "${backup_dir}/services_enabled.txt"
+                  } | sort -u || true)
+        printf '%s\n' "$merged" > "${orig_dir}/services_enabled_after.txt"
+    fi
     # System already (partly) changed: a requested dead-man switch must still
     # arm, or a remote box that just locked us out has no way back.
     if oscap_wd_hit "$rc" && [[ -n "$DEADMAN_MIN" ]]; then arm_deadman "$DEADMAN_MIN"; fi
@@ -2947,10 +3000,13 @@ latest_backup_dir() {
 # reinstall packages the hardening removed, and restore service enable/disable
 # state. Deliberately does NOT remove any package or the OpenSCAP tooling —
 # --unapply only undoes the settings the hardening wrote. (Use --uninstall to
-# also remove OpenSCAP afterwards.)
+# also remove OpenSCAP afterwards.) A failed step never stops the later ones — a
+# locked-out box needs all it can get — but sets REVERT_FAILED for the caller.
 revert_hardening() {
     local backup_dir="$1"
     local rollback_hook; rollback_hook=$(awk -F'=' '/^hook_rollback/{print $2}' "${backup_dir}/manifest.conf")
+    local configs_ok=false
+    REVERT_FAILED=false
 
     # Restore config files to their EXACT backed-up state. Plain `tar x` only
     # overwrites/adds files, so anything the hardening *created* in a backed-up
@@ -2960,29 +3016,56 @@ revert_hardening() {
     # before copying the originals back.
     if [[ -f "${backup_dir}/configs.tar.gz" ]]; then
         local tmp; tmp=$(mktemp -d)
-        if tar xzf "${backup_dir}/configs.tar.gz" -C "$tmp" 2>/dev/null; then
-            local path rel src
+        local err="$tmp/.errors"
+        if tar xzf "${backup_dir}/configs.tar.gz" -C "$tmp" 2>"$err"; then
+            : > "$err"
+            local path rel src f
             for path in $BACKUP_DIRS; do
                 rel="${path#/}"
                 src="$tmp/$rel"
-                [[ -e "$src" ]] || continue          # not in this backup → skip
+                if [[ ! -e "$src" && ! -L "$src" ]]; then
+                    # Hardening created it (cron.allow). A package's own file stays:
+                    # unapply keeps added packages, and a directory is theirs too.
+                    if [[ -f "$path" || -L "$path" ]] \
+                       && grep -qxF "$path" "${backup_dir}/absent_paths.txt" 2>/dev/null \
+                       && ! pkg_owns "$path"; then
+                        rm -f "$path" 2>>"$err" || true
+                    fi
+                    continue
+                fi
                 if [[ -d "$src" ]]; then
                     # Remove files added by hardening (present now, absent in backup).
                     if [[ -d "$path" ]]; then
                         while IFS= read -r -d '' f; do
-                            [[ -e "$src/${f#"$path"/}" ]] || rm -f "$f"
+                            [[ -e "$src/${f#"$path"/}" || -L "$src/${f#"$path"/}" ]] || rm -f "$f" 2>>"$err" || true
                         done < <(find "$path" -type f -print0)
                     fi
                     mkdir -p "$path"
                     # --remove-destination: apply may have turned a file into a
                     # symlink (authselect). Writing through it, then deleting the
                     # target, leaves PAM dangling and locks everyone out.
-                    cp -a --remove-destination "$src/." "$path/" 2>/dev/null || true
+                    cp -a --remove-destination "$src/." "$path/" 2>>"$err" || true
                 else
-                    cp -a --remove-destination "$src" "$path" 2>/dev/null || true
+                    cp -a --remove-destination "$src" "$path" 2>>"$err" || true
                 fi
             done
-            log_info "Config files restored"
+            # Links hardening left: unit masks, and links whose target went away
+            # above (so after the loop). Any other new link stays — it may be the
+            # enable link of an app installed since.
+            for path in $BACKUP_DIRS; do
+                [[ -d "$path" ]] || continue
+                [[ -d "$tmp$path" ]] || grep -qxF "$path" "${backup_dir}/absent_paths.txt" 2>/dev/null || continue
+                while IFS= read -r -d '' f; do
+                    [[ -L "$tmp$f" || -e "$tmp$f" ]] || rm -f "$f" 2>>"$err" || true
+                done < <(find "$path" -type l \( -lname /dev/null -o -xtype l \) -print0)
+            done
+            if [[ -s "$err" ]]; then
+                log_error "Some config files could not be restored:"
+                sed 's/^/    /' "$err" >&2
+            else
+                configs_ok=true
+                log_info "Config files restored"
+            fi
 
             # CRITICAL on SELinux systems (RHEL/Rocky/Alma): a tar/cp restore does
             # not carry SELinux contexts, so restored files come back mislabeled —
@@ -2998,11 +3081,28 @@ revert_hardening() {
                 done
             fi
         else
-            log_warn "Could not extract config archive"
+            log_error "Could not extract the config archive — no config file was restored:"
+            sed 's/^/    /' "$err" >&2
         fi
         rm -rf "$tmp"
     else
-        log_warn "No config archive in backup"
+        log_error "No config archive in backup — no config file was restored."
+    fi
+    [[ "$configs_ok" == true ]] || REVERT_FAILED=true
+
+    if [[ -f "${backup_dir}/password_aging.txt" ]]; then
+        local user min max warn inactive aged=0
+        while IFS=: read -r user min max warn inactive; do
+            awk -F: -v u="$user" '$1==u{f=1} END{exit !f}' /etc/shadow || continue   # deleted since
+            # chage: -1 empties a field
+            if chage -m "${min:--1}" -M "${max:--1}" -W "${warn:--1}" -I "${inactive:--1}" "$user" >/dev/null 2>&1; then
+                aged=$((aged + 1))
+            else
+                log_error "Could not restore password aging of ${user}"
+                REVERT_FAILED=true
+            fi
+        done < <(grep -vxFf <(password_aging) "${backup_dir}/password_aging.txt")
+        log_info "Password aging restored (${aged} account(s) changed)"
     fi
 
     # Reinstall packages the hardening removed. Packages the hardening *added*
@@ -3011,11 +3111,13 @@ revert_hardening() {
         log_info "Checking for packages removed by hardening..."
         local cur_pkgs; cur_pkgs=$(mktemp)
         snapshot_packages > "$cur_pkgs"
-        local removed; mapfile -t removed < <(comm -23 "${backup_dir}/packages.txt" "$cur_pkgs")
+        local removed; mapfile -t removed < <(only_in "${backup_dir}/packages.txt" "$cur_pkgs")
         if [[ ${#removed[@]} -gt 0 ]]; then
             log_info "Reinstalling ${#removed[@]} package(s): ${removed[*]}"
-            pkg_install "${removed[@]}" 2>/dev/null \
-                || log_warn "Some packages could not be reinstalled (check network/repos)"
+            if ! pkg_install "${removed[@]}" 2>/dev/null; then
+                log_error "Some packages could not be reinstalled (check network/repos)"
+                REVERT_FAILED=true
+            fi
         else
             log_info "No removed packages to reinstall."
         fi
@@ -3035,8 +3137,8 @@ revert_hardening() {
             while read -r svc; do
                 [[ -z "$svc" ]] && continue
                 systemctl disable --now "$svc" 2>/dev/null || true
-            done < <(comm -23 "${backup_dir}/services_enabled_after.txt" "${backup_dir}/services_enabled.txt" \
-                     | comm -12 - "$current")
+            done < <(only_in "${backup_dir}/services_enabled_after.txt" "${backup_dir}/services_enabled.txt" \
+                     | grep -xFf "$current")
         fi
 
         # Re-enable services that were originally enabled — unmask first, since
@@ -3045,7 +3147,7 @@ revert_hardening() {
             [[ -z "$svc" ]] && continue
             systemctl unmask "$svc" 2>/dev/null || true
             systemctl enable --now "$svc" 2>/dev/null || true
-        done < <(comm -13 "$current" "${backup_dir}/services_enabled.txt")
+        done < <(only_in "${backup_dir}/services_enabled.txt" "$current")
 
         rm -f "$current"
         log_info "Service states restored"
@@ -3066,8 +3168,17 @@ revert_hardening() {
     # Rollback hook (read from manifest so it's the hook that was set at install time)
     if [[ -n "$rollback_hook" ]]; then run_hook "$rollback_hook" "on_rollback"; fi
 
-    # Hardening is reverted — clear the applied-state marker.
-    rm -f "$STATE_FILE" 2>/dev/null || true
+    # The marker follows the configs: back to what it was at backup time, or kept
+    # when they did not come back, so the next apply cannot adopt this state.
+    if [[ "$configs_ok" == true ]]; then
+        local level; level=$(sed -n 's/^applied_level=//p' "${backup_dir}/manifest.conf")
+        if [[ -n "$level" ]]; then
+            echo "$level" > "$STATE_FILE"
+            log_warn "This backup was taken on an already hardened system (${level}) — it is still hardened."
+        else
+            rm -f "$STATE_FILE" 2>/dev/null || true
+        fi
+    fi
     return 0
 }
 
@@ -3095,6 +3206,10 @@ run_unapply() {
     pkg_lock_check "$PKG_MANAGER" false
     revert_hardening "$backup_dir"
 
+    if [[ "$REVERT_FAILED" == true ]]; then
+        log_error "Revert INCOMPLETE — see the errors above. The backup is kept: ${backup_dir}. Fix the cause, then run --unapply again."
+        exit 1
+    fi
     log_info "Revert complete. OpenSCAP stays installed — use --uninstall to remove it."
     log_warn "A reboot is strongly recommended."
 }
@@ -3153,6 +3268,10 @@ run_uninstall() {
         exit "$rc"
     fi
     log_info "OpenSCAP/Lynis packages removed."
+    if [[ "$REVERT_FAILED" == true ]]; then
+        log_error "Hardening was NOT fully reverted — see the errors above. Fix the cause, then run --unapply."
+        exit 1
+    fi
     log_warn "A reboot is strongly recommended."
 }
 
@@ -3228,6 +3347,7 @@ arch_basic_harden() {
         exit 1
     fi
 
+    echo "Arch basic hardening (incomplete)" > "$STATE_FILE"
     cat > /etc/sysctl.d/99-linuxharden.conf <<'EOF'
 net.ipv4.ip_forward = 0
 net.ipv4.conf.all.send_redirects = 0

@@ -353,7 +353,7 @@ Tek katmanlı modlar (`--scan-compliance`, `--scan-lynis`, `--scan-cve`) kendi
 | Kod | Anlamı |
 |-----|--------|
 | `0` | Başarılı (`--help` dahil) |
-| `1` | Hata: kullanım hatası, bilinmeyen/çakışan bayrak, eksik bağımlılık, kullanılabilir yedek yok, yedek alınamadı, yamalama başarısız |
+| `1` | Hata: kullanım hatası, bilinmeyen/çakışan bayrak, eksik bağımlılık, kullanılabilir yedek yok, yedek alınamadı, geri alma eksik kaldı, yamalama başarısız |
 | `2` | `--min-score N` barajı: uyumluluk skoru eşiğin altında |
 
 Kullanım hatası her zaman sıfırdan farklı döner; yanlış yazılmış bir bayrak
@@ -412,6 +412,8 @@ altına yedek alır:
 /var/lib/linuxharden/
 ├── 20260524_153000/
 │   ├── configs.tar.gz          # Yedeklenen tüm config dizinleri
+│   ├── absent_paths.txt        # O an var olmayan config yolları
+│   ├── password_aging.txt      # Hesap başına parola yaşı (hash yok)
 │   ├── services_enabled.txt    # Yedek anındaki enabled servisler
 │   ├── services_enabled_after.txt  # …ve remediation'dan hemen sonra
 │   ├── packages.txt            # Yedek anındaki kurulu paketler
@@ -422,14 +424,20 @@ altına yedek alır:
 └── latest -> 20260524_153000/  # --unapply / --uninstall buraya bakar
 ```
 
+Sıkılaştırılmış sistemde tekrar apply yapmak `latest`'i taşımaz; `--unapply` hep
+**ilk** apply'dan önceki hâle döner.
+
 `--unapply` sistemi apply öncesi **tam** haline döndürür:
 
 - Config dosyaları *tam* restore edilir — hardening'in yedeklenen bir dizinde
   **oluşturduğu** dosyalar da silinir (düz `tar x` bunları bırakırdı).
+- Parola yaşı (min/max/warn/inactive gün) geri yüklenir; parolalara dokunulmaz.
 - Hardening'in **kaldırdığı** paketler yeniden kurulur.
 - Servis enable/disable durumu geri yüklenir (masked unit'ler önce unmask edilir).
 - Hardening'in **eklediği** paketler ve OpenSCAP **korunur** — `--unapply` ayarları
   geri alır, uygulama silmez. Geri alıp OpenSCAP'i de kaldırmak için `--uninstall`.
+- Bir config dosyası, parola yaşı ya da paket geri yüklenemezse "Revert INCOMPLETE"
+  der ve 1 ile çıkar.
 
 ---
 

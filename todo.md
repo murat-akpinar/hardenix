@@ -52,24 +52,36 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
       SSH oturumu + `sudo` çalışıyor. `--confirm`'süz `--deadman 1` de kendiliğinden aynı hâle
       döndü. Ubuntu 24.04 L1: 68.2 → 93.4 → unapply 69.8, giriş çalışıyor. Denenmedi: parolayla
       giriş, reboot sonrası, 1.11.3 öncesi yedekten dönüş (onlarda `nsswitch.conf` yok, link boşa düşebilir).
-- [ ] **Unapply sonrası boşta link kalıyor:** Rocky `/etc/pam.d/switchable-auth` →
-      `/etc/authselect/switchable-auth`. PAM dosyalarında ona başvuran yok, giriş etkilenmiyor.
-      `/etc/dconf/db/distro.d` altındaki iki authselect linki de kalıyor (yedek kapsamı dışında).
-- [ ] **`/etc/shadow` geri gelmiyor:** parola yaşı (max 99999 → 365) unapply sonrası kalıyor
-      (yedekte `passwd`/`shadow`/`group` yok).
-- [ ] **Önceden `disabled` olan servis `masked` kalıyor:** Ubuntu `rsync`, Rocky `nftables`.
-      Kök neden: `revert_hardening()` eklenenleri `find -type f` ile siliyor, mask ise
-      `/etc/systemd/system` altında `/dev/null` symlink'i. Yalnız `-lname /dev/null` olanlar
-      silinmeli; diğer symlink'ler sonradan kurulan uygulamaların enable linkleri olabilir.
-- [ ] **İki `--apply` sonrası düz `--unapply` yalnız ikinci yedeğe döner** (ilk hâl için
-      `--from`). CLAUDE.md'deki ikinci-apply kuralını bugün sağlamıyor. Dahası varsayılan
-      `--keep 5` ile 6. apply **orijinal hâlin yedeğini siliyor** (sahte dizinde görüldü);
-      ondan sonra `--from` da kurtarmıyor. Sertleştirilmemiş hâlin yedeği budanmamalı.
-- [ ] **Apply'ın yarattığı tekil dosyalar unapply sonrası kalıyor** (`/etc/cron.allow`,
-      `/etc/at.allow`; iki VM'de de görüldü): yedekte olmayan yol "atla" sayılıyor. Yedek, o an var olmayan yolları
-      da kaydetmeli.
-- [ ] **Yedek açılamazsa `--unapply` başarılı görünüyor:** yalnız uyarı, sonra durum dosyası
-      siliniyor, "Revert complete", exit 0. `cp` hataları da `|| true` ile yutuluyor.
+- [x] **Unapply sonrası boşta link kalıyor** ✅ v1.11.4 — yedekte olmayan boşta linkler config'ler
+      geri geldikten sonra siliniyor; authselect profillerine `/etc/dconf` eklendi. Rocky: boşta link 0.
+- [x] **`/etc/shadow` geri gelmiyor** ✅ v1.11.4 — yalnız min/max/warn/inactive yedekleniyor
+      (`password_aging.txt`, 0600, hash yok), `chage` ile dönüyor. Hesap bitiş tarihi bilerek
+      yok: geri almak kapatılmış hesabı açabilir. Boş alanlar ve özel değerler de birebir döndü.
+- [x] **Önceden `disabled` olan servis `masked` kalıyor** ✅ v1.11.4 — yalnız yedekte olmayan
+      `/dev/null` linkleri siliniyor. `rsync`, `nftables` geri döndü; sonradan kurulan nginx enabled kaldı.
+- [x] **İki `--apply` sonrası `--unapply` ilk hâle dönmüyor, `--keep` orijinali siliyor** ✅ v1.11.4 —
+      sistem sertleşmişken `latest` taşınmıyor, `applied_level` remediation'dan önce yazılıyor.
+      VM: SIGKILL'le yarıda kesilen apply + iki `--keep 1` apply sonrası ilk yedek duruyor, düz
+      `--unapply` ilk hâle döndü.
+- [x] **Apply'ın yarattığı tekil dosyalar kalıyor** ✅ v1.11.4 — `absent_paths.txt`; pakete ait dosya
+      silinmiyor. `cron.allow`, `at.allow` ve Ubuntu'da `/etc/inet-filter.rules` siliniyor.
+- [x] **Yedek açılamazsa `--unapply` başarılı görünüyor** ✅ v1.11.4 — config, parola yaşı ya da paket
+      dönmezse "Revert INCOMPLETE", exit 1, config'ler dönmediyse durum dosyası kalıyor. VM: kesik
+      arşiv ve `chattr +i` dosya ile exit 1, düzeltince ikinci `--unapply` tamamladı.
+- [x] **Farklı locale ile unapply yanlış fark üretiyordu** ✅ v1.11.4 (testte bulundu) — `comm` listeleri
+      yedekteki sırayla okuyordu: `en_US` yedek + `C` unapply Ubuntu'da 140 paketi boşuna "geri kurdu".
+      `only_in()` iki tarafı da `LC_ALL=C` ile sıralıyor; sonrası 7 paket (gerçekten silinenler).
+      Son tur (en_US apply → C unapply): iki VM'de dosya hash'leri, izinler, paketler, parola yaşı birebir.
+      L1 skor: Rocky 58.4 → 97.7 → 60.3, Ubuntu 68.2 → 93.4 → 68.9. Denenmedi: reboot sonrası, Arch,
+      `--uninstall`, 1.11.4 öncesi yedekten dönüş.
+- [ ] **Sonradan kurulan uygulamanın dosyaları unapply'da siliniyor:** yedeklenen dizinlerde yedekte
+      olmayan her dosya gidiyor (Rocky: apply'dan sonra kurulan nginx'in `/etc/logrotate.d/nginx`'i).
+      `pkg_owns()` ile pakete ait olanlar korunabilir; ama hardening'in kurduğu paketinkiler de kalır.
+- [ ] **İkinci `--apply` hâlâ değişiklik yapıyor:** Ubuntu L1 93.4 → 98.0 (`pwquality.conf`, `sysctl.conf`,
+      postfix `main.cf`), Rocky 97.7 → 98.1 (`systemd-journal-remote.socket` masked). İlk turda kurulan
+      paketlerin kuralları ikinci turda uygulanıyor olabilir (doğrulanmadı). Unapply etkilenmiyor.
+- [ ] **Ubuntu `apport` rc linkleri** (`/etc/rc[2-5].d` S01 → K01) yedek kapsamı dışında; systemd
+      durumu birebir döndüğü için etkisi görülmedi.
 - [ ] **Dead-man yalnız apply'ın en sonunda kuruluyor.** Remediation sırasında SSH koparsa script
       kurulumdan önce ölebilir; kurulamazsa (`systemd-run` yok/hata) da yalnız uyarıyor. Remediation'dan
       önce kurulmalı, kurulamıyorsa apply başlamamalı. Geçici timer reboot'ta da kaybolur; oysa

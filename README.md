@@ -356,7 +356,7 @@ and their original grouped-by-severity listing.
 | Code | Meaning |
 |------|---------|
 | `0` | Success (including `--help`) |
-| `1` | Error: usage error, unknown/conflicting flag, missing dependency, no usable backup, failed backup, failed patching |
+| `1` | Error: usage error, unknown/conflicting flag, missing dependency, no usable backup, failed backup, incomplete revert, failed patching |
 | `2` | `--min-score N` gate: the compliance score is below the threshold |
 
 A usage error always exits non-zero, so a typo'd flag fails a pipeline instead of
@@ -412,12 +412,15 @@ hooks:
 any changes. The archive is **verified before the first change** — a `tar` failure,
 an unreadable archive or a missing path aborts the apply while the system is still
 untouched. The newest **5** backups are kept (`--keep N`, `--keep 0` keeps all);
-the one `latest` points at is never pruned.
+the one `latest` points at is never pruned. Re-applying on a hardened system does not
+move `latest`, so `--unapply` always returns to the state before the **first** apply.
 
 ```
 /var/lib/linuxharden/
 ├── 20260524_153000/
 │   ├── configs.tar.gz          # All backed-up config directories
+│   ├── absent_paths.txt        # Config paths that did not exist yet
+│   ├── password_aging.txt      # Password aging per account (no hashes)
 │   ├── services_enabled.txt    # Enabled services at backup time
 │   ├── services_enabled_after.txt  # …and right after the remediation
 │   ├── packages.txt            # Installed packages at backup time
@@ -432,11 +435,14 @@ the one `latest` points at is never pruned.
 
 - Config files are restored *exactly* — files the hardening **created** in a
   backed-up directory are removed (a plain `tar x` would leave them behind).
+- Password aging (min/max/warn/inactive days) is restored; passwords are not touched.
 - Packages the hardening **removed** are reinstalled.
 - Service enable/disable state is restored (masked units are unmasked first).
 - Packages the hardening **added** and OpenSCAP itself are **kept** — `--unapply`
   reverts settings, it does not uninstall applications. Use `--uninstall` to
   revert *and* remove OpenSCAP.
+- If a config file, password aging or a package cannot be restored, it says
+  "Revert INCOMPLETE" and exits 1.
 
 ---
 

@@ -176,7 +176,8 @@ warn + confirm()                        # ASSUME_YES-aware
 → post-hardening scan → post_hardening.arf → verification score
 → print_improvement(before, after) + remaining failing rules
 → run_hook(post_hardening)
-→ echo level > STATE_FILE               # /var/lib/linuxharden/applied_level
+→ echo level > STATE_FILE               # /var/lib/linuxharden/applied_level;
+                                        #   "<level> (incomplete)" from just before remediation
 → [--deadman N → arm_deadman(N)]
 ```
 
@@ -194,7 +195,9 @@ arming a new one.
 ### `--unapply` (`run_unapply()` → `revert_hardening()`)
 
 Restores the **exact** pre-apply state from `${BACKUP_BASE}/latest`, or from
-`--from <timestamp>` — the way back past two stacked applies. The value must match
+`--from <timestamp>`. `latest` stays on the backup of the unhardened system: an
+apply on an already hardened box (`STATE_FILE` present) takes a backup but does not
+move it, so stacked applies still revert to the original state. The value must match
 `^[0-9]{8}_[0-9]{6}$` (it becomes a path root restores over `/etc`), `latest` and
 the dead-man unit are left alone, and a miss lists the backups that exist
 (`--keep` may have pruned the one asked for).
@@ -203,11 +206,16 @@ the dead-man unit are left alone, and a miss lists the backups that exist
    for each backed-up path, files that exist now but are absent from the backup
    (i.e. files the hardening *created*, like `/etc/modprobe.d/cramfs.conf`) are
    deleted, then originals are copied back with `cp -a`. A plain `tar x` would
-   leave hardening drop-ins behind — this is the core trick.
+   leave hardening drop-ins behind — this is the core trick. A single file that did
+   not exist at backup time (`absent_paths.txt`, e.g. `/etc/cron.allow`) is deleted
+   unless a package owns it. Last, new `/dev/null` links (unit masks) and new
+   dangling links are removed; other new links stay, they may enable a later app.
+   **Password aging** (min/max/warn/inactive) is put back with `chage`, only for
+   accounts whose values differ; hashes and expiry dates are never recorded.
 2. **SELinux contexts.** On enforcing systems (RHEL family) a tar/cp restore
    mislabels files, which can freeze boot; `restorecon -RF` is run over every
    restored path.
-3. **Packages.** `comm -23 backup_pkgs current_pkgs` → reinstall what hardening
+3. **Packages.** `only_in backup_pkgs current_pkgs` (locale-independent `comm`) → reinstall what hardening
    removed. Packages hardening *added* (and OpenSCAP itself) are kept — unapply
    reverts settings, it does not uninstall applications (`--uninstall` does).
 4. **Services.** Re-enable what was enabled before and is not now (unmask first —
@@ -220,7 +228,11 @@ the dead-man unit are left alone, and a miss lists the backups that exist
    no service state.
 5. **Reload.** `sysctl --system`, `systemctl daemon-reload`, restart
    sshd/ssh/auditd; run the `on_rollback` hook recorded in the backup's
-   `manifest.conf`; clear `STATE_FILE`.
+   `manifest.conf`; set `STATE_FILE` back to its value at backup time (normally: none).
+
+A failed config, password-aging or package step does not stop the later ones, but
+the run ends with "Revert INCOMPLETE" and exit 1. If configs did not come back,
+`STATE_FILE` is kept, so a later apply cannot take that state as the original.
 
 A reboot is recommended afterwards for kernel-level settings.
 
@@ -308,15 +320,17 @@ Written by `create_backup()` before any mutation; consumed by `revert_hardening(
 ```
 /var/lib/linuxharden/<YYYYmmdd_HHMMSS>/
 ├── configs.tar.gz          # profile's backup.config_dirs (minus exclusions.paths)
+├── absent_paths.txt        # config_dirs entries that did not exist
+├── password_aging.txt      # name:min:max:warn:inactive (0600, no hashes)
 ├── services_enabled.txt    # enabled units (minus exclusions.services)
 ├── services_enabled_after.txt  # same, right after remediation
 ├── packages.txt            # installed-package snapshot
-├── manifest.conf           # distro, profile IDs, env, xml_path, rollback hook
+├── manifest.conf           # distro, profile IDs, env, xml_path, rollback hook, prior level
 ├── profile.yml             # the profile used, frozen at apply time
 ├── pre_hardening.arf       # scan before  ┐ self-documenting
 ├── remediation.arf         # the apply    │ before/after
 └── post_hardening.arf      # scan after   ┘ record
-/var/lib/linuxharden/latest → symlink to newest (used by unapply/uninstall)
+/var/lib/linuxharden/latest → newest backup of the unhardened system (used by unapply/uninstall)
 /var/lib/linuxharden/applied_level   # STATE_FILE — shown in the banner
 ```
 
