@@ -69,6 +69,7 @@ The switch was armed only after a finished apply, as a transient timer: an SSH d
 - *(scan-cve)* Do not report up to date when the package manager fails ([461bdcf](https://github.com/murat-akpinar/hardenix/commit/461bdcfd0fbe7625ffc4702e1699c73d571cf512))
 - *(apply)* Stop when oscap fails instead of reporting success ([d41ee9c](https://github.com/murat-akpinar/hardenix/commit/d41ee9c5c7e7c8f3e78960a7e1f7734d99cd6288))
 - *(apply)* Run remediation twice so one apply converges ([9c3d5f3](https://github.com/murat-akpinar/hardenix/commit/9c3d5f3e78f2e170665c86cb0113612fc5891940))
+- *(apply)* Finish the run when the ssh session drops ([f375768](https://github.com/murat-akpinar/hardenix/commit/f375768150e8009fcf2e8487f68406c7806405d7))
 
 ### 📚 Documentation
 
