@@ -922,11 +922,14 @@ kurulu mu, `--confirm` dead-man kontrolü. Boru hattı kaldırıldı.
 
 ### 2026-12-29 smoke bulguları (açık)
 
-- [ ] **KRİTİK: Rocky'de `--unapply` PAM'i bozuyor, giriş kapanıyor.** Apply authselect'i
-      açıyor, `/etc/pam.d/*-auth` symlink oluyor. `revert_hardening()` içindeki `cp -a` link
-      üzerinden yazıyor, sonra `/etc/authselect` temizlenince link boşa düşüyor. Düzeltme:
-      `cp -a --remove-destination` (yerelde kopya dizinle doğrulandı, VM'de değil). Dead-man
-      geri dönüşü de aynı yolu kullanıyor. authselect yedekleyen profiller: rocky, alma, rhel, fedora.
+- [ ] **KRİTİK: Rocky'de `--unapply` PAM'i bozuyor, giriş kapanıyor.** v1.11.3'te düzeltildi
+      (`cp -a --remove-destination` + authselect profillerine `/etc/nsswitch.conf`); sahte
+      dizinde doğrulandı, **VM'de doğrulanmadı**. Sıradaki iş, temiz snapshot'lı Rocky'de:
+      `--install` → `find /etc` + servis listesi al → `--apply --level 1 --yes --deadman 30` →
+      **yeni bir SSH oturumu aç** → `--confirm` → `--unapply` → yeni SSH oturumu + `sudo`,
+      `ls -l /etc/pam.d/system-auth /etc/nsswitch.conf`, `/etc` farkı. Sonra bir kez de
+      `--confirm` vermeden kısa `--deadman` ile otomatik geri dönüş. v1.11.3 öncesi alınmış
+      yedeklerde `nsswitch.conf` yok; o yedeklerden dönüşte link boşa düşebilir.
 - [ ] **`/etc/shadow` geri gelmiyor:** parola yaşı (max 99999 → 365) unapply sonrası kalıyor
       (yedekte `passwd`/`shadow`/`group` yok).
 - [ ] **Önceden `disabled` olan servis `masked` kalıyor:** Ubuntu `rsync`, Rocky `nftables`.

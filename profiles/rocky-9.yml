@@ -58,6 +58,7 @@ backup:
     - /etc/aide.conf
     - /etc/bashrc
     - /etc/authselect
+    - /etc/nsswitch.conf   # authselect turns it into a symlink
     - /etc/crypto-policies
     - /etc/firewalld
     - /etc/krb5.conf.d

@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.11.2"
+readonly SCRIPT_VERSION="1.11.3"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -2974,9 +2974,12 @@ revert_hardening() {
                         done < <(find "$path" -type f -print0)
                     fi
                     mkdir -p "$path"
-                    cp -a "$src/." "$path/" 2>/dev/null || true
+                    # --remove-destination: apply may have turned a file into a
+                    # symlink (authselect). Writing through it, then deleting the
+                    # target, leaves PAM dangling and locks everyone out.
+                    cp -a --remove-destination "$src/." "$path/" 2>/dev/null || true
                 else
-                    cp -a "$src" "$path" 2>/dev/null || true
+                    cp -a --remove-destination "$src" "$path" 2>/dev/null || true
                 fi
             done
             log_info "Config files restored"
