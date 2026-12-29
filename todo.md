@@ -107,6 +107,9 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
       `--deadman 1` geri aldı. Denenmedi: `--uninstall`, Arch.
 - [ ] **Ctrl-C / TERM `oscap`'i durdurmuyor:** script çıkıyor, `timeout` kendi süreç grubunda olduğu
       için `oscap` (remediation dahil) arkada sürüyor. TERM ile taramada görüldü (2026-12-30).
+- [x] **Yarıda hata veren apply/unapply sonsuza kadar asılı kalıyordu (kilit tutarak)** ✅ v1.11.12 —
+      v1.11.11 regresyonu: `set -e` yönlendirmeli komutta çıkınca bash `tee` borusunun kopyasını açık
+      tutuyor, `cleanup()` bekliyordu. Root'suz yeniden üretildi (bash 5.3, `rc=124` → `rc=1`).
 - [ ] **Arch'ta `--apply` onay sormuyor, `--deadman`'i sessizce yok sayıyor:** pre-flight ve SSH
       kilitlenme uyarısı da yok; oysa root ve parolayla SSH girişini kapatıyor (stub'la görüldü).
 - [ ] **GitHub'dan inen SSG doğrulanmıyor:** içindeki düzeltmeler root olarak çalışıyor. Yayındaki

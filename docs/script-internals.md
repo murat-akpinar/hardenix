@@ -193,6 +193,8 @@ every backup is a self-documenting before/after record.
 SIGPIPE are ignored and output goes through `tee -p`, which keeps draining when
 the terminal or pipe is gone. The run finishes and the run log records it. Every
 other signal (and a hangup in any other mode) ends the log with 128 + signal.
+`cleanup()` closes every pipe fd above 2 before it waits for `tee`: `set -e`
+exiting inside a redirected command leaves bash's saved copy of the relay open.
 
 ### Dead-man switch (`arm_deadman()` / `run_confirm()`)
 

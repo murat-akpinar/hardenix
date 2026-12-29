@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.11.11"
+readonly SCRIPT_VERSION="1.11.12"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -3563,6 +3563,13 @@ cleanup() {
     # Wait for the relay, or the last lines can be lost when the session closes.
     if [[ ${#RELAY_PIDS[@]} -gt 0 ]]; then
         exec >&- 2>&- || true
+        # set -e exiting inside a redirected command leaves bash's saved copy of
+        # the relay pipe open, and tee would never see EOF.
+        local fd
+        for fd in /proc/$$/fd/*; do
+            fd="${fd##*/}"
+            if [[ "$fd" -gt 2 && -p "/proc/$$/fd/${fd}" ]]; then exec {fd}>&- || true; fi
+        done
         wait "${RELAY_PIDS[@]}" || true
     fi
 }
