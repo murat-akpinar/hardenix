@@ -188,6 +188,12 @@ warn + confirm()                        # ASSUME_YES-aware
 Both scans and the remediation write their ARF/stderr **into the backup dir**, so
 every backup is a self-documenting before/after record.
 
+**A dropped SSH session does not stop a change.** After the confirmation,
+`--apply`, `--unapply` and `--uninstall` call `survive_hangup()`: SIGHUP and
+SIGPIPE are ignored and output goes through `tee -p`, which keeps draining when
+the terminal or pipe is gone. The run finishes and the run log records it. Every
+other signal (and a hangup in any other mode) ends the log with 128 + signal.
+
 ### Dead-man switch (`arm_deadman()` / `run_confirm()`)
 
 `hardenix-deadman.{service,timer}` in `/etc/systemd/system`, excluded from backups.

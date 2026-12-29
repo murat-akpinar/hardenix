@@ -99,9 +99,14 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
       `systemd-run --on-active` de) → `OnCalendar` + `Persistent`. Rocky 9.9 + Ubuntu 24.04: smoke
       cycle, SSH koparma, reboot, reload altında son tarih, kilit, `restart` reddi.
       Denenmedi: gerçek `needrestart` kütüphane güncellemesi, saat sıçraması, Arch.
-- [ ] **SSH kopmasıyla ölen apply loga `END exit 0` yazıyor** (2026-12-29, Ubuntu VM); `oscap` yetim
-      olarak sürüyor (kilidi tuttuğu için geri alma onu bekliyor). `files_after.txt` yazılamadığından
-      geri alma, yedekten sonra eklenen dosyaları da siliyor.
+- [x] **SSH kopmasıyla ölen apply loga `END exit 0` yazıyordu** ✅ v1.11.11 — apply/unapply/uninstall
+      onaydan sonra HUP/PIPE yok sayıyor, çıktı `tee -p` üzerinden gidiyor; kopmada iş tamamlanıyor.
+      Sinyalle ölen koşu loga 128+sinyal yazıyor. Ubuntu 24.04 (tty) + Rocky 9.9 (pipe) L1: apply
+      koparıldı → 98.0 / 98.1, `files_after.txt` yazıldı, sonradan eklenen dosya unapply'da kaldı.
+      Kopan unapply yalnız Ubuntu'da denendi (Rocky'de istemci kesilmeden bitti); TERM → 143; Rocky'de
+      `--deadman 1` geri aldı. Denenmedi: `--uninstall`, Arch.
+- [ ] **Ctrl-C / TERM `oscap`'i durdurmuyor:** script çıkıyor, `timeout` kendi süreç grubunda olduğu
+      için `oscap` (remediation dahil) arkada sürüyor. TERM ile taramada görüldü (2026-12-30).
 - [ ] **Arch'ta `--apply` onay sormuyor, `--deadman`'i sessizce yok sayıyor:** pre-flight ve SSH
       kilitlenme uyarısı da yok; oysa root ve parolayla SSH girişini kapatıyor (stub'la görüldü).
 - [ ] **GitHub'dan inen SSG doğrulanmıyor:** içindeki düzeltmeler root olarak çalışıyor. Yayındaki

@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.11.10"
+readonly SCRIPT_VERSION="1.11.11"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -92,7 +92,7 @@ _spin() {
     # Non-interactive (pipe, CI, log file): print message once, no animation.
     # NOTE: must return 0 — oscap exits 2 when rules fail, and under
     # `set -e` a non-zero return from this bare call would abort the script.
-    if [[ ! -t 1 ]]; then
+    if [[ "$TERM_ROWS" -eq 0 ]]; then    # not -t 1: survive_hangup() pipes stdout
         printf "  %s\n" "$msg"
         wait "$pid" 2>/dev/null || true
         return 0
@@ -2776,6 +2776,23 @@ lock_run() {
     fi
 }
 
+# A dropped SSH session must not stop a change half-way. Ignoring the signals is
+# not enough: the next echo to the dead terminal fails and `set -e` exits, so
+# output goes through a relay that outlives the terminal.
+RELAY_PIDS=()
+survive_hangup() {
+    trap '' HUP PIPE
+    if [[ /dev/stdout -ef /dev/stderr ]]; then
+        exec > >(trap '' INT TERM; exec tee -p /dev/null 2>/dev/null) 2>&1
+        RELAY_PIDS=($!)
+    else
+        exec > >(trap '' INT TERM; exec tee -p /dev/null 2>/dev/null)
+        RELAY_PIDS=($!)
+        exec 2> >(trap '' INT TERM; exec tee -p /dev/null >&2 2>/dev/null)
+        RELAY_PIDS+=($!)
+    fi
+}
+
 run_apply() {
     if [[ "$DRY_RUN" == true ]]; then
         log_section "Dry Run — Hardening Preview"
@@ -2835,6 +2852,7 @@ run_apply() {
     warn_ssh_lockout
     echo ""
     confirm "Continue?" || { log_warn "Aborted."; exit 0; }
+    survive_hangup
 
     run_hook "$HOOK_PRE" "pre_hardening"
 
@@ -3337,6 +3355,7 @@ run_unapply() {
     confirm "Continue?" || { log_warn "Aborted."; exit 0; }
 
     pkg_lock_check "$PKG_MANAGER" false
+    survive_hangup
     revert_hardening "$backup_dir"
 
     if [[ "$REVERT_FAILED" == true ]]; then
@@ -3358,6 +3377,7 @@ run_uninstall() {
     echo ""
     lock_run
     confirm "Continue?" || { log_warn "Aborted."; exit 0; }
+    survive_hangup
 
     # Step 1: revert hardening settings (if a backup exists).
     local backup_dir
@@ -3441,6 +3461,7 @@ run_apply_arch() {
         return
     fi
     log_warn "Arch: applying basic hardening (no SSG)."
+    survive_hangup
     run_hook "$HOOK_PRE" "pre_hardening"
     arch_basic_harden
     run_hook "$HOOK_POST" "post_hardening"
@@ -3539,6 +3560,11 @@ cleanup() {
     local rc=$?
     [[ -d "${TMP_DIR:-}" ]] && rm -rf "$TMP_DIR" || true
     _logf END "exit ${rc}"
+    # Wait for the relay, or the last lines can be lost when the session closes.
+    if [[ ${#RELAY_PIDS[@]} -gt 0 ]]; then
+        exec >&- 2>&- || true
+        wait "${RELAY_PIDS[@]}" || true
+    fi
 }
 
 # Persistent trace of what a run did — the only record an apply from cron or
@@ -3563,6 +3589,11 @@ open_run_log() {
     return 0
 }
 trap cleanup EXIT
+# Without these the EXIT trap sees $? = 0 and logs a killed run as a success.
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 141' PIPE
+trap 'exit 143' TERM
 
 # Backups made before v1.11.5 were world-readable, SSH host keys included.
 # Runs in every mode: a box that is only ever scanned from now on leaks too.
