@@ -5,7 +5,7 @@ Projenin tek planlama dosyası. Eski `todo/plan.md`, `todo/lynis-plan.md`,
 
 | Bölüm | İçerik |
 |---|---|
-| [1. Durum](#1-durum-v184) | Bugün ne var |
+| [1. Durum](#1-durum) | Bugün ne var |
 | [2. Yapılacaklar](#2-yapılacaklar) | Sıralı iş listesi (P0 → P3) |
 | [3. Web UI planı](#3-web-ui-planı-faz-w0w8) | Filo yönetimi, FAZ W0–W8 (başlanmadı) |
 | [4. Test prosedürü](#4-test-prosedürü) | Smoke döngüsü + statik kontrol |
@@ -13,7 +13,7 @@ Projenin tek planlama dosyası. Eski `todo/plan.md`, `todo/lynis-plan.md`,
 
 ---
 
-## 1. Durum (v1.8.4)
+## 1. Durum
 
 Üç katmanlı güvenlik modeli:
 
@@ -43,10 +43,48 @@ otomatik güncelleme durumu raporu, yabancı profille CVE modlarını reddetme.
 
 Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmalı.
 
+### P0 — Açık hatalar (2026-12-29)
+
+- [x] **KRİTİK: Rocky'de `--unapply` PAM'i bozuyor, giriş kapanıyor.** ✅ v1.11.3
+      (`cp -a --remove-destination` + authselect profillerine `/etc/nsswitch.conf`). VM'de
+      doğrulandı (2026-12-29, Rocky 9.9): L1 apply 58.4 → 97.7, `system-auth` ve
+      `nsswitch.conf` linke döndü; `--confirm` + `--unapply` sonrası ikisi de asıl dosya, yeni
+      SSH oturumu + `sudo` çalışıyor. `--confirm`'süz `--deadman 1` de kendiliğinden aynı hâle
+      döndü. Ubuntu 24.04 L1: 68.2 → 93.4 → unapply 69.8, giriş çalışıyor. Denenmedi: parolayla
+      giriş, reboot sonrası, 1.11.3 öncesi yedekten dönüş (onlarda `nsswitch.conf` yok, link boşa düşebilir).
+- [ ] **Unapply sonrası boşta link kalıyor:** Rocky `/etc/pam.d/switchable-auth` →
+      `/etc/authselect/switchable-auth`. PAM dosyalarında ona başvuran yok, giriş etkilenmiyor.
+      `/etc/dconf/db/distro.d` altındaki iki authselect linki de kalıyor (yedek kapsamı dışında).
+- [ ] **`/etc/shadow` geri gelmiyor:** parola yaşı (max 99999 → 365) unapply sonrası kalıyor
+      (yedekte `passwd`/`shadow`/`group` yok).
+- [ ] **Önceden `disabled` olan servis `masked` kalıyor:** Ubuntu `rsync`, Rocky `nftables`.
+      Kök neden: `revert_hardening()` eklenenleri `find -type f` ile siliyor, mask ise
+      `/etc/systemd/system` altında `/dev/null` symlink'i. Yalnız `-lname /dev/null` olanlar
+      silinmeli; diğer symlink'ler sonradan kurulan uygulamaların enable linkleri olabilir.
+- [ ] **İki `--apply` sonrası düz `--unapply` yalnız ikinci yedeğe döner** (ilk hâl için
+      `--from`). CLAUDE.md'deki ikinci-apply kuralını bugün sağlamıyor. Dahası varsayılan
+      `--keep 5` ile 6. apply **orijinal hâlin yedeğini siliyor** (sahte dizinde görüldü);
+      ondan sonra `--from` da kurtarmıyor. Sertleştirilmemiş hâlin yedeği budanmamalı.
+- [ ] **Apply'ın yarattığı tekil dosyalar unapply sonrası kalıyor** (`/etc/cron.allow`,
+      `/etc/at.allow`; iki VM'de de görüldü): yedekte olmayan yol "atla" sayılıyor. Yedek, o an var olmayan yolları
+      da kaydetmeli.
+- [ ] **Yedek açılamazsa `--unapply` başarılı görünüyor:** yalnız uyarı, sonra durum dosyası
+      siliniyor, "Revert complete", exit 0. `cp` hataları da `|| true` ile yutuluyor.
+- [ ] **Dead-man yalnız apply'ın en sonunda kuruluyor.** Remediation sırasında SSH koparsa script
+      kurulumdan önce ölebilir; kurulamazsa (`systemd-run` yok/hata) da yalnız uyarıyor. Remediation'dan
+      önce kurulmalı, kurulamıyorsa apply başlamamalı. Geçici timer reboot'ta da kaybolur; oysa
+      apply sonunda reboot öneriliyor.
+- [ ] **`--fix-cve` paket yöneticisi hata verince "system is up to date" diyor, exit 0**
+      (dnf, apt, zypper; stub'la görüldü). "Hata sıfır bulgu gibi okunmaz" kuralını bozuyor.
+- [ ] **oscap hatası (exit 1) apply'da "Fixes applied" olarak geçiyor:** `oscap_wd_check()` yalnız
+      zaman aşımına bakıyor (kod okuması, denenmedi).
+- [ ] **Çalışan servis koruması dar:** yalnız NFS, autofs, Samba, Apache, nginx. Ubuntu 24.04 L1
+      BIND, Dovecot, vsftpd, Squid, OpenLDAP, SNMP, CUPS, dnsmasq için de paket silme kuralı
+      içeriyor (SSG 0.1.83). Samba'da da yalnız servis kuralı hariç, `package_samba_removed` değil.
+
 ### P0 — Güvenlik ağı
 
-Eski FAZ 2'nin artığı. 5 maddeden 3'ü bitti; kalan 3'ü (`--from`, pre-flight,
-oscap watchdog) hâlâ açık ve üçü de üretimde canını yakacak türden:
+Eski FAZ 2'nin artığı; hepsi bitti. Açık güvenlik maddeleri aşağıda, "Açık hatalar"da.
 
 - [x] **Backup rotasyonu — `--keep N` (varsayılan 5).** ✅ v1.4.0. `prune_backups()`
       `latest`'in gösterdiği dizini yaşı ne olursa olsun asla budamıyor (unapply'ın
@@ -141,7 +179,7 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       açmadan çalışır.
 
 **Test geçidi:** `cd / && linuxharden.sh --scan` rapor üretiyor · log dosyası yazılıyor ·
-`--min-score 99` belgelenmiş kodu dönüyor · `--version` tek satır basıyor. (Yalnız dosyaya log açık.)
+`--min-score 99` belgelenmiş kodu dönüyor · `--version` tek satır basıyor. ✅ hepsi geçti.
 
 ### P1 — Yeni yetenekler
 
@@ -169,10 +207,18 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       veriyor — ama yine ancak hedef makinede. Eksik olan: SSG sürüm yükseltmesinde
       (bkz. `34566d1`) 9 profilin ID'lerini makinesiz kontrol eden bir script/CI adımı.
 - [ ] **STIG profili desteği** (`--level stig`). SSG'de zaten var; `--level` case'ine
-      üçüncü dal + profil anahtarı yeter.
-- [ ] **Yeni profiller:** Ubuntu 20.04, Debian 11, RHEL/Rocky/Alma 8, Amazon Linux 2023,
-      SLES. Her biri bir YAML — kod değişmiyor.
-- [ ] SSG paketi eksikse otomatik indirme/uyarı (kısmen `install_ssg_from_github()` var).
+      üçüncü dal + profil anahtarı yeter. SSG 0.1.83'te RHEL/Alma 9, Ubuntu
+      22.04/24.04 ve SLE 15'te var; Debian ve Fedora'da yok. README "STIG" diyor ama bugün seçilemiyor.
+- [ ] **Yeni profiller:** Debian 13, RHEL/Rocky/Alma 10, sonra RHEL/Rocky/Alma 8 ve Amazon
+      Linux 2023. SSG 0.1.83'te içerikleri var. Ubuntu 26.04 bekliyor: datastream'i var ama
+      içinde henüz hiç profil yok. Ubuntu 20.04 ve Debian 11 çıkarıldı (destekleri bitti).
+- [ ] **Desteği biten profiller:** Fedora 40 (EOL 2025-05) ve Leap 15 (15.6 EOL 2026-04).
+      `resolve_profile()` `fedora-<sürüm>.yml` aradığı için Fedora 44/45'te profil bulunamıyor;
+      dosyayı `fedora.yml` yapmak yeter. Leap 15: güncelle ya da kaldır.
+- [ ] **`opensuse-leap-15.yml` profil ID'leri SSG 0.1.83'te yok** (`cis_server_l1/l2`; sle15'te
+      yalnız ANSSI/PCI/STIG/standard…). Dağıtım paketinde olup olmadığına bakılmadı.
+- [ ] **Rocky'de GitHub'dan SSG indirme yolu çalışamaz:** upstream zip'te `ssg-rl9-ds.xml` yok
+      (0.1.83'te kontrol edildi), o dosya yalnız Rocky paketinde. AlmaLinux'unki var.
 - [ ] **dnf: dağıtım dışı paket uyarısı** (`third_party_packages()`'in dnf karşılığı,
       `@epel`/`@docker-ce-stable`). Vendor repo ID'leri distro başına farklı
       (`baseos`/`appstream`, `rhel-9-for-…-rpms`, `fedora`/`updates`). Arşivden taşındı;
@@ -227,23 +273,20 @@ apply/unapply sözleşmesine uymak zorunda (bu yüzden ucuz değiller):
 - **Container/imaj taraması, SIEM entegrasyonu, ajan mimarisi** — hardenix'in kapsamı
   değil; tamamlayıcı araçlar listesi bölüm 1'de.
 - **Script'i modüllere bölmek** (ve başka dile — Rust/Python — yeniden yazmak).
-  ~3150 satır tek dosya rahatsız edici, ama tek-dosya
+  ~3400 satır tek dosya rahatsız edici, ama tek-dosya
   dağıtım modeli aracın en güçlü yanı; bölmek dağıtımı bozar, karşılığında hiçbir
   kullanıcı sorununu çözmez.
 - **`--apply` + `--fix-cve` birleşimi** — revert sözleşmesi gereği ayrı kalırlar.
 - **Lynis'i vendor'lamak** — her zaman paket yöneticisi. `--min-index` (Lynis eşiği) de
   yok; ihtiyaç doğarsa ayrı küçük faz.
 
-### Önerilen sıra (2026-12-04 güncel)
+### Önerilen sıra (2026-12-29 güncel)
 
-1. ~~**oscap watchdog**~~ ✅ v1.9.0.
-2. ~~**shellcheck + `bash -n` CI**~~ ✅
-3. ~~**Pre-flight** + **`--unapply --from`**~~ ✅ v1.10.0
-4. ~~**Dosyaya log**~~ ✅ v1.11.0
-5. **bats** birim testleri → bundan sonrası regresyonsuz gider.
-6. Diff raporu + zamanlı tarama + trend → "tek seferlik araç"tan "sürekli duruş"a.
-7. dnf tarafı açıkları (aşağıda, Rocky VM artık var).
-8. Firewall modülü ve Web UI en sona; ikisi de yukarıdaki tabana yaslanıyor.
+1. **Açık hatalar** (aşağıda) — önce `--unapply` ve dead-man, sonra gerisi.
+2. **Saf fonksiyon + sahte dizin testleri** → bu hataların regresyon testi olarak başlar.
+3. Diff raporu + zamanlı tarama + trend → "tek seferlik araç"tan "sürekli duruş"a.
+4. Profil güncelliği + dnf tarafı açıkları.
+5. Firewall modülü ve Web UI en sona; ikisi de yukarıdaki tabana yaslanıyor.
 
 ---
 
@@ -284,7 +327,8 @@ artırılarak (`docker compose up --scale worker=4`).
 ### Global kısıtlar
 
 - **Script'e dokunulmaz** (tek istisna: makine-okur `--version` — bkz. P0).
-- Uzak dizin `/opt/hardenix` (root:root, 700); raporlar `/opt/hardenix/reports/`.
+- Uzak dizin `/opt/hardenix` (root:root, 700); raporlar `/var/lib/linuxharden/reports/`
+  (v1.5.0'dan beri sabit yol).
 - Çalıştırma kalıbı: `cd /opt/hardenix && sudo -n bash linuxharden.sh <MOD> --yes ...`
   (SSH kullanıcısı root değilse NOPASSWD sudo şart — README'ye yaz).
 - Sırlar **Fernet** ile şifreli; master key `HARDENIX_MASTER_KEY` env'den. DB dump'ı tek
@@ -400,7 +444,7 @@ yeniden deploy. Parola tabanlı SSH'ta paramiko `password=` kullanır, `sshpass`
 
 ## 4. Test prosedürü
 
-Geliştirme Windows'ta, hedef Linux. Davranış doğrulaması **snapshot'a dönülebilir VM**
+Davranış doğrulaması **snapshot'a dönülebilir VM**
 gerektirir.
 
 ### Statik kontrol (her commit öncesi — sert geçit)
@@ -463,8 +507,8 @@ sudo bash -c 'nohup bash linuxharden.sh --apply --level 1 --yes >/tmp/a.log 2>&1
 | 5 | `--scan-cve` (OVAL/USN) | curl düşürülünce 8 USN / 27 CVE yakalandı; python3 ile bz2 decompress |
 | 6 | `--fix-cve` | curl düşür → fix-cve → scan-cve 0. Döngü tam |
 
-> **FAZ 2'nin diğer maddeleri (SSH lockout, pre-flight, backup bütünlüğü, `--keep`,
-> `--from`) yapılmadı** → bölüm 2, P0.
+> FAZ 2'nin diğer maddeleri (SSH lockout, pre-flight, backup bütünlüğü, `--keep`,
+> `--from`) sonradan bitti → bölüm 2, P0.
 
 ### Lynis entegrasyonu — v1.2.0 ✅ (2026-07-07)
 
@@ -603,7 +647,7 @@ bir şey yok" diyor, timer gerçekten siliniyor · EPEL'siz Rocky'de
 `--uninstall` → kaldırılmışken tarama anlaşılır hatayla duruyor → `--install` →
 skor aynı.
 
-**Yeni backlog maddeleri (bölüm 2'ye taşınacak):**
+**Buradan çıkan maddeler (hepsi bitti):**
 
 - [x] **OVAL feed cache'ini tazeleme yolu yok.** ✅ v1.4.0 `--refresh-feed`.
       Ubuntu'da doğrulandı: bayraksız cache kullanılıyor, bayrakla yeniden
@@ -919,22 +963,6 @@ kurulu mu, `--confirm` dead-man kontrolü. Boru hattı kaldırıldı.
 
 - [x] VM'de doğrulandı (2026-12-29, Ubuntu 24.04 + Rocky 9.9): `--confirm` dead-man'i iptal
       etti, OVAL cache ve `unattended-upgrades` tespiti doğru. Admin grubu satırı tetiklenmedi.
-
-### 2026-12-29 smoke bulguları (açık)
-
-- [ ] **KRİTİK: Rocky'de `--unapply` PAM'i bozuyor, giriş kapanıyor.** v1.11.3'te düzeltildi
-      (`cp -a --remove-destination` + authselect profillerine `/etc/nsswitch.conf`); sahte
-      dizinde doğrulandı, **VM'de doğrulanmadı**. Sıradaki iş, temiz snapshot'lı Rocky'de:
-      `--install` → `find /etc` + servis listesi al → `--apply --level 1 --yes --deadman 30` →
-      **yeni bir SSH oturumu aç** → `--confirm` → `--unapply` → yeni SSH oturumu + `sudo`,
-      `ls -l /etc/pam.d/system-auth /etc/nsswitch.conf`, `/etc` farkı. Sonra bir kez de
-      `--confirm` vermeden kısa `--deadman` ile otomatik geri dönüş. v1.11.3 öncesi alınmış
-      yedeklerde `nsswitch.conf` yok; o yedeklerden dönüşte link boşa düşebilir.
-- [ ] **`/etc/shadow` geri gelmiyor:** parola yaşı (max 99999 → 365) unapply sonrası kalıyor
-      (yedekte `passwd`/`shadow`/`group` yok).
-- [ ] **Önceden `disabled` olan servis `masked` kalıyor:** Ubuntu `rsync`, Rocky `nftables`.
-- [ ] **İki `--apply` sonrası düz `--unapply` yalnız ikinci yedeğe döner** (ilk hâl için
-      `--from`). CLAUDE.md'deki ikinci-apply kuralını bugün sağlamıyor.
 
 ### Bulgular (kalıcı, davranışı etkiler)
 
