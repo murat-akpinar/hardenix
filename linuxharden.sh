@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.11.4"
+readonly SCRIPT_VERSION="1.11.5"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -432,8 +432,9 @@ parse_args() {
     esac
 
     if [[ "$DRY_RUN" == true && "$MODE" != "apply" ]]; then
-        log_warn "--dry-run only applies to --apply, ignoring."
-        DRY_RUN=false
+        # Never "ignore and carry on": the operator asked for no changes, and
+        # --unapply --dry-run --yes would really revert the box.
+        log_error "--dry-run only applies to --apply — nothing was run."; exit 1
     fi
 }
 
@@ -1197,7 +1198,8 @@ prune_backups() {
 
 create_backup() {
     local backup_dir; backup_dir="${BACKUP_BASE}/$(date +%Y%m%d_%H%M%S)"
-    mkdir -p "$backup_dir"
+    # 0700: configs.tar.gz carries the SSH host private keys and sudoers.
+    mkdir -m 700 "$backup_dir" || return 1
 
     local dirs_to_backup=()
     IFS=' ' read -ra dirs_to_backup <<< "$BACKUP_DIRS"
@@ -3428,6 +3430,13 @@ open_run_log() {
 }
 trap cleanup EXIT
 
+# Backups made before v1.11.5 were world-readable, SSH host keys included.
+# Runs in every mode: a box that is only ever scanned from now on leaks too.
+lock_down_backups() {
+    find "$BACKUP_BASE" -mindepth 1 -maxdepth 1 -type d -name '20*_*' -perm /077 \
+        -exec chmod 700 {} + 2>/dev/null || true
+}
+
 # ── Main ──────────────────────────────────────────────────────────────────────
 
 main() {
@@ -3439,6 +3448,7 @@ main() {
     banner
     check_root "$@"
     open_run_log "$@"
+    lock_down_backups
     detect_distro
     resolve_profile
 

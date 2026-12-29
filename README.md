@@ -257,7 +257,7 @@ the fold.
 | `--fix-cve` | Installs only the available security updates |
 | `--last` | Reprints the last scan's box from disk — no scan is run |
 | `--level <1\|2>` | Hardening level: `1` = CIS Level 1 (basic), `2` = CIS Level 2 (strict, default) |
-| `--dry-run` | Shows what `--apply` would change, grouped by severity — changes nothing |
+| `--dry-run` | Shows what `--apply` would change, grouped by severity — changes nothing. With any other mode it is an error, nothing runs |
 | `--yes` | Assumes yes for every prompt (non-interactive / CI) |
 | `--deadman <min>` | With `--apply`: auto-revert after `<min>` minutes unless `--confirm` |
 | `--confirm` | Keeps the hardening — cancels a pending auto-revert |
@@ -414,6 +414,7 @@ an unreadable archive or a missing path aborts the apply while the system is sti
 untouched. The newest **5** backups are kept (`--keep N`, `--keep 0` keeps all);
 the one `latest` points at is never pruned. Re-applying on a hardened system does not
 move `latest`, so `--unapply` always returns to the state before the **first** apply.
+Backup directories are root-only (0700): they hold the SSH host private keys and `sudoers`.
 
 ```
 /var/lib/linuxharden/

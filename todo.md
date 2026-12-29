@@ -74,6 +74,13 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
       Son tur (en_US apply → C unapply): iki VM'de dosya hash'leri, izinler, paketler, parola yaşı birebir.
       L1 skor: Rocky 58.4 → 97.7 → 60.3, Ubuntu 68.2 → 93.4 → 68.9. Denenmedi: reboot sonrası, Arch,
       `--uninstall`, 1.11.4 öncesi yedekten dönüş.
+- [x] **Yedek arşivi yerel kullanıcılara açıktı** ✅ v1.11.5 — `configs.tar.gz` (SSH host private key'leri,
+      `sudoers`) 0644, dizini 0755'ti; VM'de `nobody` host key'i okudu. Yedek dizini artık 0700, eskileri
+      de her çalıştırmada kapatılıyor. Eski sürümle apply yapılmış, yerel kullanıcısı olan makinede host key'ler yenilenmeli.
+- [x] **`--dry-run` diğer modlarda yok sayılıp işlem gerçekten yapılıyordu** ✅ v1.11.5 — VM'de eski sürümün
+      `--unapply --dry-run --yes`'i sistemi geri aldı. Artık hata, exit 1; `--unapply`, `--fix-cve`,
+      `--uninstall`, `--install`, `--scan` ile denendi. L1 skor: Rocky 58.4 → 97.7 → 60.3, Ubuntu 69.8 → 92.9 →
+      69.8 (Ubuntu turu temiz snapshot'tan değil, önceki unapply'ın üstünden başladı; `/etc`, paket, servis farkı 0).
 - [ ] **Sonradan kurulan uygulamanın dosyaları unapply'da siliniyor:** yedeklenen dizinlerde yedekte
       olmayan her dosya gidiyor (Rocky: apply'dan sonra kurulan nginx'in `/etc/logrotate.d/nginx`'i).
       `pkg_owns()` ile pakete ait olanlar korunabilir; ama hardening'in kurduğu paketinkiler de kalır.
@@ -86,6 +93,18 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
       kurulumdan önce ölebilir; kurulamazsa (`systemd-run` yok/hata) da yalnız uyarıyor. Remediation'dan
       önce kurulmalı, kurulamıyorsa apply başlamamalı. Geçici timer reboot'ta da kaybolur; oysa
       apply sonunda reboot öneriliyor.
+- [ ] **`needrestart` systemd altında koşan hardenix'i yarıda kesebilir:** Ubuntu 24.04'te
+      `unattended-upgrades` kütüphane güncelleyince geçici servisle başlatılan apply'ı öldürüp servisi
+      baştan başlattı (2026-12-29, VM'de görüldü). `hardenix-deadman.service` de aynı tür servis: geri
+      alma yarıda kesilebilir (denenmedi). Zamanlı tarama timer'ı için de geçerli.
+- [ ] **Bekleyen dead-man sayacı iptal edilmiyor:** elle `--unapply` sonrası sayaç çalışmaya devam
+      ediyor, dead-man'siz yeni bir `--apply`'ı da geri alabilir. Aynı anda iki apply/unapply'ı
+      engelleyen kilit (`flock`) de yok (kod okuması, denenmedi).
+- [ ] **Arch'ta `--apply` onay sormuyor, `--deadman`'i sessizce yok sayıyor:** pre-flight ve SSH
+      kilitlenme uyarısı da yok; oysa root ve parolayla SSH girişini kapatıyor (stub'la görüldü).
+- [ ] **GitHub'dan inen SSG doğrulanmıyor:** içindeki düzeltmeler root olarak çalışıyor. Yayındaki
+      `.sha512` kontrol edilmeli (aynı kaynaktan geldiği için yalnız bozuk inişi yakalar), yönlendirmede
+      HTTPS zorunlu olmalı. `SSG_FALLBACK_VER` 0.1.74'te kalmış (güncel: 0.1.83).
 - [ ] **`--fix-cve` paket yöneticisi hata verince "system is up to date" diyor, exit 0**
       (dnf, apt, zypper; stub'la görüldü). "Hata sıfır bulgu gibi okunmaz" kuralını bozuyor.
 - [ ] **oscap hatası (exit 1) apply'da "Fixes applied" olarak geçiyor:** `oscap_wd_check()` yalnız
@@ -192,6 +211,18 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
 
 **Test geçidi:** `cd / && linuxharden.sh --scan` rapor üretiyor · log dosyası yazılıyor ·
 `--min-score 99` belgelenmiş kodu dönüyor · `--version` tek satır basıyor. ✅ hepsi geçti.
+
+### P1 — Doğrulama ve dayanıklılık
+
+- [ ] **L2 apply + reboot turu.** Varsayılan seviye 2, ama ayrıntılı apply kayıtlarının hepsi L1.
+      Tur: L2 apply → reboot → unapply → reboot → karşılaştır.
+- [ ] **GRUB geri dönmeyebilir:** unapply `/etc/default/grub`'ı geri yüklüyor ama GRUB
+      yapılandırmasını yeniden üretmiyor (kod okuması). L2 turunda bakılacak.
+- [ ] **`--unapply` güncel ayarları ezebilir:** öncesinde yedek almıyor; sistem sertleştirilmemişken
+      de eski yedeği geri yüklüyor.
+- [ ] **Rapor saklama sınırı:** `reports/` hiç budanmıyor. Zamanlı taramanın ön şartı.
+- [ ] **Dış metindeki kontrol karakterleri** (feed, paket adı) terminale temizlenmeden gidiyor.
+- [ ] **`--yes`'siz, stdin'siz `--apply` "Aborted" deyip 0 dönüyor;** CI'da başarılı görünür.
 
 ### P1 — Yeni yetenekler
 

@@ -256,7 +256,7 @@ sudo ./linuxharden.sh --scan --min-score 90 || echo "baseline altında — deplo
 | `--fix-cve` | Yalnızca mevcut güvenlik güncellemelerini kurar |
 | `--last` | Son taramanın kutusunu diskten tekrar basar — tarama yapmaz |
 | `--level <1\|2>` | Sıkılaştırma seviyesi: `1` = CIS Level 1 (temel), `2` = CIS Level 2 (sıkı, varsayılan) |
-| `--dry-run` | `--apply`'ın neyi değiştireceğini severity'ye göre gösterir — hiçbir şey değiştirmez |
+| `--dry-run` | `--apply`'ın neyi değiştireceğini severity'ye göre gösterir — hiçbir şey değiştirmez. Başka bir modla hata verir, hiçbir şey çalışmaz |
 | `--yes` | Her prompta evet varsayar (etkileşimsiz / CI) |
 | `--deadman <dk>` | `--apply` ile: `<dk>` dakika sonra `--confirm` yoksa otomatik geri al |
 | `--confirm` | Sıkılaştırmayı korur — bekleyen otomatik geri almayı iptal eder |
@@ -425,7 +425,8 @@ altına yedek alır:
 ```
 
 Sıkılaştırılmış sistemde tekrar apply yapmak `latest`'i taşımaz; `--unapply` hep
-**ilk** apply'dan önceki hâle döner.
+**ilk** apply'dan önceki hâle döner. Yedek dizinlerini yalnız root okuyabilir (0700):
+SSH host private key'leri ve `sudoers` içerirler.
 
 `--unapply` sistemi apply öncesi **tam** haline döndürür:
 

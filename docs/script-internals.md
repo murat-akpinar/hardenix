@@ -40,7 +40,8 @@ main()
 error (`--scan --apply` must never silently apply), a value-taking option with no
 value is a hard error (a bare `shift` past the end would otherwise kill the script
 silently under `set -e`), and any usage error exits **non-zero** so a typo'd flag
-fails CI instead of looking like a clean run.
+fails CI instead of looking like a clean run. `--dry-run` with any mode but `--apply`
+is a hard error too: ignoring it made `--unapply --dry-run --yes` a real revert.
 
 ### Help is tiered
 
@@ -333,6 +334,9 @@ Written by `create_backup()` before any mutation; consumed by `revert_hardening(
 /var/lib/linuxharden/latest → newest backup of the unhardened system (used by unapply/uninstall)
 /var/lib/linuxharden/applied_level   # STATE_FILE — shown in the banner
 ```
+
+Each backup directory is 0700: `configs.tar.gz` holds the SSH host private keys and
+`sudoers`. `lock_down_backups()` tightens the ones made before v1.11.5, in every mode.
 
 **The archive is verified before the first mutation.** `revert_hardening()` deletes
 files that exist now but are absent from `configs.tar.gz`, so a silently partial
