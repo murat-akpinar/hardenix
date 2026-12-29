@@ -94,17 +94,17 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
       paketlerin kuralları ikinci turda uygulanıyor olabilir (doğrulanmadı). Unapply etkilenmiyor.
 - [ ] **Ubuntu `apport` rc linkleri** (`/etc/rc[2-5].d` S01 → K01) yedek kapsamı dışında; systemd
       durumu birebir döndüğü için etkisi görülmedi.
-- [ ] **Dead-man yalnız apply'ın en sonunda kuruluyor.** Remediation sırasında SSH koparsa script
-      kurulumdan önce ölebilir; kurulamazsa (`systemd-run` yok/hata) da yalnız uyarıyor. Remediation'dan
-      önce kurulmalı, kurulamıyorsa apply başlamamalı. Geçici timer reboot'ta da kaybolur; oysa
-      apply sonunda reboot öneriliyor.
-- [ ] **`needrestart` systemd altında koşan hardenix'i yarıda kesebilir:** Ubuntu 24.04'te
-      `unattended-upgrades` kütüphane güncelleyince geçici servisle başlatılan apply'ı öldürüp servisi
-      baştan başlattı (2026-12-29, VM'de görüldü). `hardenix-deadman.service` de aynı tür servis: geri
-      alma yarıda kesilebilir (denenmedi). Zamanlı tarama timer'ı için de geçerli.
-- [ ] **Bekleyen dead-man sayacı iptal edilmiyor:** elle `--unapply` sonrası sayaç çalışmaya devam
-      ediyor, dead-man'siz yeni bir `--apply`'ı da geri alabilir. Aynı anda iki apply/unapply'ı
-      engelleyen kilit (`flock`) de yok (kod okuması, denenmedi).
+- [x] **Dead-man yalnız apply'ın en sonunda kuruluyordu; sayaç reboot'ta kayboluyor, elle unapply'da
+      iptal edilmiyor, kilit yoktu** (v1.11.7): `/etc/systemd/system` birimleri (yedek kapsamı dışında),
+      remediation'dan önce kurulum (kurulamazsa apply yok), bitişte sayaç sıfırlanır; `RefuseManualStop`
+      (`needrestart`); apply/unapply/confirm/uninstall için `flock`; sayaç bekliyorken `--deadman`'siz
+      apply reddedilir. VM'de bulundu: `daemon-reload` `OnActiveSec`'i baştan başlatıyor (eski
+      `systemd-run --on-active` de) → `OnCalendar` + `Persistent`. Rocky 9.9 + Ubuntu 24.04: smoke
+      cycle, SSH koparma, reboot, reload altında son tarih, kilit, `restart` reddi.
+      Denenmedi: gerçek `needrestart` kütüphane güncellemesi, saat sıçraması, Arch.
+- [ ] **SSH kopmasıyla ölen apply loga `END exit 0` yazıyor** (2026-12-29, Ubuntu VM); `oscap` yetim
+      olarak sürüyor (kilidi tuttuğu için geri alma onu bekliyor). `files_after.txt` yazılamadığından
+      geri alma, yedekten sonra eklenen dosyaları da siliyor.
 - [ ] **Arch'ta `--apply` onay sormuyor, `--deadman`'i sessizce yok sayıyor:** pre-flight ve SSH
       kilitlenme uyarısı da yok; oysa root ve parolayla SSH girişini kapatıyor (stub'la görüldü).
 - [ ] **GitHub'dan inen SSG doğrulanmıyor:** içindeki düzeltmeler root olarak çalışıyor. Yayındaki

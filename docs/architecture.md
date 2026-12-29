@@ -71,9 +71,10 @@ posture* tool, not a full security stack.
             feed) are skipped with a warning; score + HTML/JSON report →
             ./reports/ (--scan-compliance = compliance layer alone, old behavior)
 --dry-run   read-only: same compliance eval, prints failing rules by severity
---apply     confirm → pre-hook → BACKUP → baseline scan → oscap --remediate
+--apply     confirm → pre-hook → BACKUP → baseline scan → (--deadman) arm timer
+            → oscap --remediate
             → verification scan → before/after score → post-hook
-            → (optional) arm dead-man timer
+            → (--deadman) restart the countdown
 --unapply   restore configs EXACTLY from backup → reinstall removed packages
             → restore service states → restorecon (SELinux) → rollback hook
 ```
@@ -85,8 +86,8 @@ Safety invariants (enforced in code, documented in
   enabled services, and the package list before touching anything.
 - **Read-only modes stay read-only.** `--scan`, `--scan-cve`, `--dry-run` write
   only to `./reports/` and a temp dir.
-- **Remote hardening is fail-safe.** `--apply --deadman N` arms a transient
-  systemd timer that runs `--unapply --yes` after N minutes unless `--confirm`
+- **Remote hardening is fail-safe.** `--apply --deadman N` arms a systemd
+  timer before the first fix that runs `--unapply --yes` after N minutes unless `--confirm`
   cancels it — an SSH lockout reverts itself.
 - **Running services are protected.** Active NFS/SMB/Apache/nginx are detected
   before apply and their remove/disable rules excluded.

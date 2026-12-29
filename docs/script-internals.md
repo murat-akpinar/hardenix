@@ -173,13 +173,14 @@ warn + confirm()                        # ASSUME_YES-aware
 → run_hook(pre_hardening)
 → create_backup()                       # see Backup contract below
 → pre-hardening scan  → pre_hardening.arf  → baseline score
+→ [--deadman N → arm_deadman(N)]        # cannot arm → abort, nothing changed
 → oscap xccdf eval --remediate          # the actual hardening
 → post-hardening scan → post_hardening.arf → verification score
 → print_improvement(before, after) + remaining failing rules
 → run_hook(post_hardening)
 → echo level > STATE_FILE               # /var/lib/linuxharden/applied_level;
                                         #   "<level> (incomplete)" from just before remediation
-→ [--deadman N → arm_deadman(N)]
+→ [--deadman N → arm_deadman(N) again: countdown restarts]
 ```
 
 Both scans and the remediation write their ARF/stderr **into the backup dir**, so
@@ -187,11 +188,18 @@ every backup is a self-documenting before/after record.
 
 ### Dead-man switch (`arm_deadman()` / `run_confirm()`)
 
-`systemd-run --unit=hardenix-deadman --on-active=<N>min bash <script> --unapply --yes`
-— a transient timer, no unit files left behind. `--confirm` stops the timer/service
-and `reset-failed`s it. If hardening cuts your SSH session, the box reverts itself;
-if you can still log in, you confirm and keep it. Stale timers are cleared before
-arming a new one.
+`hardenix-deadman.{service,timer}` in `/etc/systemd/system`, excluded from backups.
+Armed after the backup and **before** remediation (no timer, no apply); the countdown
+restarts when the apply ends. The deadline is absolute (`OnCalendar` + `Persistent`,
+because `daemon-reload` restarts `OnActiveSec`, which only covers a clock set back).
+Unit files survive a reboot; a deadline missed while down reverts at boot. The script
+must stay at the path it was run from.
+`RefuseManualStop=yes` keeps `needrestart` from killing a running revert.
+
+`--apply`, `--unapply`, `--uninstall` and `--confirm` share a `flock` on
+`/var/lib/linuxharden/lock`; the timed revert waits for it, the others refuse.
+`--confirm` or a successful `--unapply` removes the units. While a switch is pending,
+`--apply` without `--deadman` is refused.
 
 ### `--unapply` (`run_unapply()` → `revert_hardening()`)
 

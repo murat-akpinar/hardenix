@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.11.6"
+readonly SCRIPT_VERSION="1.11.7"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -54,6 +54,8 @@ COMPACT=false           # true during --scan on a terminal: one-line sections,
 POSTURE_STATS=""        # key=value file the layers write; read by the posture box.
                         # A file, not globals: the optional layers run in subshells.
 readonly DEADMAN_UNIT="hardenix-deadman"
+readonly DEADMAN_DIR="/etc/systemd/system"
+readonly DEADMAN_STAMP="/var/lib/systemd/timers/stamp-hardenix-deadman.timer"
 # ENV_PROFILE is the internal key into scap.profiles; it is driven solely by --level.
 # Default: level 2 (strict). --level 1 switches to the basic baseline.
 ENV_PROFILE="production"
@@ -1083,7 +1085,7 @@ password_aging() {
 backed_files() {
     local p
     for p in $BACKUP_DIRS; do
-        if [[ -e "$p" || -L "$p" ]]; then find "$p" \( -type f -o -type l \); fi
+        if [[ -e "$p" || -L "$p" ]]; then find "$p" \( -type f -o -type l \) ! -name "${DEADMAN_UNIT}.*"; fi
     done
 }
 
@@ -1241,7 +1243,7 @@ create_backup() {
     # system has changed — and refuse to go on if it is not sound.
     if [[ ${#existing[@]} -gt 0 ]]; then
         local tar_rc=0
-        tar czf "${backup_dir}/configs.tar.gz" "${existing[@]}" \
+        tar czf "${backup_dir}/configs.tar.gz" --exclude="${DEADMAN_UNIT}.*" "${existing[@]}" \
             2>"${backup_dir}/tar.err" || tar_rc=$?
         # GNU tar: 1 = "file changed as we read it" (benign on a live box), 2 = fatal.
         if [[ $tar_rc -ge 2 ]]; then
@@ -2737,6 +2739,19 @@ run_fix_cve() {
 
 # ── Apply ─────────────────────────────────────────────────────────────────────
 
+# One state-changing run at a time. The dead-man revert waits for the lock
+# instead of failing: it fires once, and a slow apply must not swallow it.
+lock_run() {
+    mkdir -p "$BACKUP_BASE"
+    exec {LOCK_FD}>"${BACKUP_BASE}/lock"
+    if [[ -n "${HARDENIX_DEADMAN:-}" ]]; then
+        flock "$LOCK_FD"
+    elif ! flock -n "$LOCK_FD"; then
+        log_error "Another --apply, --unapply or dead-man revert is running — try again when it ends."
+        exit 1
+    fi
+}
+
 run_apply() {
     if [[ "$DRY_RUN" == true ]]; then
         log_section "Dry Run — Hardening Preview"
@@ -2772,6 +2787,17 @@ run_apply() {
         echo ""
         log_info "Run without --dry-run to apply the above fixes."
         return
+    fi
+
+    lock_run
+    # Its countdown would revert this run too.
+    if [[ -z "$DEADMAN_MIN" ]] && deadman_armed; then
+        log_error "A dead-man switch is pending — run --confirm or --unapply first, or pass --deadman."
+        exit 1
+    fi
+    if [[ -n "$DEADMAN_MIN" && ! -d /run/systemd/system ]]; then
+        log_error "--deadman needs a running systemd — nothing was changed."
+        exit 1
     fi
 
     if ! preflight_apply; then
@@ -2811,6 +2837,14 @@ run_apply() {
         "No fix was applied — the system is unchanged. Backup taken: ${backup_dir}"
     local pre_score; pre_score=$(get_score "$pre_arf")
     log_info "Baseline score: ${pre_score}%"
+
+    # Armed before the first change: an SSH drop during remediation can kill
+    # this script. The countdown restarts when the apply ends.
+    if [[ -n "$DEADMAN_MIN" ]] && ! arm_deadman "$DEADMAN_MIN"; then
+        cancel_deadman
+        log_error "No safety net — hardening aborted, the system is unchanged."
+        exit 1
+    fi
 
     # Before the first change: an apply that dies half-way must not let the next
     # one mistake the half-hardened box for the original state.
@@ -2858,7 +2892,7 @@ run_apply() {
     fi
     # System already (partly) changed: a requested dead-man switch must still
     # arm, or a remote box that just locked us out has no way back.
-    if oscap_wd_hit "$rc" && [[ -n "$DEADMAN_MIN" ]]; then arm_deadman "$DEADMAN_MIN"; fi
+    if oscap_wd_hit "$rc" && [[ -n "$DEADMAN_MIN" ]]; then arm_deadman "$DEADMAN_MIN" || true; fi
     oscap_wd_check "$rc" "Remediation" \
         "The system may be PARTIALLY hardened. The backup is complete: ${backup_dir} — run --unapply to restore."
     log_info "Fixes applied."
@@ -2873,7 +2907,7 @@ run_apply() {
     _spin "$post_pid" "Verification scan (after)..."
     rc=0
     wait "$post_pid" 2>/dev/null || rc=$?
-    if oscap_wd_hit "$rc" && [[ -n "$DEADMAN_MIN" ]]; then arm_deadman "$DEADMAN_MIN"; fi
+    if oscap_wd_hit "$rc" && [[ -n "$DEADMAN_MIN" ]]; then arm_deadman "$DEADMAN_MIN" || true; fi
     oscap_wd_check "$rc" "Verification scan" \
         "All fixes were applied; only the check failed. Backup: ${backup_dir} — --scan to re-check, --unapply to restore."
     local post_score; post_score=$(get_score "$post_arf")
@@ -2908,38 +2942,65 @@ run_apply() {
     # false test makes run_apply — and therefore the whole script — return 1,
     # so a successful apply without --deadman reported failure to CI.
     if [[ -n "$DEADMAN_MIN" ]]; then
-        arm_deadman "$DEADMAN_MIN"
+        arm_deadman "$DEADMAN_MIN" \
+            || log_warn "Countdown not restarted — the revert armed before the fixes may still fire."
     fi
     return 0
 }
 
 # ── Dead-man Switch ─────────────────────────────────────────────────────────────
 
-# Schedule an automatic --unapply N minutes from now (transient systemd timer).
-# Lets you harden a remote box safely: if hardening locks you out, the box
-# reverts itself; if you can still log in, run --confirm to keep the changes.
+# Schedule an automatic --unapply N minutes from now. Unit files, not a
+# systemd-run transient: they survive a reboot. Every daemon-reload restarts
+# OnActiveSec, so OnCalendar holds the deadline; OnActiveSec covers a clock set
+# back. RefuseManualStop keeps needrestart from killing a running revert.
 arm_deadman() {
     local mins="$1"
     local script; script="$(readlink -f "$0")"
+    script="${script//%/%%}"
+    local unit="${DEADMAN_DIR}/${DEADMAN_UNIT}"
+    local deadline; deadline=$(date -u -d "+${mins} min" '+%F %T UTC') || return 1
 
-    if ! command -v systemd-run &>/dev/null; then
-        log_warn "systemd-run not available — dead-man switch not armed."
-        return 0
-    fi
+    # A revert that fired meanwhile is waiting for our lock: drop it.
+    systemctl kill "${DEADMAN_UNIT}.service" 2>/dev/null || true
 
-    # Clear any stale prior timer first.
-    systemctl stop "${DEADMAN_UNIT}.timer" 2>/dev/null || true
-    systemctl reset-failed "${DEADMAN_UNIT}.service" 2>/dev/null || true
-
-    if systemd-run --quiet --unit="$DEADMAN_UNIT" --on-active="${mins}min" \
-        /bin/bash "$script" --unapply --yes >/dev/null 2>&1; then
+    # Every step is checked: callers test this function, which turns set -e off.
+    if printf '%s\n' '[Unit]' 'Description=hardenix dead-man revert' 'RefuseManualStop=yes' \
+            '' '[Service]' 'Type=oneshot' 'Environment=HARDENIX_DEADMAN=1' \
+            "ExecStart=/bin/bash \"${script}\" --unapply --yes" > "${unit}.service" \
+        && printf '%s\n' '[Unit]' 'Description=hardenix dead-man countdown' \
+            '' '[Timer]' "OnCalendar=${deadline}" "OnActiveSec=${mins}min" \
+            'Persistent=true' 'AccuracySec=1s' \
+            '' '[Install]' 'WantedBy=timers.target' > "${unit}.timer" \
+        && systemctl daemon-reload \
+        && systemctl enable "${DEADMAN_UNIT}.timer" &>/dev/null \
+        && systemctl restart "${DEADMAN_UNIT}.timer"; then
         echo ""
         log_warn "DEAD-MAN SWITCH ARMED — system auto-reverts in ${mins} minute(s)."
         echo -e "  If you can still log in, keep the changes with:"
         echo -e "    ${BOLD}sudo ${SELF_CMD} --confirm${NC}"
     else
-        log_warn "Failed to arm dead-man switch."
+        log_error "Failed to arm dead-man switch."
+        return 1
     fi
+}
+
+deadman_armed() {
+    [[ -f "${DEADMAN_DIR}/${DEADMAN_UNIT}.timer" ]] \
+        || systemctl is-active "${DEADMAN_UNIT}.timer" &>/dev/null
+}
+
+# Callers hold the lock, so a running service is at most waiting for it — or is
+# this very process, which must not signal itself.
+cancel_deadman() {
+    systemctl disable --now "${DEADMAN_UNIT}.timer" &>/dev/null || true
+    if [[ -z "${HARDENIX_DEADMAN:-}" ]]; then
+        systemctl kill "${DEADMAN_UNIT}.service" 2>/dev/null || true
+    fi
+    rm -f "${DEADMAN_DIR}/${DEADMAN_UNIT}.service" "${DEADMAN_DIR}/${DEADMAN_UNIT}.timer" \
+        "$DEADMAN_STAMP"
+    systemctl daemon-reload 2>/dev/null || true
+    systemctl reset-failed "${DEADMAN_UNIT}.service" 2>/dev/null || true
 }
 
 # Reprint the last posture box from disk. Read-only by construction: it opens
@@ -3010,17 +3071,10 @@ run_show_last() {
 
 run_confirm() {
     log_section "Confirm — Cancel Dead-man Switch"
+    lock_run
 
-    local armed=false timers
-    timers=$(systemctl list-timers --all 2>/dev/null || true)
-    [[ "$timers" == *"$DEADMAN_UNIT"* ]] && armed=true
-    systemctl is-active "${DEADMAN_UNIT}.timer" &>/dev/null && armed=true
-
-    systemctl stop "${DEADMAN_UNIT}.timer" 2>/dev/null || true
-    systemctl stop "${DEADMAN_UNIT}.service" 2>/dev/null || true
-    systemctl reset-failed "${DEADMAN_UNIT}.service" 2>/dev/null || true
-
-    if [[ "$armed" == true ]]; then
+    if deadman_armed; then
+        cancel_deadman
         log_info "Dead-man switch cancelled — hardening will stay in place."
     else
         log_warn "No pending dead-man switch found (nothing to cancel)."
@@ -3086,7 +3140,7 @@ revert_hardening() {
                         while IFS= read -r -d '' f; do
                             [[ -e "$src/${f#"$path"/}" || -L "$src/${f#"$path"/}" ]] \
                                 || ! apply_created "$backup_dir" "$f" || rm -f "$f" 2>>"$err" || true
-                        done < <(find "$path" -type f -print0)
+                        done < <(find "$path" -type f ! -name "${DEADMAN_UNIT}.*" -print0)
                     fi
                     mkdir -p "$path"
                     # --remove-destination: apply may have turned a file into a
@@ -3233,6 +3287,7 @@ revert_hardening() {
 
 run_unapply() {
     log_section "Reverting Hardening"
+    lock_run
 
     local backup_dir
     if ! backup_dir=$(latest_backup_dir "$UNAPPLY_FROM"); then
@@ -3259,6 +3314,7 @@ run_unapply() {
         log_error "Revert INCOMPLETE — see the errors above. The backup is kept: ${backup_dir}. Fix the cause, then run --unapply again."
         exit 1
     fi
+    cancel_deadman
     log_info "Revert complete. OpenSCAP stays installed — use --uninstall to remove it."
     log_warn "A reboot is strongly recommended."
 }
@@ -3271,6 +3327,7 @@ run_uninstall() {
     echo -e "  OpenSCAP, SCAP content and Lynis packages will be removed."
     echo -e "  You will no longer be able to run ${BOLD}--scan${NC} or ${BOLD}--apply${NC}."
     echo ""
+    lock_run
     confirm "Continue?" || { log_warn "Aborted."; exit 0; }
 
     # Step 1: revert hardening settings (if a backup exists).
@@ -3281,6 +3338,7 @@ run_uninstall() {
         log_info "Reverting hardening from: $ts"
         pkg_lock_check "$PKG_MANAGER" false
         revert_hardening "$backup_dir"
+        if [[ "$REVERT_FAILED" != true ]]; then cancel_deadman; fi
     else
         log_warn "No backup found — skipping settings revert, removing packages only."
     fi

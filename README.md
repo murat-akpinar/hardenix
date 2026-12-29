@@ -229,6 +229,10 @@ sudo ./linuxharden.sh --apply --deadman 10
 sudo ./linuxharden.sh --confirm
 ```
 
+The timer is armed before the first fix (no timer, no apply) and the countdown restarts
+when the apply ends. It survives a reboot (a deadline missed while down reverts at
+boot), so keep the script where you ran it from. While it is pending, `--apply` without `--deadman` is refused.
+
 ### Automation / CI
 
 ```bash

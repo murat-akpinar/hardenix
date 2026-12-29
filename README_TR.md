@@ -229,6 +229,10 @@ sudo ./linuxharden.sh --apply --deadman 10
 sudo ./linuxharden.sh --confirm
 ```
 
+Sayaç ilk düzeltmeden önce kurulur (kurulamazsa apply başlamaz) ve apply bitince baştan
+başlar. Reboot'tan sağ çıkar (kapalıyken geçen süre açılışta geri aldırır); bu yüzden betiği
+çalıştırdığın yerde bırak. Sayaç beklerken `--deadman`'siz `--apply` reddedilir.
+
 ### Otomasyon / CI
 
 ```bash
