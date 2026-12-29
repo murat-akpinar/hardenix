@@ -67,6 +67,7 @@ Backup directories were 0755 with a 0644 archive holding the SSH host private ke
 - *(apply)* Arm the dead-man switch before remediation ([e78be29](https://github.com/murat-akpinar/hardenix/commit/e78be2992d7eb964ef9e4bd6cd24e6255798492f))
 The switch was armed only after a finished apply, as a transient timer: an SSH drop during remediation left no revert, a reboot lost it, and every daemon-reload restarted its countdown.
 - *(scan-cve)* Do not report up to date when the package manager fails ([461bdcf](https://github.com/murat-akpinar/hardenix/commit/461bdcfd0fbe7625ffc4702e1699c73d571cf512))
+- *(apply)* Stop when oscap fails instead of reporting success ([d41ee9c](https://github.com/murat-akpinar/hardenix/commit/d41ee9c5c7e7c8f3e78960a7e1f7734d99cd6288))
 
 ### 📚 Documentation
 
