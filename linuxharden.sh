@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.11.12"
+readonly SCRIPT_VERSION="1.11.13"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -2830,21 +2830,7 @@ run_apply() {
         return
     fi
 
-    lock_run
-    # Its countdown would revert this run too.
-    if [[ -z "$DEADMAN_MIN" ]] && deadman_armed; then
-        log_error "A dead-man switch is pending — run --confirm or --unapply first, or pass --deadman."
-        exit 1
-    fi
-    if [[ -n "$DEADMAN_MIN" && ! -d /run/systemd/system ]]; then
-        log_error "--deadman needs a running systemd — nothing was changed."
-        exit 1
-    fi
-
-    if ! preflight_apply; then
-        log_error "Pre-flight failed — nothing was changed."
-        exit 1
-    fi
+    apply_guards
 
     log_section "Applying Hardening"
     echo -e "  ${YELLOW}${BOLD}WARNING:${NC} System configuration will be modified."
@@ -2880,13 +2866,7 @@ run_apply() {
     local pre_score; pre_score=$(get_score "$pre_arf")
     log_info "Baseline score: ${pre_score}%"
 
-    # Armed before the first change: an SSH drop during remediation can kill
-    # this script. The countdown restarts when the apply ends.
-    if [[ -n "$DEADMAN_MIN" ]] && ! arm_deadman "$DEADMAN_MIN"; then
-        cancel_deadman
-        log_error "No safety net — hardening aborted, the system is unchanged."
-        exit 1
-    fi
+    arm_before_changes
 
     # Before the first change: an apply that dies half-way must not let the next
     # one mistake the half-hardened box for the original state.
@@ -2993,6 +2973,35 @@ run_apply() {
             || log_warn "Countdown not restarted — the revert armed before the fixes may still fire."
     fi
     return 0
+}
+
+# Everything that must hold before an apply asks for confirmation.
+apply_guards() {
+    lock_run
+    # Its countdown would revert this run too.
+    if [[ -z "$DEADMAN_MIN" ]] && deadman_armed; then
+        log_error "A dead-man switch is pending — run --confirm or --unapply first, or pass --deadman."
+        exit 1
+    fi
+    if [[ -n "$DEADMAN_MIN" && ! -d /run/systemd/system ]]; then
+        log_error "--deadman needs a running systemd — nothing was changed."
+        exit 1
+    fi
+
+    if ! preflight_apply; then
+        log_error "Pre-flight failed — nothing was changed."
+        exit 1
+    fi
+}
+
+# Armed before the first change: an SSH drop during remediation can kill the
+# script. The caller restarts the countdown when the apply ends.
+arm_before_changes() {
+    if [[ -n "$DEADMAN_MIN" ]] && ! arm_deadman "$DEADMAN_MIN"; then
+        cancel_deadman
+        log_error "No safety net — hardening aborted, the system is unchanged."
+        exit 1
+    fi
 }
 
 # ── Dead-man Switch ─────────────────────────────────────────────────────────────
@@ -3458,13 +3467,25 @@ run_apply_arch() {
         log_section "Dry Run — Arch Basic Hardening Preview"
         log_warn "Would apply: sysctl kernel params, sshd_config, core dump limits."
         arch_basic_check
+        # Exclusions are not applied on this path, so they must not mute it.
+        EXCLUSION_RULES="" warn_ssh_lockout
         return
     fi
+    apply_guards
     log_warn "Arch: applying basic hardening (no SSG)."
+    log_warn "SSH root login and password authentication will be disabled — only key logins keep working."
+    EXCLUSION_RULES="" warn_ssh_lockout
+    echo ""
+    confirm "Continue?" || { log_warn "Aborted."; exit 0; }
     survive_hangup
     run_hook "$HOOK_PRE" "pre_hardening"
     arch_basic_harden
     run_hook "$HOOK_POST" "post_hardening"
+    if [[ -n "$DEADMAN_MIN" ]]; then
+        arm_deadman "$DEADMAN_MIN" \
+            || log_warn "Countdown not restarted — the revert armed before the fixes may still fire."
+    fi
+    return 0
 }
 
 arch_basic_check() {
@@ -3504,6 +3525,7 @@ arch_basic_harden() {
         exit 1
     fi
 
+    arm_before_changes
     echo "Arch basic hardening (incomplete)" > "$STATE_FILE"
     cat > /etc/sysctl.d/99-linuxharden.conf <<'EOF'
 net.ipv4.ip_forward = 0

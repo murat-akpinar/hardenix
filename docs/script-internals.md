@@ -89,6 +89,9 @@ Key dispatch subtleties:
   exists for Arch) and, since `parse_conf()` returns immediately after remapping,
   also skips the XCCDF prep block entirely — this is what lets `--scan`/`--apply`
   run on Arch at all instead of aborting on the profile's empty `xml_path`.
+  `run_apply_arch()` shares `apply_guards()` and `arm_before_changes()` with
+  `run_apply()`: run lock, pre-flight, SSH-lockout warning, `confirm()`,
+  `--deadman`.
 
 ## Modes
 

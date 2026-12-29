@@ -110,8 +110,11 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
 - [x] **Yarıda hata veren apply/unapply sonsuza kadar asılı kalıyordu (kilit tutarak)** ✅ v1.11.12 —
       v1.11.11 regresyonu: `set -e` yönlendirmeli komutta çıkınca bash `tee` borusunun kopyasını açık
       tutuyor, `cleanup()` bekliyordu. Root'suz yeniden üretildi (bash 5.3, `rc=124` → `rc=1`).
-- [ ] **Arch'ta `--apply` onay sormuyor, `--deadman`'i sessizce yok sayıyor:** pre-flight ve SSH
-      kilitlenme uyarısı da yok; oysa root ve parolayla SSH girişini kapatıyor (stub'la görüldü).
+- [x] **Arch'ta `--apply` onay sormuyordu, `--deadman`'i sessizce yok sayıyordu** ✅ v1.11.13 — Arch yolu
+      `apply_guards()` + `confirm()` + SSH kilitlenme uyarısından geçiyor. Ubuntu 24.04'te `--conf profiles/arch.yml`
+      ve sahte `pacman` ile: cevapsız → `Aborted`, `--deadman 1` geri aldı. Denenmedi: gerçek Arch.
+- [ ] **Dead-man geri alması `--conf`'u taşımıyor:** `--unapply --yes` profili yeniden otomatik seçiyor;
+      özel profille yapılan apply başka profilin `config_dirs` ve paket yöneticisiyle geri alınıyor.
 - [ ] **GitHub'dan inen SSG doğrulanmıyor:** içindeki düzeltmeler root olarak çalışıyor. Yayındaki
       `.sha512` kontrol edilmeli (aynı kaynaktan geldiği için yalnız bozuk inişi yakalar), yönlendirmede
       HTTPS zorunlu olmalı. `SSG_FALLBACK_VER` 0.1.74'te kalmış (güncel: 0.1.83).
