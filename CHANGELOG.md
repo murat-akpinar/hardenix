@@ -61,6 +61,8 @@ The previous hardening still re-resolved the log path on every append and chmod'
 Apply can turn /etc/pam.d files and /etc/nsswitch.conf into authselect links. The restore wrote through them and then removed their targets, leaving PAM dangling and every login refused. Replace the destination instead, and back up nsswitch.conf.
 - *(unapply)* Restore the original state in full and report failures ([ea19e2d](https://github.com/murat-akpinar/hardenix/commit/ea19e2d8166f5c541eb2b75375e840ac9d5f1d1e))
 - keep `latest` on the unhardened backup when applying again, so a plain   --unapply reverts every apply and --keep never prunes the original - remove files, unit masks and dangling links the hardening created - restore password aging (min/max/warn/inactive), never hashes or expiry - exit 1 with "Revert INCOMPLETE" when configs, password aging or packages   could not be restored - compare package and service lists independently of the locale
+- Keep backups root-only and refuse --dry-run outside --apply ([96ff5e8](https://github.com/murat-akpinar/hardenix/commit/96ff5e83f11468323386c4741b7cd9fb9fe3798e))
+Backup directories were 0755 with a 0644 archive holding the SSH host private keys and sudoers, so any local user could read them. They are now 0700, and existing ones are tightened on every run.
 
 ### 📚 Documentation
 
