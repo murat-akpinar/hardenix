@@ -46,6 +46,9 @@ unless the maintainer reverses it and the reversal is recorded in `todo.md`.
 5. `git cliff -o CHANGELOG.md` → separate commit `chore(changelog): update`.
 6. Push once, at the end — and only when the maintainer asks.
 
+Same gate or test still red after two fixes: stop, report what was tried, and ask.
+A new `# shellcheck disable` or a looser gate needs the maintainer's yes.
+
 New user-visible flag → update `usage()`, `README.md`, `README_TR.md`,
 `docs/script-internals.md` in the same commit. Multi-step work → plan as a section
 in `todo.md` first (phases, each with a test gate + commit message).
@@ -78,6 +81,9 @@ sudo bash linuxharden.sh --scan                   # must rise (≈ 93 %)
 sudo bash linuxharden.sh --unapply --yes
 sudo bash linuxharden.sh --scan                   # back to baseline (≈ 65-67 %)
 ```
+A second `--apply` must change nothing, and `--unapply` after it must still restore
+the original state.
+
 Full procedure: todo.md § 4. Leave the box clean (unapply or restore snapshot).
 
 ## Commits
@@ -99,12 +105,15 @@ Conventional Commits, mandatory — `cliff.toml` drops anything else from the ch
 - Use `log_info/warn/error`, `log_section`, `confirm`, `_spin` — no raw `echo` status.
 - Quote everything; `[[ ]]` over `[ ]`. Modes are `run_*()` dispatched flat from `main()`.
 - Few comments: only invariants, deliberate deviations, distro traps.
+- No fallback that hides a failure: a failed scan or download never reads as zero findings.
 
 ## Security
 
 - SSH, auth, secrets or feed changes are security changes: state what an attacker
   gains if it is wrong.
 - Feeds: HTTPS only, vendor-controlled hosts, parsed never executed.
+- Outside text (feeds, package names, API replies) is stripped of control characters
+  before it reaches the terminal or a log.
 - Profile hooks run as root — profiles are trusted input; never accept remote YAML.
 - Never log secrets. Never disable SELinux/AppArmor; never restore
   `/etc/selinux/targeted` raw from a backup (bricked a box — `a6d7828`).
