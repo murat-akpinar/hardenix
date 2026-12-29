@@ -105,8 +105,9 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
       koparıldı → 98.0 / 98.1, `files_after.txt` yazıldı, sonradan eklenen dosya unapply'da kaldı.
       Kopan unapply yalnız Ubuntu'da denendi (Rocky'de istemci kesilmeden bitti); TERM → 143; Rocky'de
       `--deadman 1` geri aldı. Denenmedi: `--uninstall`, Arch.
-- [ ] **Ctrl-C / TERM `oscap`'i durdurmuyor:** script çıkıyor, `timeout` kendi süreç grubunda olduğu
-      için `oscap` (remediation dahil) arkada sürüyor. TERM ile taramada görüldü (2026-12-30).
+- [x] **Ctrl-C / TERM `oscap`'i durdurmuyordu** ✅ v1.11.15 — `cleanup()` arka plan işini TERM'leyip
+      bekliyor, `oscap_wd()` `exec timeout`. Ubuntu + Rocky: tarama ve remediation'da TERM → 143, `oscap`
+      kalmadı; Rocky'de Ctrl-C → 130. Remediation'ı kesmek paket işlemini de keser (bkz. v1.11.16).
 - [x] **Yarıda hata veren apply/unapply sonsuza kadar asılı kalıyordu (kilit tutarak)** ✅ v1.11.12 —
       v1.11.11 regresyonu: `set -e` yönlendirmeli komutta çıkınca bash `tee` borusunun kopyasını açık
       tutuyor, `cleanup()` bekliyordu. Root'suz yeniden üretildi (bash 5.3, `rc=124` → `rc=1`).

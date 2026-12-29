@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.11.14"
+readonly SCRIPT_VERSION="1.11.15"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -931,12 +931,10 @@ PYEOF
 # oscap with a watchdog. OpenSCAP 1.3.9 can deadlock in its probe layer and
 # swallow SIGTERM, so SIGKILL follows 30 s later. Under cron/timers an unbounded
 # run is a job stuck forever.
+# Always called with &. exec makes $! timeout itself, which forwards a TERM to
+# oscap and every fix script under it; 0 minutes means no limit.
 oscap_wd() {
-    if [[ "$OSCAP_TIMEOUT" -gt 0 ]]; then
-        timeout -k 30 "$(( OSCAP_TIMEOUT * 60 ))" oscap "$@"
-    else
-        oscap "$@"
-    fi
+    exec timeout -k 30 "$(( OSCAP_TIMEOUT * 60 ))" oscap "$@"
 }
 
 # 124 = TERM worked, 137 = needed KILL (also an outside SIGKILL/OOM — same outcome).
@@ -3583,6 +3581,12 @@ EOF
 # Every `|| true`: a failing EXIT trap must not overwrite the script's exit status.
 cleanup() {
     local rc=$?
+    # A signalled run must not leave its scan or remediation running as root.
+    local job
+    for job in $(jobs -pr); do
+        kill "$job" 2>/dev/null || true
+        wait "$job" 2>/dev/null || true
+    done
     [[ -d "${TMP_DIR:-}" ]] && rm -rf "$TMP_DIR" || true
     _logf END "exit ${rc}"
     # Wait for the relay, or the last lines can be lost when the session closes.

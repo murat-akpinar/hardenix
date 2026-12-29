@@ -196,6 +196,8 @@ every backup is a self-documenting before/after record.
 SIGPIPE are ignored and output goes through `tee -p`, which keeps draining when
 the terminal or pipe is gone. The run finishes and the run log records it. Every
 other signal (and a hangup in any other mode) ends the log with 128 + signal.
+`cleanup()` first TERMs and waits for whatever is still running in the
+background, so Ctrl-C or TERM stops `oscap` and its fix scripts too.
 `cleanup()` closes every pipe fd above 2 before it waits for `tee`: `set -e`
 exiting inside a redirected command leaves bash's saved copy of the relay open.
 
@@ -530,7 +532,7 @@ per-severity banners cost three rows each that a short console cannot spare.
   `--unapply`/`--uninstall`, because the dead-man revert runs unattended and its
   config restore needs no package manager.
 - **Every `oscap` eval runs under a watchdog** (`oscap_wd()`: coreutils
-  `timeout -k 30`, `--timeout <min>`, default 60, `0` = none). OpenSCAP 1.3.9 was
+  `timeout -k 30`, `--timeout <min>`, default 60, `0` = no limit). OpenSCAP 1.3.9 was
   seen deadlocked in its probe layer with SIGTERM swallowed — without the
   watchdog `--scan` hung forever under cron. `oscap_check()` turns 124/137 into
   exit 1 with a phase-specific message; inside `--apply` it says what state the
