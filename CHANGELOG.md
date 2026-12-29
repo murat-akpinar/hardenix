@@ -78,6 +78,7 @@ The switch was armed only after a finished apply, as a transient timer: an SSH d
 - *(apply)* Revert the dead-man switch with the profile that was applied ([a71f747](https://github.com/murat-akpinar/hardenix/commit/a71f74723414d974c41b164b249ef0db81cc777b))
 - *(install)* Verify the ssg download and keep it on https ([5dbc28c](https://github.com/murat-akpinar/hardenix/commit/5dbc28c5341f3dc887fb5a8691d6d7428d028ceb))
 - *(scan-cve)* Keep the feed download on https without curl ([9ab400c](https://github.com/murat-akpinar/hardenix/commit/9ab400ccb7db11ba79a4c4d6f0ae80df3949306f))
+- *(apply)* Fail when a prompt gets no answer ([5812511](https://github.com/murat-akpinar/hardenix/commit/5812511f02d2e613467acf1560fc7d2c842c629f))
 
 ### 📚 Documentation
 
