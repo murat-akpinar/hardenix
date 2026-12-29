@@ -73,6 +73,8 @@ The switch was armed only after a finished apply, as a transient timer: an SSH d
 - *(apply)* Do not hang when a run fails after the relay starts ([dd385a7](https://github.com/murat-akpinar/hardenix/commit/dd385a77b086e02359aaff577fe08100cc6bfe16))
 - *(apply)* Ask before the arch path changes anything and arm --deadman there ([28aeb53](https://github.com/murat-akpinar/hardenix/commit/28aeb53fa57deb565f9041b5dcae974fef774ae1))
 - *(unapply)* Keep files added after an arch apply ([bb14129](https://github.com/murat-akpinar/hardenix/commit/bb141290e88c41fe5b044d49b0ba890472530334))
+- *(apply)* Stop oscap when the run is interrupted ([200a8cc](https://github.com/murat-akpinar/hardenix/commit/200a8ccf58e37a0538a8c4d27e37fadc9b82b45d))
+- *(unapply)* Finish an interrupted dpkg run before reinstalling ([456efcd](https://github.com/murat-akpinar/hardenix/commit/456efcdd884c9fcbdd422a7f459fa08204ef07ee))
 
 ### 📚 Documentation
 
