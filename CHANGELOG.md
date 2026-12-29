@@ -75,6 +75,8 @@ A kernel fix is not live until reboot, so --scan-cve keeps reporting those CVEs 
 The exit-code contract shipped in v1.2.1 — both READMEs and script-internals carry the table and usage errors return 1 — but the todo entry was never ticked. An unchecked done item is the same bug as a checked undone one.
 - Trim claude.md and fix stale version facts ([d1c27ee](https://github.com/murat-akpinar/hardenix/commit/d1c27ee9a356e9122a6428f434d5fc3cf9ce6a12))
 - Reconcile todo.md with the code as of v1.8.4 ([c725951](https://github.com/murat-akpinar/hardenix/commit/c7259515ce20f739a447cc7ec5824fa672e5a1dd))
+- Add the end-of-item summary format to CLAUDE.md ([9bbd567](https://github.com/murat-akpinar/hardenix/commit/9bbd567dcf4aa0e5173d26d26fdcaffec8de4481))
+- Add failure, output and second-apply rules to CLAUDE.md ([b7c45cb](https://github.com/murat-akpinar/hardenix/commit/b7c45cbf82acdaafb298f58381d85176e9a06270))
 
 ### 🎨 Styling
 
