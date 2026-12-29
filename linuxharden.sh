@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.11.9"
+readonly SCRIPT_VERSION="1.11.10"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -2886,15 +2886,20 @@ run_apply() {
         fi
     fi
 
-    # Apply fixes
+    # Apply fixes. Two passes: oscap evaluates every rule before fixing any, so a
+    # rule that only applies (or starts failing) because of an earlier fix — a
+    # package it installed, a service that came with it — needs a second look.
     echo ""
-    local fix_pid
-    # shellcheck disable=SC2046
-    oscap_wd xccdf eval $(oscap_eval_args "${backup_dir}/remediation.arf" "true") >"${backup_dir}/fix.err" 2>&1 &
-    fix_pid=$!
-    _spin "$fix_pid" "Applying fixes — this may take several minutes..."
-    rc=0
-    wait "$fix_pid" 2>/dev/null || rc=$?
+    local fix_pid pass
+    for pass in 1 2; do
+        # shellcheck disable=SC2046
+        oscap_wd xccdf eval $(oscap_eval_args "${backup_dir}/remediation${pass}.arf" "true") >"${backup_dir}/fix.err" 2>&1 &
+        fix_pid=$!
+        _spin "$fix_pid" "Applying fixes, pass ${pass}/2 — this may take several minutes..."
+        rc=0
+        wait "$fix_pid" 2>/dev/null || rc=$?
+        if oscap_failed "$rc"; then break; fi
+    done
     # What the remediation enabled = after − before. --unapply disables only
     # that set (also after oscap failed), never a service installed and enabled
     # after the apply.

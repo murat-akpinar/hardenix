@@ -174,7 +174,9 @@ warn + confirm()                        # ASSUME_YES-aware
 → create_backup()                       # see Backup contract below
 → pre-hardening scan  → pre_hardening.arf  → baseline score
 → [--deadman N → arm_deadman(N)]        # cannot arm → abort, nothing changed
-→ oscap xccdf eval --remediate          # the actual hardening
+→ oscap xccdf eval --remediate ×2       # the actual hardening; oscap evaluates all
+                                        #   rules before fixing any, so pass 2 catches what
+                                        #   pass 1's own changes made applicable or failing
 → post-hardening scan → post_hardening.arf → verification score
 → print_improvement(before, after) + remaining failing rules
 → run_hook(post_hardening)
@@ -345,7 +347,7 @@ Written by `create_backup()` before any mutation; consumed by `revert_hardening(
 ├── manifest.conf           # distro, profile IDs, env, xml_path, rollback hook, prior level
 ├── profile.yml             # the profile used, frozen at apply time
 ├── pre_hardening.arf       # scan before  ┐ self-documenting
-├── remediation.arf         # the apply    │ before/after
+├── remediation{1,2}.arf    # the two passes│ before/after
 └── post_hardening.arf      # scan after   ┘ record
 /var/lib/linuxharden/latest → newest backup of the unhardened system (used by unapply/uninstall)
 /var/lib/linuxharden/applied_level   # STATE_FILE — shown in the banner

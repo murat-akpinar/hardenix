@@ -89,9 +89,6 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
 - [ ] **`/var/log` ve kullanıcı init dosyası izinleri geri dönmüyor:** unapply sonrası
       `permissions_local_var_log` (Ubuntu) ve `file_permission_user_init_files` (iki VM) hâlâ geçiyor
       (2026-12-29 tarama farkı).
-- [ ] **İkinci `--apply` hâlâ değişiklik yapıyor:** Ubuntu L1 93.4 → 98.0 (`pwquality.conf`, `sysctl.conf`,
-      postfix `main.cf`), Rocky 97.7 → 98.1 (`systemd-journal-remote.socket` masked). İlk turda kurulan
-      paketlerin kuralları ikinci turda uygulanıyor olabilir (doğrulanmadı). Unapply etkilenmiyor.
 - [ ] **Ubuntu `apport` rc linkleri** (`/etc/rc[2-5].d` S01 → K01) yedek kapsamı dışında; systemd
       durumu birebir döndüğü için etkisi görülmedi.
 - [x] **Dead-man yalnız apply'ın en sonunda kuruluyordu; sayaç reboot'ta kayboluyor, elle unapply'da
@@ -126,11 +123,12 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
       Ubuntu 24.04). Kilit meşgulse de "Revert INCOMPLETE" veriyor.
 - [ ] **Rocky 9.9 L1: `--unapply` sonrası iki kural baseline'a dönmüyor** (paket kaynaklı olanlar
       hariç): `ensure_pam_wheel_group_empty`, `file_permission_user_init_files` fail → pass kalıyor
-      (58.4 → 60.3). Neden incelenmedi. İkinci `--apply` de `socket_systemd-journal-remote_disabled`'ı
-      değiştiriyor (ilk apply paketi kuruyor, soketi ancak ikincisi kapatıyor).
-- [ ] **Ubuntu 24.04 L1: ikinci `--apply` değişiklik yapıyor** (93.4 → 98.0): `pam_pwquality`
-      kuralları (12), postfix (`has_nonlocal_mta` dahil 2), `cron.allow` grubu, `accept_redirects`
-      ancak ikinci koşuda geçiyor. "İkinci apply hiçbir şey değiştirmemeli" kuralına aykırı.
+      (58.4 → 60.3). Neden incelenmedi.
+- [x] **İkinci `--apply` değişiklik yapıyordu** ✅ v1.11.10 — oscap tüm kuralları düzeltmeden önce
+      değerlendiriyor; ilk geçişin kurduğu paketlerle (aide → postfix, `pam_pwquality`, journal-remote
+      soketi) uygulanabilir olan kurallar kalıyordu. Apply artık iki geçiş yapıyor. VM L1: ikinci
+      apply'da `/etc`, paket ve servis farkı 0; Ubuntu 68.2 → 98.0 → unapply 69.2, Rocky 58.4 → 98.1
+      → 60.3. Denenmedi: ikinci geçişte oscap hatası, `--deadman` ile, SUSE, Debian, Fedora.
 - [ ] **Çalışan servis koruması dar:** yalnız NFS, autofs, Samba, Apache, nginx. Ubuntu 24.04 L1
       BIND, Dovecot, vsftpd, Squid, OpenLDAP, SNMP, CUPS, dnsmasq için de paket silme kuralı
       içeriyor (SSG 0.1.83). Samba'da da yalnız servis kuralı hariç, `package_samba_removed` değil.
