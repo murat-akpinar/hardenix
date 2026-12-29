@@ -204,13 +204,16 @@ the dead-man unit are left alone, and a miss lists the backups that exist
 (`--keep` may have pruned the one asked for).
 
 1. **Configs — exact restore.** `configs.tar.gz` is extracted to a staging dir;
-   for each backed-up path, files that exist now but are absent from the backup
-   (i.e. files the hardening *created*, like `/etc/modprobe.d/cramfs.conf`) are
-   deleted, then originals are copied back with `cp -a`. A plain `tar x` would
+   for each backed-up path, files the hardening *created* (like
+   `/etc/modprobe.d/cramfs.conf`) are deleted: absent from the backup and listed in
+   `files_after.txt`, so a file added after the apply (an app's
+   `logrotate.d` entry, the admin's `sudoers.d` drop-in) stays. Backups without
+   that list (before v1.11.6, or an apply that died) delete every file the backup
+   does not hold and say so. Then originals are copied back with `cp -a`. A plain `tar x` would
    leave hardening drop-ins behind — this is the core trick. A single file that did
    not exist at backup time (`absent_paths.txt`, e.g. `/etc/cron.allow`) is deleted
    unless a package owns it. Last, new `/dev/null` links (unit masks) and new
-   dangling links are removed; other new links stay, they may enable a later app.
+   dangling links are removed, under the same list; other new links stay, they may enable a later app.
    **Password aging** (min/max/warn/inactive) is put back with `chage`, only for
    accounts whose values differ; hashes and expiry dates are never recorded.
 2. **SELinux contexts.** On enforcing systems (RHEL family) a tar/cp restore
@@ -325,6 +328,8 @@ Written by `create_backup()` before any mutation; consumed by `revert_hardening(
 ├── password_aging.txt      # name:min:max:warn:inactive (0600, no hashes)
 ├── services_enabled.txt    # enabled units (minus exclusions.services)
 ├── services_enabled_after.txt  # same, right after remediation
+├── files_before.txt        # files and links under config_dirs
+├── files_after.txt         # same, right after remediation and the post hook
 ├── packages.txt            # installed-package snapshot
 ├── manifest.conf           # distro, profile IDs, env, xml_path, rollback hook, prior level
 ├── profile.yml             # the profile used, frozen at apply time

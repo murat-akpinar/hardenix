@@ -81,9 +81,14 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
       `--unapply --dry-run --yes`'i sistemi geri aldı. Artık hata, exit 1; `--unapply`, `--fix-cve`,
       `--uninstall`, `--install`, `--scan` ile denendi. L1 skor: Rocky 58.4 → 97.7 → 60.3, Ubuntu 69.8 → 92.9 →
       69.8 (Ubuntu turu temiz snapshot'tan değil, önceki unapply'ın üstünden başladı; `/etc`, paket, servis farkı 0).
-- [ ] **Sonradan kurulan uygulamanın dosyaları unapply'da siliniyor:** yedeklenen dizinlerde yedekte
-      olmayan her dosya gidiyor (Rocky: apply'dan sonra kurulan nginx'in `/etc/logrotate.d/nginx`'i).
-      `pkg_owns()` ile pakete ait olanlar korunabilir; ama hardening'in kurduğu paketinkiler de kalır.
+- [x] **Sonradan kurulan uygulamanın dosyaları unapply'da siliniyordu** ✅ v1.11.6 — unapply artık yalnız
+      apply bittiğinde var olan dosyaları siliyor (`files_after.txt`). `pkg_owns()` yerine bu seçildi: elle
+      eklenen `sudoers.d` de korunuyor. Rocky + Ubuntu L1, iki apply arasında ve sonrasında eklenen
+      dosyalar + nginx unapply'da kaldı; listesiz eski yedek eski davranışta (uyarıyla). VM'ler temiz
+      snapshot'tan değil, önceki oturumun unapply'ları üstünden başladı.
+- [ ] **`/var/log` ve kullanıcı init dosyası izinleri geri dönmüyor:** unapply sonrası
+      `permissions_local_var_log` (Ubuntu) ve `file_permission_user_init_files` (iki VM) hâlâ geçiyor
+      (2026-12-29 tarama farkı).
 - [ ] **İkinci `--apply` hâlâ değişiklik yapıyor:** Ubuntu L1 93.4 → 98.0 (`pwquality.conf`, `sysctl.conf`,
       postfix `main.cf`), Rocky 97.7 → 98.1 (`systemd-journal-remote.socket` masked). İlk turda kurulan
       paketlerin kuralları ikinci turda uygulanıyor olabilir (doğrulanmadı). Unapply etkilenmiyor.

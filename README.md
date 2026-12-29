@@ -436,6 +436,8 @@ Backup directories are root-only (0700): they hold the SSH host private keys and
 
 - Config files are restored *exactly* — files the hardening **created** in a
   backed-up directory are removed (a plain `tar x` would leave them behind).
+  Files added there after the apply are kept; backups made before v1.11.6 cannot
+  tell them apart and remove them too.
 - Password aging (min/max/warn/inactive days) is restored; passwords are not touched.
 - Packages the hardening **removed** are reinstalled.
 - Service enable/disable state is restored (masked units are unmasked first).

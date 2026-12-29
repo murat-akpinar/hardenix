@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.11.5"
+readonly SCRIPT_VERSION="1.11.6"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1079,6 +1079,22 @@ password_aging() {
     awk -F: -v OFS=: '{print $1,$4,$5,$6,$7}' /etc/shadow
 }
 
+# backed_files — every file and link under the backed-up paths.
+backed_files() {
+    local p
+    for p in $BACKUP_DIRS; do
+        if [[ -e "$p" || -L "$p" ]]; then find "$p" \( -type f -o -type l \); fi
+    done
+}
+
+# apply_created <backup_dir> <path> — may --unapply delete this path, which the
+# backup does not hold? Only if it already existed when the apply finished;
+# anything newer (an app's drop-in, the admin's own file) is not ours. Backups
+# without the list (older, or an apply that died) restore the exact snapshot.
+apply_created() {
+    [[ ! -f "$1/files_after.txt" ]] || grep -qxF -- "$2" "$1/files_after.txt"
+}
+
 # pkg_owns <path> — does an installed package ship this file?
 pkg_owns() {
     case "$PKG_MANAGER" in
@@ -1260,6 +1276,7 @@ create_backup() {
 
     enabled_services > "${backup_dir}/services_enabled.txt"
     log_info "Service states saved" >&2
+    backed_files > "${backup_dir}/files_before.txt" || return 1
 
     if ! (umask 077; password_aging > "${backup_dir}/password_aging.txt"); then
         log_error "Could not read password aging from /etc/shadow." >&2
@@ -2799,6 +2816,18 @@ run_apply() {
     # one mistake the half-hardened box for the original state.
     echo "${SEC_LEVEL_LABEL} (incomplete)" > "$STATE_FILE"
 
+    # On a repeated apply --unapply uses the original backup. Set its file list
+    # aside until this run has added to it: if the run dies, a partial list would
+    # leave this run's files behind.
+    local orig_dir; orig_dir=$(latest_backup_dir || true)
+    if [[ "$orig_dir" == "$backup_dir" ]]; then orig_dir=""; fi
+    if [[ -n "$orig_dir" ]]; then
+        rm -f "${orig_dir}/files_after.prev"    # stale: that run never finished
+        if [[ -f "${orig_dir}/files_after.txt" ]]; then
+            mv "${orig_dir}/files_after.txt" "${orig_dir}/files_after.prev"
+        fi
+    fi
+
     # Apply fixes
     echo ""
     local fix_pid
@@ -2812,15 +2841,20 @@ run_apply() {
     # that set (also after a watchdog kill), never a service installed and enabled
     # after the apply.
     enabled_services > "${backup_dir}/services_enabled_after.txt" || true
-    # On a repeated apply --unapply uses the original backup: tell it what this
-    # run enabled as well.
-    local orig_dir; orig_dir=$(latest_backup_dir || true)
-    if [[ -n "$orig_dir" && "$orig_dir" != "$backup_dir" ]]; then
+    backed_files > "${backup_dir}/files_after.txt" || true
+    # Tell the original backup what this run enabled and created as well.
+    if [[ -n "$orig_dir" ]]; then
         local merged
         merged=$( { cat "${orig_dir}/services_enabled_after.txt" 2>/dev/null || true
                     only_in "${backup_dir}/services_enabled_after.txt" "${backup_dir}/services_enabled.txt"
                   } | sort -u || true)
         printf '%s\n' "$merged" > "${orig_dir}/services_enabled_after.txt"
+        if [[ -f "${orig_dir}/files_after.prev" ]]; then
+            { cat "${orig_dir}/files_after.prev"
+              only_in "${backup_dir}/files_after.txt" "${backup_dir}/files_before.txt"
+            } > "${orig_dir}/files_after.txt"
+            rm -f "${orig_dir}/files_after.prev"
+        fi
     fi
     # System already (partly) changed: a requested dead-man switch must still
     # arm, or a remote box that just locked us out has no way back.
@@ -2854,6 +2888,13 @@ run_apply() {
     fi
 
     run_hook "$HOOK_POST" "post_hardening"
+    if [[ -n "$HOOK_POST" ]]; then    # what the hook created is ours too
+        backed_files > "${backup_dir}/files_after.txt" || true
+        if [[ -n "$orig_dir" && -f "${orig_dir}/files_after.txt" ]]; then
+            only_in "${backup_dir}/files_after.txt" "${backup_dir}/files_before.txt" \
+                >> "${orig_dir}/files_after.txt"
+        fi
+    fi
 
     # Record the applied level so the banner reflects the real state.
     echo "$SEC_LEVEL_LABEL" > "$STATE_FILE" 2>/dev/null || true
@@ -3022,6 +3063,9 @@ revert_hardening() {
         if tar xzf "${backup_dir}/configs.tar.gz" -C "$tmp" 2>"$err"; then
             : > "$err"
             local path rel src f
+            if [[ ! -f "${backup_dir}/files_after.txt" ]]; then
+                log_warn "No list of what the apply created — files added since the backup are removed too."
+            fi
             for path in $BACKUP_DIRS; do
                 rel="${path#/}"
                 src="$tmp/$rel"
@@ -3030,16 +3074,18 @@ revert_hardening() {
                     # unapply keeps added packages, and a directory is theirs too.
                     if [[ -f "$path" || -L "$path" ]] \
                        && grep -qxF "$path" "${backup_dir}/absent_paths.txt" 2>/dev/null \
+                       && apply_created "$backup_dir" "$path" \
                        && ! pkg_owns "$path"; then
                         rm -f "$path" 2>>"$err" || true
                     fi
                     continue
                 fi
                 if [[ -d "$src" ]]; then
-                    # Remove files added by hardening (present now, absent in backup).
+                    # Remove files the apply added (see apply_created).
                     if [[ -d "$path" ]]; then
                         while IFS= read -r -d '' f; do
-                            [[ -e "$src/${f#"$path"/}" || -L "$src/${f#"$path"/}" ]] || rm -f "$f" 2>>"$err" || true
+                            [[ -e "$src/${f#"$path"/}" || -L "$src/${f#"$path"/}" ]] \
+                                || ! apply_created "$backup_dir" "$f" || rm -f "$f" 2>>"$err" || true
                         done < <(find "$path" -type f -print0)
                     fi
                     mkdir -p "$path"
@@ -3053,12 +3099,13 @@ revert_hardening() {
             done
             # Links hardening left: unit masks, and links whose target went away
             # above (so after the loop). Any other new link stays — it may be the
-            # enable link of an app installed since.
+            # enable link of an app installed since. So does a mask set since.
             for path in $BACKUP_DIRS; do
                 [[ -d "$path" ]] || continue
                 [[ -d "$tmp$path" ]] || grep -qxF "$path" "${backup_dir}/absent_paths.txt" 2>/dev/null || continue
                 while IFS= read -r -d '' f; do
-                    [[ -L "$tmp$f" || -e "$tmp$f" ]] || rm -f "$f" 2>>"$err" || true
+                    [[ -L "$tmp$f" || -e "$tmp$f" ]] \
+                        || ! apply_created "$backup_dir" "$f" || rm -f "$f" 2>>"$err" || true
                 done < <(find "$path" -type l \( -lname /dev/null -o -xtype l \) -print0)
             done
             if [[ -s "$err" ]]; then
