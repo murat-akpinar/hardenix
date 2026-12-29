@@ -59,6 +59,8 @@ The previous hardening still re-resolved the log path on every append and chmod'
 - Stop pipefail from turning a grep -q match into a miss ([a2675c6](https://github.com/murat-akpinar/hardenix/commit/a2675c624f2b4991e756e2d2c6dc1558133bc029))
 - *(unapply)* Do not write through authselect symlinks while restoring ([8e2fc6b](https://github.com/murat-akpinar/hardenix/commit/8e2fc6b888e22161dc964f4c079c2f6fba3e2d3b))
 Apply can turn /etc/pam.d files and /etc/nsswitch.conf into authselect links. The restore wrote through them and then removed their targets, leaving PAM dangling and every login refused. Replace the destination instead, and back up nsswitch.conf.
+- *(unapply)* Restore the original state in full and report failures ([ea19e2d](https://github.com/murat-akpinar/hardenix/commit/ea19e2d8166f5c541eb2b75375e840ac9d5f1d1e))
+- keep `latest` on the unhardened backup when applying again, so a plain   --unapply reverts every apply and --keep never prunes the original - remove files, unit masks and dangling links the hardening created - restore password aging (min/max/warn/inactive), never hashes or expiry - exit 1 with "Revert INCOMPLETE" when configs, password aging or packages   could not be restored - compare package and service lists independently of the locale
 
 ### 📚 Documentation
 
