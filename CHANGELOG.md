@@ -57,6 +57,8 @@ The previous hardening still re-resolved the log path on every append and chmod'
 - *(scan)* Move the run log to /var/lib/linuxharden/logs ([4412a41](https://github.com/murat-akpinar/hardenix/commit/4412a4187337ff9e75c3b46d731493df612a99bf))
 /var/log is root:syslog 0775 on Ubuntu, and no path check inside a directory another user can write to is race-free: bash noclobber still opens an existing non-regular target, so a swapped-in symlink to a block device could be written as root. Every directory above /var/lib/linuxharden/logs is root's, which removes the race instead of narrowing it; the symlink and ownership checks go away with it.
 - Stop pipefail from turning a grep -q match into a miss ([a2675c6](https://github.com/murat-akpinar/hardenix/commit/a2675c624f2b4991e756e2d2c6dc1558133bc029))
+- *(unapply)* Do not write through authselect symlinks while restoring ([8e2fc6b](https://github.com/murat-akpinar/hardenix/commit/8e2fc6b888e22161dc964f4c079c2f6fba3e2d3b))
+Apply can turn /etc/pam.d files and /etc/nsswitch.conf into authselect links. The restore wrote through them and then removed their targets, leaving PAM dangling and every login refused. Replace the destination instead, and back up nsswitch.conf.
 
 ### 📚 Documentation
 
