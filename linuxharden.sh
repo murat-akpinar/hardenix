@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.11.17"
+readonly SCRIPT_VERSION="1.11.18"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -14,7 +14,7 @@ SELF_CMD="bash ${SCRIPT_DIR}/$(basename "${BASH_SOURCE[0]}")"
 readonly SELF_CMD
 # Pinned SSG release used when the GitHub API cannot be reached, and quoted in
 # the "distro package too old" hint so that message names a real version.
-readonly SSG_FALLBACK_VER="0.1.74"
+readonly SSG_FALLBACK_VER="0.1.83"
 readonly BACKUP_BASE="/var/lib/linuxharden"
 # Reports used to land in "$(pwd)/reports", which meant a cron or systemd run
 # (cwd=/) tried to write /reports, and --last could not find yesterday's scan
@@ -1695,56 +1695,67 @@ PYEOF
 
 # ── Dependency Installer ─────────────────────────────────────────────────────
 
+# https_get <url> <file> — every redirect hop must stay on HTTPS. curl and wget
+# differ there (wget cannot enforce it) and Debian ships without curl.
+https_get() {
+    python3 -I - "$1" "$2" <<'PY'
+import shutil, sys, urllib.request
+
+def https_only(url):
+    if not url.lower().startswith("https://"):
+        sys.exit(f"refusing a non-HTTPS URL: {url!r}")
+
+class Redirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        https_only(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+url, dest = sys.argv[1:3]
+https_only(url)
+try:
+    with urllib.request.build_opener(Redirects).open(url, timeout=60) as r, open(dest, "wb") as f:
+        shutil.copyfileobj(r, f, 1 << 20)
+except OSError as e:
+    sys.exit(f"download failed: {e}")
+PY
+}
+
 install_ssg_from_github() {
     local xml_filename; xml_filename=$(basename "$XML_PATH")
     local dest_dir; dest_dir=$(dirname "$XML_PATH")
     local ssg_ver="$SSG_FALLBACK_VER"
 
-    log_info "Fetching latest SSG release from GitHub..."
-    local api_out=""
-    if command -v curl &>/dev/null; then
-        if api_out=$(curl -sf \
-            "https://api.github.com/repos/ComplianceAsCode/content/releases/latest" 2>/dev/null); then
-            local fv
-            if fv=$(echo "$api_out" | \
-                python3 -c "import sys,json; print(json.load(sys.stdin)['tag_name'].lstrip('v'))" \
-                2>/dev/null); then
-                ssg_ver="$fv"
-            fi
-        fi
-    elif command -v wget &>/dev/null; then
-        if api_out=$(wget -qO- \
-            "https://api.github.com/repos/ComplianceAsCode/content/releases/latest" 2>/dev/null); then
-            local fv
-            if fv=$(echo "$api_out" | \
-                python3 -c "import sys,json; print(json.load(sys.stdin)['tag_name'].lstrip('v'))" \
-                2>/dev/null); then
-                ssg_ver="$fv"
-            fi
-        fi
-    fi
-    log_info "Downloading SSG v${ssg_ver}..."
-
-    local zip_url="https://github.com/ComplianceAsCode/content/releases/download/v${ssg_ver}/scap-security-guide-${ssg_ver}.zip"
     # mktemp, not /tmp/ssg_$$: the PID-based name was guessable and we run as root.
     local work; work=$(mktemp -d "/tmp/hardenix-ssg.XXXXXXXX")
     local tmp_zip="${work}/ssg.zip"
     local tmp_dir="${work}/extract"
 
-    local downloaded=false
-    if command -v wget &>/dev/null; then
-        if wget -q --show-progress "$zip_url" -O "$tmp_zip"; then downloaded=true; fi
-    elif command -v curl &>/dev/null; then
-        if curl -L --progress-bar "$zip_url" -o "$tmp_zip"; then downloaded=true; fi
-    else
-        log_error "wget or curl is required to download SSG content."
+    log_info "Fetching latest SSG release from GitHub..."
+    local fv=""
+    if https_get "https://api.github.com/repos/ComplianceAsCode/content/releases/latest" \
+            "${work}/release.json" 2>/dev/null; then
+        fv=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["tag_name"].lstrip("v"))' \
+            "${work}/release.json" 2>/dev/null || true)
+    fi
+    # The tag ends up in a URL and a path: digits and dots only.
+    if [[ "$fv" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then ssg_ver="$fv"; fi
+
+    log_info "Downloading SSG v${ssg_ver} (about 200 MB)..."
+    local zip_url="https://github.com/ComplianceAsCode/content/releases/download/v${ssg_ver}/scap-security-guide-${ssg_ver}.zip"
+    if ! https_get "$zip_url" "$tmp_zip" || ! https_get "${zip_url}.sha512" "${work}/sha512"; then
+        log_error "Download failed. Install manually from:"
+        echo "  https://github.com/ComplianceAsCode/content/releases"
         rm -rf "$work"
         exit 1
     fi
 
-    if [[ "$downloaded" != true ]]; then
-        log_error "Download failed. Install manually from:"
-        echo "  https://github.com/ComplianceAsCode/content/releases"
+    # Same release as the zip: catches a broken or cut-off download, not a
+    # release that was replaced on GitHub.
+    local want="" got=""
+    read -r want _ < "${work}/sha512" || true
+    got=$(sha512sum "$tmp_zip" | cut -d' ' -f1)
+    if [[ ! "$want" =~ ^[0-9a-f]{128}$ || "$got" != "$want" ]]; then
+        log_error "Checksum mismatch on SSG v${ssg_ver} — nothing was installed."
         rm -rf "$work"
         exit 1
     fi

@@ -124,9 +124,9 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
 - [x] **Dead-man geri alması `--conf`'u taşımıyordu** ✅ v1.11.17 — profil arm anında root'a ait
       `deadman.yml`'e kopyalanıyor (orijinal silinse ya da değiştirilse de). Ubuntu 24.04: `--deadman 1`
       kopyayla geri aldı, kopya silindi.
-- [ ] **GitHub'dan inen SSG doğrulanmıyor:** içindeki düzeltmeler root olarak çalışıyor. Yayındaki
-      `.sha512` kontrol edilmeli (aynı kaynaktan geldiği için yalnız bozuk inişi yakalar), yönlendirmede
-      HTTPS zorunlu olmalı. `SSG_FALLBACK_VER` 0.1.74'te kalmış (güncel: 0.1.83).
+- [x] **GitHub'dan inen SSG doğrulanmıyordu** ✅ v1.11.18 — `https_get()` (python3; her yönlendirmede
+      HTTPS) ve `.sha512` şartı, `SSG_FALLBACK_VER` 0.1.83. Ubuntu 24.04'te 0.1.83 indi; HTTP adres,
+      HTTP'ye yönlendirme ve bozuk zip reddedildi. Checksum aynı release'den: değiştirilmiş release'i yakalamaz.
 - [x] **`--fix-cve` paket yöneticisi hata verince "system is up to date" diyordu, exit 0** ✅ v1.11.8 —
       yenileme hatası uyarılıyor (apt: `APT::Update::Error-Mode=any`), liste boşsa ya da alınamıyorsa
       exit 1. Rocky 9.9 + Ubuntu 24.04: erişilemeyen proxy, tek bozuk depo, sağlıklı `--yes`.

@@ -276,6 +276,10 @@ Two engines, chosen by package manager:
 | `dnf`/`yum` (RHEL, Rocky, Alma, Fedora) | `dnf updateinfo list cves --security` | Red Hat's OVAL feed over-reports on rebuilds; native errata are authoritative |
 | `apt-get` / `zypper` (Ubuntu, Debian, openSUSE) | `oscap oval eval` against `scap.oval_url` | Vendor OVAL (e.g. Canonical USN) is the authoritative source |
 
+**Downloads** that run as root afterwards go over HTTPS on every redirect hop.
+`https_get()` (python3) enforces it for the SSG zip, which must also match the
+release's `.sha512` (catches corruption, not a replaced release).
+
 The OVAL path (`scan_cve_oval()`): feed is downloaded with curl/wget, decompressed
 by **python3** (`bz2`/`gzip` modules — no external binaries), cached under
 `./reports/oval-feed/` and reused if younger than 24 h — `--refresh-feed` skips
