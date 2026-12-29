@@ -76,6 +76,8 @@ The switch was armed only after a finished apply, as a transient timer: an SSH d
 - *(apply)* Stop oscap when the run is interrupted ([200a8cc](https://github.com/murat-akpinar/hardenix/commit/200a8ccf58e37a0538a8c4d27e37fadc9b82b45d))
 - *(unapply)* Finish an interrupted dpkg run before reinstalling ([456efcd](https://github.com/murat-akpinar/hardenix/commit/456efcdd884c9fcbdd422a7f459fa08204ef07ee))
 - *(apply)* Revert the dead-man switch with the profile that was applied ([a71f747](https://github.com/murat-akpinar/hardenix/commit/a71f74723414d974c41b164b249ef0db81cc777b))
+- *(install)* Verify the ssg download and keep it on https ([5dbc28c](https://github.com/murat-akpinar/hardenix/commit/5dbc28c5341f3dc887fb5a8691d6d7428d028ceb))
+- *(scan-cve)* Keep the feed download on https without curl ([9ab400c](https://github.com/murat-akpinar/hardenix/commit/9ab400ccb7db11ba79a4c4d6f0ae80df3949306f))
 
 ### 📚 Documentation
 
