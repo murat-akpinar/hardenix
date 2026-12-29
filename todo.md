@@ -911,6 +911,15 @@ Temiz snapshot'tan Ubuntu 24.04 VM (192.168.1.151), uçtan uca:
       "ran 2026-11-04, but the package lists were last refreshed 2026-09-12 (53 days
       ago)" → `apt-daily.service` sonrası "on … last run 2026-11-04".
 
+### `pipefail` + `grep -q` yarışı (SC2337) — v1.11.2
+
+`... | grep -q` eşleşmede erken çıkınca soldaki komut SIGPIPE alabiliyor ve eşleşme "yok"
+sayılıyordu: admin grubu (SSH lockout uyarısı), OVAL cache tazeliği, `unattended-upgrades`
+kurulu mu, `--confirm` dead-man kontrolü. Boru hattı kaldırıldı.
+
+- [ ] VM'de doğrula (2026-12-29'da .151 ve .190 erişilemedi): `--scan-cve` iki kez (ikincisi
+      cache), `--apply --deadman` → `--confirm`, `--unapply`.
+
 ### Bulgular (kalıcı, davranışı etkiler)
 
 - **Mask sırası:** boş sistemi hardenleyip **sonra** nginx/apache kurarsan servis maskeli

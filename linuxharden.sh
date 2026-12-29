@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.11.1"
+readonly SCRIPT_VERSION="1.11.2"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -815,7 +815,7 @@ warn_ssh_lockout() {
     while IFS=: read -r u _ uid _ _ home _; do
         [[ "$uid" =~ ^[0-9]+$ ]] || continue
         [[ "$uid" -ge 1000 && "$uid" -lt 65534 ]] || continue
-        id -nG "$u" 2>/dev/null | tr ' ' '\n' | grep -qx "$admin_group" || continue
+        [[ " $(id -nG "$u" 2>/dev/null || true) " == *" $admin_group "* ]] || continue
         [[ -s "${home}/.ssh/authorized_keys" ]] || continue
         admins+=("$u")
     done < <(getent passwd)
@@ -1936,7 +1936,7 @@ download_oval_feed() {
     # --refresh-feed skips the cache: vendors publish advisories daily, so a
     # cached feed can be up to a day behind the CVEs it is supposed to report.
     if [[ "$REFRESH_FEED" != true ]] \
-       && [[ -f "$out" ]] && find "$out" -mtime -1 2>/dev/null | grep -q .; then
+       && [[ -f "$out" ]] && [[ -n "$(find "$out" -mtime -1 2>/dev/null)" ]]; then
         log_detail "Using cached OVAL feed ($(date -r "$out" '+%Y-%m-%d %H:%M')) — --refresh-feed to re-download"
         return 0
     fi
@@ -2328,7 +2328,7 @@ report_auto_updates() {
     case "$PKG_MANAGER" in
         apt-get)
             what="unattended-upgrades"
-            if dpkg-query -W -f='${db:Status-Abbrev}' unattended-upgrades 2>/dev/null | grep -q '^ii'; then
+            if [[ "$(dpkg-query -W -f='${db:Status-Abbrev}' unattended-upgrades 2>/dev/null || true)" == ii* ]]; then
                 local uu
                 uu=$(apt-config dump 2>/dev/null \
                      | sed -n 's/^APT::Periodic::Unattended-Upgrade "\(.*\)";$/\1/p' | tail -1)
@@ -2915,8 +2915,9 @@ run_show_last() {
 run_confirm() {
     log_section "Confirm — Cancel Dead-man Switch"
 
-    local armed=false
-    systemctl list-timers --all 2>/dev/null | grep -q "$DEADMAN_UNIT" && armed=true
+    local armed=false timers
+    timers=$(systemctl list-timers --all 2>/dev/null || true)
+    [[ "$timers" == *"$DEADMAN_UNIT"* ]] && armed=true
     systemctl is-active "${DEADMAN_UNIT}.timer" &>/dev/null && armed=true
 
     systemctl stop "${DEADMAN_UNIT}.timer" 2>/dev/null || true
