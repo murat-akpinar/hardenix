@@ -264,7 +264,8 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       de eski yedeği geri yüklüyor.
 - [ ] **Rapor saklama sınırı:** `reports/` hiç budanmıyor. Zamanlı taramanın ön şartı.
 - [ ] **Dış metindeki kontrol karakterleri** (feed, paket adı) terminale temizlenmeden gidiyor.
-- [ ] **`--yes`'siz, stdin'siz `--apply` "Aborted" deyip 0 dönüyor;** CI'da başarılı görünür.
+- [x] **`--yes`'siz, stdin'siz `--apply` "Aborted" deyip 0 dönüyordu** ✅ v1.11.20 — EOF'ta hata ve exit 1;
+      yazılan "n" hâlâ 0, `echo y |` çalışıyor.
 
 ### P1 — Yeni yetenekler
 

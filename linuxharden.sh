@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.11.19"
+readonly SCRIPT_VERSION="1.11.20"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -311,7 +311,14 @@ confirm() {
         return 0
     fi
     echo -n "  ${prompt} [y/N] "
-    local answer; read -r answer
+    local answer=""
+    # EOF with nothing typed is an unattended run without --yes, not a "no":
+    # exit 0 there made CI report a successful apply.
+    if ! read -r answer && [[ -z "$answer" ]]; then
+        echo ""
+        log_error "No answer on stdin — nothing was changed. Use --yes for unattended runs."
+        exit 1
+    fi
     _logf ASK "${prompt} → ${answer:-<empty>}"
     [[ "${answer,,}" == "y" ]]
 }

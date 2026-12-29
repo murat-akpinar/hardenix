@@ -68,7 +68,7 @@ Anything added to `usage_full()` must also land in the `Parameters` tables of
 | Code | Meaning |
 |------|---------|
 | `0` | Success, `--help` included |
-| `1` | Usage error, missing dependency, no usable backup, backup failure, patch failure, oscap failure or watchdog timeout, pre-flight failure, package manager busy |
+| `1` | Usage error, missing dependency, no usable backup, backup failure, patch failure, oscap failure or watchdog timeout, pre-flight failure, package manager busy, a prompt with no answer on stdin (no `--yes`) |
 | `2` | `--min-score N` gate: compliance score below the threshold |
 
 `--apply` returns `0` on success regardless of `--deadman`.
