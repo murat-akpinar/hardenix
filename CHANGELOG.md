@@ -56,6 +56,7 @@ Backups recorded services with `systemctl list-units --state=enabled`, which mat
 The previous hardening still re-resolved the log path on every append and chmod'ed the directory after checking it, so swapping /var/log/hardenix for a symlink after the check could redirect root's appends or chmod another directory. Create the directory with mkdir -m 700 (no chmod), accept an existing one only if root-owned and not group/other-writable, open the file once with noclobber (O_EXCL) and write only to that descriptor.
 - *(scan)* Move the run log to /var/lib/linuxharden/logs ([4412a41](https://github.com/murat-akpinar/hardenix/commit/4412a4187337ff9e75c3b46d731493df612a99bf))
 /var/log is root:syslog 0775 on Ubuntu, and no path check inside a directory another user can write to is race-free: bash noclobber still opens an existing non-regular target, so a swapped-in symlink to a block device could be written as root. Every directory above /var/lib/linuxharden/logs is root's, which removes the race instead of narrowing it; the symlink and ownership checks go away with it.
+- Stop pipefail from turning a grep -q match into a miss ([a2675c6](https://github.com/murat-akpinar/hardenix/commit/a2675c624f2b4991e756e2d2c6dc1558133bc029))
 
 ### 📚 Documentation
 
