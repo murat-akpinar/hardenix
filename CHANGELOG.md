@@ -78,6 +78,7 @@ The exit-code contract shipped in v1.2.1 — both READMEs and script-internals c
 - Reconcile todo.md with the code as of v1.8.4 ([c725951](https://github.com/murat-akpinar/hardenix/commit/c7259515ce20f739a447cc7ec5824fa672e5a1dd))
 - Add the end-of-item summary format to CLAUDE.md ([9bbd567](https://github.com/murat-akpinar/hardenix/commit/9bbd567dcf4aa0e5173d26d26fdcaffec8de4481))
 - Add failure, output and second-apply rules to CLAUDE.md ([b7c45cb](https://github.com/murat-akpinar/hardenix/commit/b7c45cbf82acdaafb298f58381d85176e9a06270))
+- Record the 2026-12-29 smoke cycle findings ([22bcc8b](https://github.com/murat-akpinar/hardenix/commit/22bcc8b7a91b9c86e351be59a2fca66f3932e71b))
 
 ### 🎨 Styling
 
