@@ -68,7 +68,7 @@ Anything added to `usage_full()` must also land in the `Parameters` tables of
 | Code | Meaning |
 |------|---------|
 | `0` | Success, `--help` included |
-| `1` | Usage error, missing dependency, no usable backup, backup failure, patch failure, oscap watchdog timeout, pre-flight failure, package manager busy |
+| `1` | Usage error, missing dependency, no usable backup, backup failure, patch failure, oscap failure or watchdog timeout, pre-flight failure, package manager busy |
 | `2` | `--min-score N` gate: compliance score below the threshold |
 
 `--apply` returns `0` on success regardless of `--deadman`.
@@ -507,8 +507,9 @@ per-severity banners cost three rows each that a short console cannot spare.
   via `mktemp -d`. The scratch path must stay unpredictable — the script runs as
   root, and a symlink pre-planted at a guessable `/tmp` name would redirect root's
   writes. `install_ssg_from_github()` follows the same rule for its download dir.
-- `oscap` exit codes are tolerated where non-zero is informational
-  (e.g. "fails found"), and hard-checked where it means the operation failed.
+- **`oscap` exit codes**: `oscap_check()` accepts only `0` (all pass) and `2`
+  (some rules fail). Anything else stops the run with exit 1 and the tail of
+  oscap's stderr, even if a results file was written.
 - **A held package manager is caught up front** (`pkg_lock_holder()`: apt by the
   process holding `/var/lib/dpkg/lock*`, dnf/yum by process name — dnf keeps no
   lock file open between transactions — zypper by `/run/zypp.pid`, pacman by
@@ -518,7 +519,7 @@ per-severity banners cost three rows each that a short console cannot spare.
 - **Every `oscap` eval runs under a watchdog** (`oscap_wd()`: coreutils
   `timeout -k 30`, `--timeout <min>`, default 60, `0` = none). OpenSCAP 1.3.9 was
   seen deadlocked in its probe layer with SIGTERM swallowed — without the
-  watchdog `--scan` hung forever under cron. `oscap_wd_check()` turns 124/137 into
+  watchdog `--scan` hung forever under cron. `oscap_check()` turns 124/137 into
   exit 1 with a phase-specific message; inside `--apply` it says what state the
   box is in (unchanged / partially hardened / fully applied, backup path), and a
   requested `--deadman` is still armed once remediation has started.

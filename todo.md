@@ -118,8 +118,19 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
 - [ ] **dnf: reboot bekleyen kernel "güncelleme var" görünüyor:** `updateinfo` çalışan kernel'den yeni
       advisory'leri listeliyor; ikinci `--fix-cve` "Nothing to do" sonrası "Security updates applied"
       diyor (Rocky 9.9; reboot sonrası "up to date"). v1.11.7'de de aynıydı.
-- [ ] **oscap hatası (exit 1) apply'da "Fixes applied" olarak geçiyor:** `oscap_wd_check()` yalnız
-      zaman aşımına bakıyor (kod okuması, denenmedi).
+- [x] **oscap hatası (exit 1) apply'da "Fixes applied" olarak geçiyordu** ✅ v1.11.9 —
+      `oscap_check()` yalnız 0 ve 2'yi başarı sayıyor (tarama, dry-run, CVE, apply'ın üç aşaması);
+      sahte `oscap` ile iki VM'de hata yeniden üretildi ve düzeltme görüldü.
+- [ ] **`--unapply`, başkasının kaldırdığı paketleri de geri kuruyor:** yedekten sonra
+      `unattended-upgrades` eski kernel'leri kaldırınca unapply onları yeniden kurdu (908 MB,
+      Ubuntu 24.04). Kilit meşgulse de "Revert INCOMPLETE" veriyor.
+- [ ] **Rocky 9.9 L1: `--unapply` sonrası iki kural baseline'a dönmüyor** (paket kaynaklı olanlar
+      hariç): `ensure_pam_wheel_group_empty`, `file_permission_user_init_files` fail → pass kalıyor
+      (58.4 → 60.3). Neden incelenmedi. İkinci `--apply` de `socket_systemd-journal-remote_disabled`'ı
+      değiştiriyor (ilk apply paketi kuruyor, soketi ancak ikincisi kapatıyor).
+- [ ] **Ubuntu 24.04 L1: ikinci `--apply` değişiklik yapıyor** (93.4 → 98.0): `pam_pwquality`
+      kuralları (12), postfix (`has_nonlocal_mta` dahil 2), `cron.allow` grubu, `accept_redirects`
+      ancak ikinci koşuda geçiyor. "İkinci apply hiçbir şey değiştirmemeli" kuralına aykırı.
 - [ ] **Çalışan servis koruması dar:** yalnız NFS, autofs, Samba, Apache, nginx. Ubuntu 24.04 L1
       BIND, Dovecot, vsftpd, Squid, OpenLDAP, SNMP, CUPS, dnsmasq için de paket silme kuralı
       içeriyor (SSG 0.1.83). Samba'da da yalnız servis kuralı hariç, `package_samba_removed` değil.

@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.11.8"
+readonly SCRIPT_VERSION="1.11.9"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -942,11 +942,22 @@ oscap_wd() {
 # 124 = TERM worked, 137 = needed KILL (also an outside SIGKILL/OOM — same outcome).
 oscap_wd_hit() { [[ "$1" -eq 124 || "$1" -eq 137 ]]; }
 
-# oscap_wd_check <rc> <what> [note] — exit 1 if the run hit the watchdog.
-oscap_wd_check() {
-    local rc=$1 what=$2 note=${3:-}
-    oscap_wd_hit "$rc" || return 0
-    log_error "${what}: oscap did not finish within ${OSCAP_TIMEOUT} min and was killed (--timeout)."
+# xccdf eval: 0 = every rule passed, 2 = some did not. Anything else and oscap did
+# not finish the job, even if it left a results file behind.
+oscap_failed() { [[ "$1" -ne 0 && "$1" -ne 2 ]]; }
+
+# oscap_check <rc> <what> [note] [errlog] — exit 1 if oscap failed.
+oscap_check() {
+    local rc=$1 what=$2 note=${3:-} errlog=${4:-}
+    oscap_failed "$rc" || return 0
+    if oscap_wd_hit "$rc"; then
+        log_error "${what}: oscap did not finish within ${OSCAP_TIMEOUT} min and was killed (--timeout)."
+    else
+        log_error "${what}: oscap failed (exit ${rc})."
+    fi
+    if [[ -s "$errlog" ]]; then
+        tail -n 5 "$errlog" | tr -d '\000-\010\013-\037\177' | sed 's/^/  /' >&2
+    fi
     if [[ -n "$note" ]]; then log_error "$note"; fi
     exit 1
 }
@@ -1934,7 +1945,7 @@ run_scan() {
     _spin "$scan_pid" "Scanning system..."
     local rc=0
     wait "$scan_pid" 2>/dev/null || rc=$?
-    oscap_wd_check "$rc" "Compliance scan"
+    oscap_check "$rc" "Compliance scan" "" "$err_log"
 
     if [[ ! -f "$arf_file" ]]; then
         log_error "Scan produced no output."
@@ -2296,8 +2307,8 @@ scan_cve_oval() {
     pid=$!
     _spin "$pid" "Evaluating CVEs against installed packages..."
     local rc=0
-    wait "$pid" 2>/dev/null || rc=$?   # oscap oval eval may exit non-zero
-    oscap_wd_check "$rc" "CVE scan"
+    wait "$pid" 2>/dev/null || rc=$?
+    oscap_check "$rc" "CVE scan"
 
     [[ -f "$results" ]] || { log_error "CVE scan produced no output."; exit 1; }
     log_detail "HTML report: $report"
@@ -2785,7 +2796,7 @@ run_apply() {
         _spin "$scan_pid" "Scanning system..."
         local rc=0
         wait "$scan_pid" 2>/dev/null || rc=$?
-        oscap_wd_check "$rc" "Dry-run scan" "Nothing was changed."
+        oscap_check "$rc" "Dry-run scan" "Nothing was changed."
 
         if [[ -f "$arf" ]]; then
             print_failing_rules "$arf"
@@ -2846,8 +2857,8 @@ run_apply() {
     _spin "$pre_pid" "Baseline scan (before)..."
     local rc=0
     wait "$pre_pid" 2>/dev/null || rc=$?
-    oscap_wd_check "$rc" "Baseline scan" \
-        "No fix was applied — the system is unchanged. Backup taken: ${backup_dir}"
+    oscap_check "$rc" "Baseline scan" \
+        "No fix was applied — the system is unchanged. Backup taken: ${backup_dir}" "${backup_dir}/pre.err"
     local pre_score; pre_score=$(get_score "$pre_arf")
     log_info "Baseline score: ${pre_score}%"
 
@@ -2885,7 +2896,7 @@ run_apply() {
     rc=0
     wait "$fix_pid" 2>/dev/null || rc=$?
     # What the remediation enabled = after − before. --unapply disables only
-    # that set (also after a watchdog kill), never a service installed and enabled
+    # that set (also after oscap failed), never a service installed and enabled
     # after the apply.
     enabled_services > "${backup_dir}/services_enabled_after.txt" || true
     backed_files > "${backup_dir}/files_after.txt" || true
@@ -2905,9 +2916,9 @@ run_apply() {
     fi
     # System already (partly) changed: a requested dead-man switch must still
     # arm, or a remote box that just locked us out has no way back.
-    if oscap_wd_hit "$rc" && [[ -n "$DEADMAN_MIN" ]]; then arm_deadman "$DEADMAN_MIN" || true; fi
-    oscap_wd_check "$rc" "Remediation" \
-        "The system may be PARTIALLY hardened. The backup is complete: ${backup_dir} — run --unapply to restore."
+    if oscap_failed "$rc" && [[ -n "$DEADMAN_MIN" ]]; then arm_deadman "$DEADMAN_MIN" || true; fi
+    oscap_check "$rc" "Remediation" \
+        "The system may be PARTIALLY hardened. The backup is complete: ${backup_dir} — run --unapply to restore." "${backup_dir}/fix.err"
     log_info "Fixes applied."
 
     # Verification scan after remediation
@@ -2920,9 +2931,9 @@ run_apply() {
     _spin "$post_pid" "Verification scan (after)..."
     rc=0
     wait "$post_pid" 2>/dev/null || rc=$?
-    if oscap_wd_hit "$rc" && [[ -n "$DEADMAN_MIN" ]]; then arm_deadman "$DEADMAN_MIN" || true; fi
-    oscap_wd_check "$rc" "Verification scan" \
-        "All fixes were applied; only the check failed. Backup: ${backup_dir} — --scan to re-check, --unapply to restore."
+    if oscap_failed "$rc" && [[ -n "$DEADMAN_MIN" ]]; then arm_deadman "$DEADMAN_MIN" || true; fi
+    oscap_check "$rc" "Verification scan" \
+        "All fixes were applied; only the check failed. Backup: ${backup_dir} — --scan to re-check, --unapply to restore." "${backup_dir}/post.err"
     local post_score; post_score=$(get_score "$post_arf")
 
     echo ""
