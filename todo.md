@@ -917,8 +917,21 @@ Temiz snapshot'tan Ubuntu 24.04 VM (192.168.1.151), uçtan uca:
 sayılıyordu: admin grubu (SSH lockout uyarısı), OVAL cache tazeliği, `unattended-upgrades`
 kurulu mu, `--confirm` dead-man kontrolü. Boru hattı kaldırıldı.
 
-- [ ] VM'de doğrula (2026-12-29'da .151 ve .190 erişilemedi): `--scan-cve` iki kez (ikincisi
-      cache), `--apply --deadman` → `--confirm`, `--unapply`.
+- [x] VM'de doğrulandı (2026-12-29, Ubuntu 24.04 + Rocky 9.9): `--confirm` dead-man'i iptal
+      etti, OVAL cache ve `unattended-upgrades` tespiti doğru. Admin grubu satırı tetiklenmedi.
+
+### 2026-12-29 smoke bulguları (açık)
+
+- [ ] **KRİTİK: Rocky'de `--unapply` PAM'i bozuyor, giriş kapanıyor.** Apply authselect'i
+      açıyor, `/etc/pam.d/*-auth` symlink oluyor. `revert_hardening()` içindeki `cp -a` link
+      üzerinden yazıyor, sonra `/etc/authselect` temizlenince link boşa düşüyor. Düzeltme:
+      `cp -a --remove-destination` (yerelde kopya dizinle doğrulandı, VM'de değil). Dead-man
+      geri dönüşü de aynı yolu kullanıyor. authselect yedekleyen profiller: rocky, alma, rhel, fedora.
+- [ ] **`/etc/shadow` geri gelmiyor:** parola yaşı (max 99999 → 365) unapply sonrası kalıyor
+      (yedekte `passwd`/`shadow`/`group` yok).
+- [ ] **Önceden `disabled` olan servis `masked` kalıyor:** Ubuntu `rsync`, Rocky `nftables`.
+- [ ] **İki `--apply` sonrası düz `--unapply` yalnız ikinci yedeğe döner** (ilk hâl için
+      `--from`). CLAUDE.md'deki ikinci-apply kuralını bugün sağlamıyor.
 
 ### Bulgular (kalıcı, davranışı etkiler)
 
