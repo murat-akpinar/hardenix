@@ -198,6 +198,8 @@ the terminal or pipe is gone. The run finishes and the run log records it. Every
 other signal (and a hangup in any other mode) ends the log with 128 + signal.
 `cleanup()` first TERMs and waits for whatever is still running in the
 background, so Ctrl-C or TERM stops `oscap` and its fix scripts too.
+That can cut a package transaction short, so `--unapply` runs
+`dpkg --configure -a` before reinstalling when `dpkg --audit` reports anything.
 `cleanup()` closes every pipe fd above 2 before it waits for `tee`: `set -e`
 exiting inside a redirected command leaves bash's saved copy of the relay open.
 

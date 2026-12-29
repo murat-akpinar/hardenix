@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.11.15"
+readonly SCRIPT_VERSION="1.11.16"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -3266,6 +3266,14 @@ revert_hardening() {
     # are left in place — unapply must not delete applications.
     if [[ -f "${backup_dir}/packages.txt" ]]; then
         log_info "Checking for packages removed by hardening..."
+        # An apply stopped by a signal or --timeout can leave dpkg half-way, and
+        # apt-get then refuses to install anything.
+        if [[ "$PKG_MANAGER" == "apt-get" && -n "$(dpkg --audit 2>/dev/null || true)" ]]; then
+            log_info "Finishing an interrupted package configuration..."
+            DEBIAN_FRONTEND=noninteractive dpkg --force-confdef --force-confold --configure -a \
+                </dev/null >/dev/null 2>&1 \
+                || log_warn "dpkg --configure -a failed — run it by hand to see why."
+        fi
         local cur_pkgs; cur_pkgs=$(mktemp)
         snapshot_packages > "$cur_pkgs"
         local removed; mapfile -t removed < <(only_in "${backup_dir}/packages.txt" "$cur_pkgs")

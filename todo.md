@@ -116,6 +116,11 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
       ve sahte `pacman` ile: cevapsız → `Aborted`, `--deadman 1` geri aldı. Denenmedi: gerçek Arch.
 - [x] **Arch `--unapply` apply'dan sonra eklenen dosyaları siliyordu** ✅ v1.11.14 — Arch yolu `files_after.txt`
       yazmıyordu. Yedeği eski sürümle alınmış kutuda liste yok; `--unapply` uyarıp eskisi gibi siliyor.
+- [x] **Yarıda kesilen apply'dan sonra `--unapply` paketleri kuramıyordu** ✅ v1.11.16 — `dpkg` yarım
+      kalıyor (`--timeout` watchdog'unda da aynı); unapply önce `dpkg --configure -a` çalıştırıyor.
+      Ubuntu 24.04'te bozuk durumda: `INCOMPLETE` → `Revert complete`, `dpkg --audit` boş. dnf: Rocky'de
+      TERM sonrası unapply temiz. Yarıda kalan apply `files_after.txt` yazmadığı için unapply sonradan
+      eklenen dosyaları hâlâ siliyor.
 - [ ] **Dead-man geri alması `--conf`'u taşımıyor:** `--unapply --yes` profili yeniden otomatik seçiyor;
       özel profille yapılan apply başka profilin `config_dirs` ve paket yöneticisiyle geri alınıyor.
 - [ ] **GitHub'dan inen SSG doğrulanmıyor:** içindeki düzeltmeler root olarak çalışıyor. Yayındaki
