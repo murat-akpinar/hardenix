@@ -296,7 +296,10 @@ new ABI package that `upgrade` keeps back, and `-t <codename>-security`, because
 once `-updates` carries a newer build than the security fix the candidate's
 `Inst` line no longer names a security pocket; `dnf updateinfo list security`;
 `zypper list-patches --category security`; Arch has no security channel →
-unsupported). Installs only those, then recommends re-running `--scan-cve` to
+unsupported). A failed metadata refresh (apt: `Error-Mode=any`, since
+`apt-get update` otherwise exits 0) warns and still installs what is listed;
+with an empty list, or a failed query, it exits 1 instead of reporting "up to
+date". Installs only those, then recommends re-running `--scan-cve` to
 verify. The scan→fix→rescan loop is the intended usage. Before the
 confirmation it prints `uname -r` and the incoming kernel (`linux-image-<ver>` on
 apt, `kernel-<ver>` on dnf; zypper patch names carry no version, so only the

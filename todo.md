@@ -110,8 +110,14 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
 - [ ] **GitHub'dan inen SSG doğrulanmıyor:** içindeki düzeltmeler root olarak çalışıyor. Yayındaki
       `.sha512` kontrol edilmeli (aynı kaynaktan geldiği için yalnız bozuk inişi yakalar), yönlendirmede
       HTTPS zorunlu olmalı. `SSG_FALLBACK_VER` 0.1.74'te kalmış (güncel: 0.1.83).
-- [ ] **`--fix-cve` paket yöneticisi hata verince "system is up to date" diyor, exit 0**
-      (dnf, apt, zypper; stub'la görüldü). "Hata sıfır bulgu gibi okunmaz" kuralını bozuyor.
+- [x] **`--fix-cve` paket yöneticisi hata verince "system is up to date" diyordu, exit 0** ✅ v1.11.8 —
+      yenileme hatası uyarılıyor (apt: `APT::Update::Error-Mode=any`), liste boşsa ya da alınamıyorsa
+      exit 1. Rocky 9.9 + Ubuntu 24.04: erişilemeyen proxy, tek bozuk depo, sağlıklı `--yes`.
+      Ubuntu'da bozuk depoyla diğer yamalar listeleniyor; Rocky'de `dnf` sorgusu da düştüğü için
+      exit 1. Denenmedi: zypper.
+- [ ] **dnf: reboot bekleyen kernel "güncelleme var" görünüyor:** `updateinfo` çalışan kernel'den yeni
+      advisory'leri listeliyor; ikinci `--fix-cve` "Nothing to do" sonrası "Security updates applied"
+      diyor (Rocky 9.9; reboot sonrası "up to date"). v1.11.7'de de aynıydı.
 - [ ] **oscap hatası (exit 1) apply'da "Fixes applied" olarak geçiyor:** `oscap_wd_check()` yalnız
       zaman aşımına bakıyor (kod okuması, denenmedi).
 - [ ] **Çalışan servis koruması dar:** yalnız NFS, autofs, Samba, Apache, nginx. Ubuntu 24.04 L1

@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.11.7"
+readonly SCRIPT_VERSION="1.11.8"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -2607,15 +2607,15 @@ security_updates() {
             local cn t=()
             cn=$( . /etc/os-release 2>/dev/null && echo "${VERSION_CODENAME:-}" ) || true
             [[ -n "$cn" ]] && t=(-t "${cn}-security") || true
-            apt-get -s "${t[@]}" dist-upgrade 2>/dev/null \
+            apt-get -s "${t[@]}" dist-upgrade \
                 | awk '/^Inst/ && /[Ss]ecurity/ {print $2}'
             ;;
         dnf|yum)
-            "$PKG_MANAGER" -q updateinfo list security 2>/dev/null \
+            "$PKG_MANAGER" -q updateinfo list security \
                 | awk 'NF>=3 {print $NF}' | sort -u
             ;;
         zypper)
-            zypper -q list-patches --category security 2>/dev/null \
+            zypper -q list-patches --category security \
                 | awk -F'|' 'NR>2 {gsub(/ /,"",$2); if($2) print $2}'
             ;;
         pacman) : ;;  # Arch has no security-only channel
@@ -2662,16 +2662,29 @@ run_fix_cve() {
     fi
     pkg_lock_check "$PKG_MANAGER" true
 
-    # Refresh metadata so the security list is current.
+    # Refresh metadata so the security list is current. apt-get update exits 0
+    # on a failed download unless Error-Mode=any.
     log_info "Refreshing package metadata..."
+    local stale=false
     case "$PKG_MANAGER" in
-        apt-get) apt-get update -qq 2>/dev/null || log_warn "apt-get update failed (offline?)" ;;
-        dnf|yum) "$PKG_MANAGER" -q makecache 2>/dev/null || true ;;
-        zypper)  zypper -q refresh 2>/dev/null || true ;;
+        apt-get) apt-get -o APT::Update::Error-Mode=any update -qq || stale=true ;;
+        dnf|yum) "$PKG_MANAGER" -q makecache || stale=true ;;
+        zypper)  zypper -q refresh || stale=true ;;
     esac
+    [[ "$stale" == false ]] || log_warn "Metadata refresh failed — the security list may be incomplete."
 
-    local pkgs; mapfile -t pkgs < <(security_updates)
+    # An empty list means "up to date" only if both the refresh and the query worked.
+    local list pkgs=()
+    if ! list=$(security_updates); then
+        log_error "Could not list security updates — nothing was installed."
+        exit 1
+    fi
+    [[ -z "$list" ]] || mapfile -t pkgs <<<"$list"
     if [[ ${#pkgs[@]} -eq 0 ]]; then
+        if [[ "$stale" == true ]]; then
+            log_error "Cannot tell whether the system is up to date — fix the repositories and retry."
+            exit 1
+        fi
         log_info "No pending security updates — system is up to date."
         return
     fi
