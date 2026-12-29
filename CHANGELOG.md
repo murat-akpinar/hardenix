@@ -70,6 +70,9 @@ The switch was armed only after a finished apply, as a transient timer: an SSH d
 - *(apply)* Stop when oscap fails instead of reporting success ([d41ee9c](https://github.com/murat-akpinar/hardenix/commit/d41ee9c5c7e7c8f3e78960a7e1f7734d99cd6288))
 - *(apply)* Run remediation twice so one apply converges ([9c3d5f3](https://github.com/murat-akpinar/hardenix/commit/9c3d5f3e78f2e170665c86cb0113612fc5891940))
 - *(apply)* Finish the run when the ssh session drops ([f375768](https://github.com/murat-akpinar/hardenix/commit/f375768150e8009fcf2e8487f68406c7806405d7))
+- *(apply)* Do not hang when a run fails after the relay starts ([dd385a7](https://github.com/murat-akpinar/hardenix/commit/dd385a77b086e02359aaff577fe08100cc6bfe16))
+- *(apply)* Ask before the arch path changes anything and arm --deadman there ([28aeb53](https://github.com/murat-akpinar/hardenix/commit/28aeb53fa57deb565f9041b5dcae974fef774ae1))
+- *(unapply)* Keep files added after an arch apply ([bb14129](https://github.com/murat-akpinar/hardenix/commit/bb141290e88c41fe5b044d49b0ba890472530334))
 
 ### 📚 Documentation
 
