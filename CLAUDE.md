@@ -50,6 +50,24 @@ New user-visible flag → update `usage()`, `README.md`, `README_TR.md`,
 `docs/script-internals.md` in the same commit. Multi-step work → plan as a section
 in `todo.md` first (phases, each with a test gate + commit message).
 
+## Summary when an item is done
+
+End a finished `todo.md` item with this, in the language of the conversation:
+
+```
+**Done:** ...
+**Changed files:** ...
+**Verification:** <command> → <result>; anything not checked is named here as not checked
+**Riskiest:** <the change hardest to undo if wrong, and what checked it; "none" if a revert undoes it all>
+**Handled:** <suggestions fixed now, or added to `todo.md`>
+**Asked:** <decisions put to the maintainer, with the answer>
+**Next item:** ...
+
+✅ Item done — commit and changelog done, <pushed | not pushed, waiting for you to ask>. You can /clear.
+```
+
+The last line names only the steps that really happened; a half-finished item does not get it.
+
 ## Smoke cycle (snapshot-restorable VM only — never on the dev machine)
 
 ```sh
