@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.11.18"
+readonly SCRIPT_VERSION="1.11.19"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -2025,10 +2025,8 @@ download_oval_feed() {
     log_info "Downloading OVAL feed..."
     if command -v curl &>/dev/null; then
         curl -fsSL --proto '=https' --proto-redir '=https' --retry 2 "$url" -o "$tmp" || { log_error "Feed download failed: $url"; return 1; }
-    elif command -v wget &>/dev/null; then
-        wget -q --https-only "$url" -O "$tmp" || { log_error "Feed download failed: $url"; return 1; }
     else
-        log_error "Neither curl nor wget available to fetch the OVAL feed."; return 1
+        https_get "$url" "$tmp" || { log_error "Feed download failed: $url"; return 1; }
     fi
 
     # Decompress via python3 (guaranteed dependency) — no bzip2/gzip binaries needed.

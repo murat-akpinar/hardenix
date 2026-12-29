@@ -280,7 +280,7 @@ Two engines, chosen by package manager:
 `https_get()` (python3) enforces it for the SSG zip, which must also match the
 release's `.sha512` (catches corruption, not a replaced release).
 
-The OVAL path (`scan_cve_oval()`): feed is downloaded with curl/wget, decompressed
+The OVAL path (`scan_cve_oval()`): feed is downloaded with curl (`https_get()` without it), decompressed
 by **python3** (`bz2`/`gzip` modules — no external binaries), cached under
 `./reports/oval-feed/` and reused if younger than 24 h — `--refresh-feed` skips
 the cache. Downloads are HTTPS-only (redirects included) and the decompressed feed
