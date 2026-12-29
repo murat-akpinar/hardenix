@@ -63,6 +63,7 @@ Apply can turn /etc/pam.d files and /etc/nsswitch.conf into authselect links. Th
 - keep `latest` on the unhardened backup when applying again, so a plain   --unapply reverts every apply and --keep never prunes the original - remove files, unit masks and dangling links the hardening created - restore password aging (min/max/warn/inactive), never hashes or expiry - exit 1 with "Revert INCOMPLETE" when configs, password aging or packages   could not be restored - compare package and service lists independently of the locale
 - Keep backups root-only and refuse --dry-run outside --apply ([96ff5e8](https://github.com/murat-akpinar/hardenix/commit/96ff5e83f11468323386c4741b7cd9fb9fe3798e))
 Backup directories were 0755 with a 0644 archive holding the SSH host private keys and sudoers, so any local user could read them. They are now 0700, and existing ones are tightened on every run.
+- *(unapply)* Keep files added after the apply ([a085002](https://github.com/murat-akpinar/hardenix/commit/a08500210eb2a6a3bc7224d8b09c62fd2efdaf87))
 
 ### 📚 Documentation
 
