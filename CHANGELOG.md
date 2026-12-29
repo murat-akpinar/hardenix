@@ -64,6 +64,8 @@ Apply can turn /etc/pam.d files and /etc/nsswitch.conf into authselect links. Th
 - Keep backups root-only and refuse --dry-run outside --apply ([96ff5e8](https://github.com/murat-akpinar/hardenix/commit/96ff5e83f11468323386c4741b7cd9fb9fe3798e))
 Backup directories were 0755 with a 0644 archive holding the SSH host private keys and sudoers, so any local user could read them. They are now 0700, and existing ones are tightened on every run.
 - *(unapply)* Keep files added after the apply ([a085002](https://github.com/murat-akpinar/hardenix/commit/a08500210eb2a6a3bc7224d8b09c62fd2efdaf87))
+- *(apply)* Arm the dead-man switch before remediation ([e78be29](https://github.com/murat-akpinar/hardenix/commit/e78be2992d7eb964ef9e4bd6cd24e6255798492f))
+The switch was armed only after a finished apply, as a transient timer: an SSH drop during remediation left no revert, a reboot lost it, and every daemon-reload restarted its countdown.
 
 ### 📚 Documentation
 
