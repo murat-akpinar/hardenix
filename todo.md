@@ -121,8 +121,9 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
       Ubuntu 24.04'te bozuk durumda: `INCOMPLETE` → `Revert complete`, `dpkg --audit` boş. dnf: Rocky'de
       TERM sonrası unapply temiz. Yarıda kalan apply `files_after.txt` yazmadığı için unapply sonradan
       eklenen dosyaları hâlâ siliyor.
-- [ ] **Dead-man geri alması `--conf`'u taşımıyor:** `--unapply --yes` profili yeniden otomatik seçiyor;
-      özel profille yapılan apply başka profilin `config_dirs` ve paket yöneticisiyle geri alınıyor.
+- [x] **Dead-man geri alması `--conf`'u taşımıyordu** ✅ v1.11.17 — profil arm anında root'a ait
+      `deadman.yml`'e kopyalanıyor (orijinal silinse ya da değiştirilse de). Ubuntu 24.04: `--deadman 1`
+      kopyayla geri aldı, kopya silindi.
 - [ ] **GitHub'dan inen SSG doğrulanmıyor:** içindeki düzeltmeler root olarak çalışıyor. Yayındaki
       `.sha512` kontrol edilmeli (aynı kaynaktan geldiği için yalnız bozuk inişi yakalar), yönlendirmede
       HTTPS zorunlu olmalı. `SSG_FALLBACK_VER` 0.1.74'te kalmış (güncel: 0.1.83).

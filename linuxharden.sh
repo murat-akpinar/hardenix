@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.11.16"
+readonly SCRIPT_VERSION="1.11.17"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -3015,13 +3015,21 @@ arm_deadman() {
     local unit="${DEADMAN_DIR}/${DEADMAN_UNIT}"
     local deadline; deadline=$(date -u -d "+${mins} min" '+%F %T UTC') || return 1
 
+    # The revert must use the same profile. A root-only copy: the original may be
+    # gone by then, or writable by someone who wants a root hook run.
+    local conf_arg="" conf_copy="${BACKUP_BASE}/deadman.yml"
+    if [[ -n "$LOCAL_CONF" ]]; then
+        (umask 077; cat "$CONF_FILE" > "$conf_copy") || return 1
+        conf_arg=" --conf \"${conf_copy}\""
+    fi
+
     # A revert that fired meanwhile is waiting for our lock: drop it.
     systemctl kill "${DEADMAN_UNIT}.service" 2>/dev/null || true
 
     # Every step is checked: callers test this function, which turns set -e off.
     if printf '%s\n' '[Unit]' 'Description=hardenix dead-man revert' 'RefuseManualStop=yes' \
             '' '[Service]' 'Type=oneshot' 'Environment=HARDENIX_DEADMAN=1' \
-            "ExecStart=/bin/bash \"${script}\" --unapply --yes" > "${unit}.service" \
+            "ExecStart=/bin/bash \"${script}\" --unapply --yes${conf_arg}" > "${unit}.service" \
         && printf '%s\n' '[Unit]' 'Description=hardenix dead-man countdown' \
             '' '[Timer]' "OnCalendar=${deadline}" "OnActiveSec=${mins}min" \
             'Persistent=true' 'AccuracySec=1s' \
@@ -3052,7 +3060,7 @@ cancel_deadman() {
         systemctl kill "${DEADMAN_UNIT}.service" 2>/dev/null || true
     fi
     rm -f "${DEADMAN_DIR}/${DEADMAN_UNIT}.service" "${DEADMAN_DIR}/${DEADMAN_UNIT}.timer" \
-        "$DEADMAN_STAMP"
+        "$DEADMAN_STAMP" "${BACKUP_BASE}/deadman.yml"
     systemctl daemon-reload 2>/dev/null || true
     systemctl reset-failed "${DEADMAN_UNIT}.service" 2>/dev/null || true
 }

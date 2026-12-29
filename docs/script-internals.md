@@ -206,6 +206,8 @@ exiting inside a redirected command leaves bash's saved copy of the relay open.
 ### Dead-man switch (`arm_deadman()` / `run_confirm()`)
 
 `hardenix-deadman.{service,timer}` in `/etc/systemd/system`, excluded from backups.
+With `--conf`, the profile is copied to `/var/lib/linuxharden/deadman.yml` (0600)
+and the revert uses that copy; `cancel_deadman()` removes it.
 Armed after the backup and **before** remediation (no timer, no apply); the countdown
 restarts when the apply ends. The deadline is absolute (`OnCalendar` + `Persistent`,
 because `daemon-reload` restarts `OnActiveSec`, which only covers a clock set back).
