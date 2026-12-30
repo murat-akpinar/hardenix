@@ -392,7 +392,8 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
 
 ### P2 — Kalite / CI
 
-- [x] **GitHub Actions: `bash -n` + `shellcheck`.** ✅ `.github/workflows/gates.yml`
+- [x] **GitHub Actions: `bash -n` + `shellcheck`.** 2026-12-30'da kaldırıldı (bakımcı kararı: CI yok, kontroller
+      push'tan önce yerelde). Eski hâli: `.github/workflows/gates.yml`
       — push/PR'da `bash -n` + `shellcheck --severity=warning` + `check-docs.py`.
       CLAUDE.md'deki yerel gate de `--severity=warning`'e çekildi (CI ile aynı). Gate'ler bugün elle çalıştırılıyor;
       "her commit öncesi" pratikte insan disiplinine bağlı. En ucuz kalıcı kazanç.
@@ -612,7 +613,7 @@ gerektirir.
 
 ```sh
 bash -n linuxharden.sh        # syntax — zorunlu
-shellcheck --severity=warning linuxharden.sh  # lint — CI de koşuyor
+shellcheck --severity=warning linuxharden.sh  # lint
 python3 scripts/check-docs.py # doküman linkleri
 ```
 
