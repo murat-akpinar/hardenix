@@ -24,6 +24,7 @@ main()
  ├─ [--last     → run_show_last();    exit]   # reads REPORT_DIR only
  ├─ [--diff     → run_diff();         exit]   # reads the `latest` backup only
  ├─ [--confirm  → run_confirm();      exit]
+ ├─ [--unschedule → run_unschedule(); exit]
  ├─ check_pyyaml() + parse_conf()     # YAML → PKG_MANAGER, XML_PATH, PROFILE_ID,
  │                                    #   OVAL_URL, BACKUP_DIRS, EXCLUSION_*, HOOK_*
  │                                    #   ARCH_FALLBACK=true → MODE remapped to *_arch
@@ -34,7 +35,7 @@ main()
  │    ├─ check_dependencies()  ├─ validate_profile()  └─ setup_tailoring()
  └─ dispatch: run_scan_full (--scan) | run_scan (--scan-compliance)
               | run_scan_lynis | run_scan_cve | run_fix_cve | run_apply
-              | run_unapply | run_uninstall | run_*_arch
+              | run_unapply | run_uninstall | run_schedule | run_*_arch
 ```
 
 `parse_args()` validates before anything runs: a second, different mode is a hard
@@ -169,6 +170,27 @@ lists are trimmed to the screen, regressions last to go; `--full` or a pipe prin
 is not what `--diff` shows. A missing, empty or unparsable ARF, or one without rule
 results, exits 1: it must never read as "no changes". Regressions do not change the
 exit code. Dispatched next to `--last`, for the same reason.
+
+### `--schedule` / `--unschedule` (`run_schedule()` / `run_unschedule()`)
+
+`hardenix-scan.{service,timer}` in `/etc/systemd/system`, running `--scan --yes` with
+the options given to `--schedule`. The scan stays read-only; only these two modes write.
+
+- **Root-only copies.** Script and profile are copied to
+  `/var/lib/linuxharden/scheduled/` (0700) and the unit runs those. Running the checkout
+  itself would give root, on every run, to whoever can write to it. An updated hardenix
+  therefore needs `--schedule` again. `install(1)` replaces the file, so a scan that is
+  running keeps reading the old one.
+- **Checked first.** The mode goes through the same dependency and profile checks as
+  `--scan`, and `systemd-analyze calendar` validates the expression, before anything is
+  written. Quotes, backslashes and control characters are refused (they would end up in
+  the unit file), and so are spaces in `--report-dir`, which `oscap_eval_args()` cannot
+  carry; `%` and `$` are escaped. If a later step fails,
+  everything is removed, a previous schedule included.
+- **Not part of the hardening.** The units are left out of backups, of the file lists
+  and of the saved service states, like the dead-man units: `--unapply` neither removes
+  a schedule nor brings back a removed one. `--uninstall` removes it.
+- Exit codes are those of `--scan`; any non-zero one leaves the service `failed`.
 
 ### `--scan-lynis` (`run_scan_lynis()`)
 

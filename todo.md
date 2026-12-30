@@ -25,7 +25,7 @@ Projenin tek planlama dosyası. Eski `todo/plan.md`, `todo/lynis-plan.md`,
 | 3. Yama | `--fix-cve` | ✅ |
 | 4. Birleşik duruş | `--scan` (üç katman) | ✅ |
 | 5. Çalışma-zamanı tespiti (auditd/AIDE/fail2ban) | — | ⬜ P2 |
-| 6. Drift + uyarı (zamanlı tarama, bildirim) | — | ⬜ P1 |
+| 6. Drift + uyarı (zamanlı tarama ✅, bildirim) | `--schedule` · `--unschedule` | 🟡 bildirim P1 |
 
 Ayrıca: 9 distro profili, tailoring + exclusions, hooks, dead-man switch
 (`--deadman`/`--confirm`), `--yes`, `--min-score`, backup→apply→verify sözleşmesi,
@@ -45,6 +45,10 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
 
 ### P0 — Açık hatalar (2026-12-29)
 
+- [ ] **Ubuntu: apply → unapply → apply'da PAM kuralları düzelmiyor.** İkinci apply 98.0 yerine 93.2; 17 kural
+      (pwquality, faillock, pwhistory) fail kalıyor, apply yine de 0 dönüyor. v1.19.0'da da aynı (VM 2026-12-30, L1).
+      Muhtemel neden: unapply `/etc/pam.d`'yi geri alıyor ama `/var/lib/pam/seen` `cac_*` profillerini "görülmüş"
+      sayıyor, `pam-auth-update` onları yeniden açmıyor. Debian'da bakılmadı.
 - [x] **KRİTİK: Rocky'de `--unapply` PAM'i bozuyor, giriş kapanıyor.** ✅ v1.11.3
       (`cp -a --remove-destination` + authselect profillerine `/etc/nsswitch.conf`). VM'de
       doğrulandı (2026-12-29, Rocky 9.9): L1 apply 58.4 → 97.7, `system-auth` ve
@@ -323,9 +327,16 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       65→93 çıkması *neyin* değiştiğini söylemiyor; "bu makinede ne değişti" sorusunun
       tek cevabı bu. ✅ v1.14.0, VM'de sayılar ARF'lerle aynı: `--diff`, `latest` yedeğindeki
       önceki/sonraki ARF'leri karşılaştırıyor. Root'suz, küçük sahte ARF'lerle denendi; gerçek ARF ile VM'de doğrulandı. İki `--scan` raporunu karşılaştırmak yok: ayrı bir seçenek isterdi.
-- [ ] **Zamanlı tarama** (systemd timer + `--scan --yes --format json`). CVE'ler günlük
-      çıkıyor; tek seferlik tarama bir hafta sonra yalan. Bildirim için önce exit-code +
-      log yeter, e-posta/webhook sonra.
+- [x] **Zamanlı tarama** ✅ v1.20.0 — `--schedule <daily|weekly|OnCalendar>` / `--unschedule`: `hardenix-scan.timer`
+      `--scan --yes --format json` çalıştırıyor; `--min-score`/`--fail-on` aktarılıyor, eşik tutmazsa servis
+      `failed`. Script ve profilin yalnız root'a açık kopyası çalışıyor, güncellemeden sonra `--schedule` tekrar
+      gerekiyor. Unit'ler yedeğe girmiyor. VM 2026-12-30, L1: timer üç VM'de kendiliğinden çalıştı, `--min-score 99`
+      → exit 2; Ubuntu 98.0, Rocky 98.1 (sertleşmiş kutuda zamanlı tarama); unapply ne siliyor ne geri getiriyor,
+      `--uninstall` siliyor; Debian'da kapalıyken kaçan tarama açılışta yapıldı. Denenmedi: L2, `--fail-on` ile
+      zamanlama, Arch, Fedora, openSUSE.
+- [ ] **Zamanlı tarama bildirimi** — e-posta/webhook. Bugün yalnız `systemctl --failed`, journal ve `history.jsonl` var.
+- [ ] **`--report-dir` boşluk içeremiyor** — `oscap_eval_args()` boşluktan bölünüyor, `--scan` exit 1 (v1.20.0'da
+      görüldü, eskiden beri var). `--schedule` böyle bir dizini baştan reddediyor.
 - [x] **Trend saklama** — çalıştırma başına `score`, `cve_count`, `lynis_index` tek satır
       JSONL. Web UI'ın zaman çizelgesi zaten bunu istiyor; script tarafında ~10 satır ve
       UI'ı beklemeden değer üretir. ✅ v1.15.0, VM'de doğrulandı: her `--scan*`

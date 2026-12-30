@@ -286,6 +286,8 @@ istediğinde bunlara başvur.
 | `--scan-compliance` | Yalnız compliance taraması (OpenSCAP) |
 | `--scan-lynis` | Yalnız Lynis denetimi: hardening index (0-100) + uyarılar |
 | `--scan-cve` | Yalnız bilinen-CVE taraması (satıcı OVAL feed'i, RHEL klonlarında `dnf` errata) |
+| `--schedule <zaman>` | `--scan`'i systemd timer ile çalıştırır: `daily`, `weekly` ya da bir [OnCalendar](https://www.freedesktop.org/software/systemd/man/latest/systemd.time.html) ifadesi ([ayrıntı](#zamanlı-tarama)) |
+| `--unschedule` | O timer'ı kaldırır; raporlar kalır |
 | `--install-openscap` | Yalnız OpenSCAP + SCAP içeriği kurar |
 | `--install-lynis` | Yalnız Lynis kurar (RHEL ailesi: EPEL gerekir) |
 | `--uninstall` | Hardening'i geri alır, sonra OpenSCAP + SCAP paketlerini kaldırır |
@@ -294,9 +296,9 @@ istediğinde bunlara başvur.
 
 | Parametre | Açıklama |
 |-----------|----------|
-| `--format <tip>` | `html` \| `json` \| `both` (varsayılan: html) |
+| `--format <tip>` | `html` \| `json` \| `both` (varsayılan: html; `--schedule` ile json) |
 | `--min-score <N>` | Uyumluluk skoru N'in altındaysa `2` ile çık (CI barajı) |
-| `--fail-on <severity>` | Bekleyen bir CVE en az `critical` \| `high` \| `medium` \| `low` ise `2` ile çık (CI barajı; yalnız `--scan` ve `--scan-cve`, Arch'ta yok) |
+| `--fail-on <severity>` | Bekleyen bir CVE en az `critical` \| `high` \| `medium` \| `low` ise `2` ile çık (CI barajı; yalnız `--scan`, `--scan-cve` ve `--schedule`, Arch'ta yok) |
 | `--full` | Listeyi ekrana kırpmak yerine tüm bulguları yazdır |
 | `--version` | Yalnız sürümü yazdır — tek satır, root gerekmez |
 
@@ -500,6 +502,31 @@ bir iz bırakır (yalnız root okur, en yeni 100 tutulur): sürüm, argümanlar,
 damgalı her durum satırı ve çıkış kodu — cron'dan ya da dead-man zamanlayıcısından
 çalışan bir apply'ın gerçekte ne yaptığının kaydı.
 
+### Zamanlı tarama
+
+Her gün yeni CVE yayımlanıyor, tek seferlik tarama çabuk eskiyor:
+
+```bash
+sudo ./linuxharden.sh --schedule daily --fail-on high        # ya da weekly, 'Mon 03:00', ...
+sudo systemctl start hardenix-scan.service                   # hemen dene
+systemctl status hardenix-scan.service                       # failed = tarama hatası ya da eşik aşıldı
+sudo ./linuxharden.sh --unschedule
+```
+
+Bu komut `hardenix-scan.timer`'ı kurar. Timer `--scan --yes` çalıştırır ve yalnız rapor
+üretir; sıkılaştırmayı değiştirmez, güncelleme kurmaz. `--level`, `--conf`, `--format`,
+`--report-dir`, `--keep`, `--timeout`, `--refresh-feed`, `--min-score` ve `--fail-on`
+taramaya aktarılır. `--schedule`'ı yeniden çalıştırmak önceki zamanlamanın yerine geçer.
+
+- Tarama 15 dakikaya kadar (rastgele) geç başlar; makine kapalıyken kaçan tarama
+  açılışta yapılır.
+- `--min-score` ya da `--fail-on` eşiği tutmazsa servis başarısız sayılır ve
+  `systemctl --failed` listesinde görünür. E-posta ya da webhook bildirimi henüz yok.
+- Timer, script'in ve profilin `/var/lib/linuxharden/scheduled/` altındaki, yalnız
+  root'un erişebildiği kopyasını çalıştırır. **hardenix'i güncelledikten sonra
+  `--schedule`'ı yeniden çalıştır.**
+- `--apply` ve `--unapply` timer'a dokunmaz; `--uninstall` kaldırır.
+
 ---
 
 ## CVE / Güvenlik Açığı Taraması
@@ -566,7 +593,7 @@ yenilenmediyse uyarır (o durumda kuracak bir şey bulamaz ve yine "başarılı"
   `--fix-cve` uyarır ve diğer depolardaki güncellemeleri kurar; onlarda da bir şey yoksa
   "up to date" demek yerine `1` döner.
 
-> Bunu zamanlı çalıştırmalarla eşleştirerek sürekli çıkan yeni CVE'leri yakala;
+> Bunu [zamanlı taramayla](#zamanlı-tarama) eşleştirerek sürekli çıkan yeni CVE'leri yakala;
 > `--fail-on` / `--min-score` ile CI'da deploy'ları kapıda durdur.
 
 ---

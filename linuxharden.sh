@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.19.0"
+readonly SCRIPT_VERSION="1.20.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -31,7 +31,7 @@ RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
 BLUE='\033[0;34m'; CYAN='\033[0;36m'; NC='\033[0m'; BOLD='\033[1m'
 
 # Runtime flags
-MODE="" REPORT_FORMAT="html" LOCAL_CONF="" CONF_FILE=""
+MODE="" REPORT_FORMAT="" LOCAL_CONF="" CONF_FILE=""
 DRY_RUN=false
 ASSUME_YES=false        # --yes / --non-interactive: skip confirmation prompts
 MIN_SCORE=""            # --min-score N: exit non-zero if scan score < N
@@ -41,6 +41,7 @@ BACKUP_KEEP=5           # --keep N: backups to retain after an apply; 0 = keep a
 REPORT_KEEP=30          # --keep N also sets this: runs kept per report kind
 OSCAP_TIMEOUT=60        # --timeout N: minutes per oscap run before it is killed; 0 = none
 REVERT_FAILED=false     # set by revert_hardening(): some step did not restore
+SCHEDULE=""             # --schedule WHEN: OnCalendar expression of the scan timer
 UNAPPLY_FROM=""         # --from TS: --unapply this backup instead of `latest`
 REFRESH_FEED=false      # --refresh-feed: ignore the 24h OVAL cache
 WITH_EPEL=false         # --with-epel: let --install add EPEL (RHEL: lynis lives there)
@@ -59,6 +60,9 @@ POSTURE_STATS=""        # key=value file the layers write; read by the posture b
 readonly DEADMAN_UNIT="hardenix-deadman"
 readonly DEADMAN_DIR="/etc/systemd/system"
 readonly DEADMAN_STAMP="/var/lib/systemd/timers/stamp-hardenix-deadman.timer"
+readonly SCAN_UNIT="hardenix-scan"               # --schedule; lives in DEADMAN_DIR too
+readonly SCAN_DIR="${BACKUP_BASE}/scheduled"     # root-only script + profile it runs
+readonly SCAN_STAMP="/var/lib/systemd/timers/stamp-hardenix-scan.timer"
 # ENV_PROFILE is the internal key into scap.profiles; it is driven solely by --level.
 # Default: level 2 (strict). --level 1 switches to the basic baseline.
 ENV_PROFILE="production"
@@ -262,14 +266,18 @@ usage_full() {
     echo "  --scan-cve           Known-CVE scan only (vendor OVAL feed / dnf errata)"
     echo "  --last               Reprint the last scan's box without scanning again"
     echo "  --diff               Rules the apply fixed or broke (before/after, no scan)"
+    echo "  --schedule <when>    Run --scan from a systemd timer: daily | weekly | OnCalendar"
+    echo "  --unschedule         Remove that timer"
     echo "  --install-openscap   Install only OpenSCAP + SCAP content"
     echo "  --install-lynis      Install only Lynis"
     echo ""
     echo -e "${BOLD}Reporting and CI${NC}"
-    echo "  --format <type>      Report format: html | json | both (default: html)"
+    echo "  --format <type>      Report format: html | json | both (default: html;"
+    echo "                       with --schedule: json)"
     echo "  --min-score <N>      Exit 2 if the compliance score is below N (CI gate)"
     echo "  --fail-on <severity> Exit 2 if a pending CVE is at least this severe (CI gate):"
-    echo "                       critical | high | medium | low; with --scan or --scan-cve"
+    echo "                       critical | high | medium | low; with --scan, --scan-cve"
+    echo "                       or --schedule"
     echo "  --full               Print every finding instead of trimming to the screen"
     echo "  --version            Print the version, nothing else (one line, no root)"
     echo ""
@@ -296,6 +304,7 @@ usage_full() {
     echo "  sudo ${me} --confirm                      # still online — keep it"
     echo "  sudo ${me} --unapply                      # roll everything back"
     echo "  sudo ${me} --scan --min-score 90 --yes    # CI gate"
+    echo "  sudo ${me} --schedule daily --fail-on high # scan every day"
     echo ""
     echo -e "${BOLD}Exit codes${NC}"
     echo "  0  success        1  error or usage        2  --min-score / --fail-on gate not met"
@@ -384,6 +393,8 @@ parse_args() {
             --report-dir) require_val "$1" "${2:-}"; REPORT_DIR="$2"; shift ;;
             --last)      set_mode "show_last" ;;
             --diff)      set_mode "diff" ;;
+            --schedule)  require_val "$1" "${2:-}"; set_mode "schedule"; SCHEDULE="$2"; shift ;;
+            --unschedule) set_mode "unschedule" ;;
             --keep)      require_val "$1" "${2:-}"; BACKUP_KEEP="$2"; REPORT_KEEP="$2"; shift ;;
             --timeout)   require_val "$1" "${2:-}"; OSCAP_TIMEOUT="$2"; shift ;;
             --from)      require_val "$1" "${2:-}"; UNAPPLY_FROM="$2"; shift ;;
@@ -406,6 +417,10 @@ parse_args() {
     if [[ "$DRY_RUN" == true && -z "$MODE" ]]; then MODE="apply"; fi
     if [[ -z "$MODE" ]]; then usage_error "No mode specified."; fi
 
+    if [[ -z "$REPORT_FORMAT" ]]; then
+        REPORT_FORMAT="html"
+        if [[ "$MODE" == "schedule" ]]; then REPORT_FORMAT="json"; fi
+    fi
     case "$REPORT_FORMAT" in
         html|json|both) ;;
         *) log_error "Invalid --format: $REPORT_FORMAT (use: html | json | both)"; exit 1 ;;
@@ -425,8 +440,8 @@ parse_args() {
             critical|high|medium|low) ;;
             *) log_error "Invalid --fail-on: $FAIL_ON (use: critical | high | medium | low)"; exit 1 ;;
         esac
-        if [[ "$MODE" != "scan" && "$MODE" != "scan_cve" ]]; then
-            log_error "--fail-on only applies to --scan and --scan-cve."; exit 1
+        if [[ "$MODE" != "scan" && "$MODE" != "scan_cve" && "$MODE" != "schedule" ]]; then
+            log_error "--fail-on only applies to --scan, --scan-cve and --schedule."; exit 1
         fi
     fi
 
@@ -1215,7 +1230,7 @@ pkg_install() {
 }
 
 # Enabled services, timers and sockets, minus exclusions.services and our own
-# dead-man timer, sorted. NOT
+# timers, sorted. NOT
 # `list-units --state=enabled`: that matches the *active* state and returns
 # nothing, so every backup before v1.10.1 recorded an empty list and --unapply
 # never restored service state.
@@ -1223,7 +1238,7 @@ enabled_services() {
     local ex=""
     [[ -n "$EXCLUSION_SERVICES" ]] && ex=$(echo "$EXCLUSION_SERVICES" | tr ' ' '|')
     systemctl list-unit-files --type=service,timer,socket --state=enabled --no-legend --plain 2>/dev/null \
-        | awk -v own="$DEADMAN_UNIT" 'index($1, own) != 1 {print $1}' \
+        | awk -v a="$DEADMAN_UNIT" -v b="$SCAN_UNIT" 'index($1, a) != 1 && index($1, b) != 1 {print $1}' \
         | { if [[ -n "$ex" ]]; then grep -vE "($ex)" || true; else cat; fi; } \
         | sort -u
 }
@@ -1318,7 +1333,7 @@ PYEOF
 backed_files() {
     local p
     for p in $BACKUP_DIRS; do
-        if [[ -e "$p" || -L "$p" ]]; then find "$p" \( -type f -o -type l \) ! -name "${DEADMAN_UNIT}.*"; fi
+        if [[ -e "$p" || -L "$p" ]]; then find "$p" \( -type f -o -type l \) ! -name "${DEADMAN_UNIT}.*" ! -name "${SCAN_UNIT}.*"; fi
     done
 }
 
@@ -1604,7 +1619,7 @@ create_backup() {
     # system has changed — and refuse to go on if it is not sound.
     if [[ ${#existing[@]} -gt 0 ]]; then
         local tar_rc=0
-        tar czf "${backup_dir}/configs.tar.gz" --exclude="${DEADMAN_UNIT}.*" "${existing[@]}" \
+        tar czf "${backup_dir}/configs.tar.gz" --exclude="${DEADMAN_UNIT}.*" --exclude="${SCAN_UNIT}.*" "${existing[@]}" \
             2>"${backup_dir}/tar.err" || tar_rc=$?
         # GNU tar: 1 = "file changed as we read it" (benign on a live box), 2 = fatal.
         if [[ $tar_rc -ge 2 ]]; then
@@ -3748,6 +3763,91 @@ cancel_deadman() {
     systemctl reset-failed "${DEADMAN_UNIT}.service" 2>/dev/null || true
 }
 
+# ── Scheduled Scan (--schedule) ───────────────────────────────────────────────
+
+# Run --scan from a systemd timer. The timer runs root-only copies: a checkout a
+# normal user can write to would otherwise hand that user root on every run. The
+# price is that an updated hardenix needs --schedule again.
+run_schedule() {
+    log_section "Schedule — Recurring Scan"
+    # The timer starts in /, so a relative directory must be resolved now.
+    local err dir; dir=$(realpath -m -- "$REPORT_DIR") || exit 1
+    if [[ "$SCHEDULE$dir" == *[[:cntrl:]\"\\]* ]]; then
+        log_error "--schedule and --report-dir cannot contain quotes, backslashes or control characters."
+        exit 1
+    fi
+    # oscap_eval_args() is word-split, so every scan would fail — unseen, at night.
+    if [[ "$dir" == *\ * ]]; then
+        log_error "--report-dir cannot contain spaces with --schedule."
+        exit 1
+    fi
+    if ! err=$(systemd-analyze calendar -- "$SCHEDULE" 2>&1 >/dev/null); then
+        log_error "Invalid --schedule: ${SCHEDULE} (daily | weekly | an OnCalendar expression like 'Mon 03:00')"
+        printf '%s\n' "$err" | sed 's/^/    /' >&2
+        exit 1
+    fi
+
+    dir="${dir//%/%%}"; dir="${dir//\$/\$\$}"
+    local run_args="--scan --yes --conf ${SCAN_DIR}/profile.yml --level ${SEC_LEVEL} --format ${REPORT_FORMAT}"
+    run_args+=" --timeout ${OSCAP_TIMEOUT} --report-dir \"${dir}\""
+    if [[ "$REPORT_KEEP" != 30 ]];    then run_args+=" --keep ${REPORT_KEEP}"; fi
+    if [[ -n "$MIN_SCORE" ]];         then run_args+=" --min-score ${MIN_SCORE}"; fi
+    if [[ -n "$FAIL_ON" ]];           then run_args+=" --fail-on ${FAIL_ON}"; fi
+    if [[ "$REFRESH_FEED" == true ]]; then run_args+=" --refresh-feed"; fi
+
+    # install(1) replaces the file instead of writing into it: bash reads a script
+    # as it goes, so a scan running right now must keep the old one.
+    local unit="${DEADMAN_DIR}/${SCAN_UNIT}"
+    if install -d -m 700 "$SCAN_DIR" \
+        && install -m 600 "${BASH_SOURCE[0]}" "${SCAN_DIR}/linuxharden.sh" \
+        && install -m 600 "$CONF_FILE" "${SCAN_DIR}/profile.yml" \
+        && printf '%s\n' '[Unit]' 'Description=hardenix scheduled scan' \
+            'Wants=network-online.target' 'After=network-online.target' \
+            '' '[Service]' 'Type=oneshot' 'Nice=10' \
+            "ExecStart=/bin/bash ${SCAN_DIR}/linuxharden.sh ${run_args}" > "${unit}.service" \
+        && printf '%s\n' '[Unit]' 'Description=hardenix scheduled scan timer' \
+            '' '[Timer]' "OnCalendar=${SCHEDULE}" 'Persistent=true' 'RandomizedDelaySec=15min' \
+            '' '[Install]' 'WantedBy=timers.target' > "${unit}.timer" \
+        && systemctl daemon-reload \
+        && systemctl enable "${SCAN_UNIT}.timer" &>/dev/null \
+        && systemctl restart "${SCAN_UNIT}.timer"; then
+        log_info "Scan scheduled: ${SCHEDULE} (up to 15 min random delay)"
+        echo -e "  Next run : ${BOLD}systemctl list-timers ${SCAN_UNIT}.timer${NC}"
+        echo -e "  Run now  : ${BOLD}sudo systemctl start ${SCAN_UNIT}.service${NC}"
+        echo -e "  Result   : ${BOLD}systemctl status ${SCAN_UNIT}.service${NC}   (failed = scan error or gate not met)"
+        echo -e "  Remove   : ${BOLD}sudo ${SELF_CMD} --unschedule${NC}"
+        log_warn "The timer runs a copy of hardenix ${SCRIPT_VERSION} — run --schedule again after an update."
+    else
+        remove_schedule || true
+        log_error "Could not set up the scan timer — no scan is scheduled."
+        exit 1
+    fi
+}
+
+scan_scheduled() {
+    [[ -e "${DEADMAN_DIR}/${SCAN_UNIT}.timer" || -e "${DEADMAN_DIR}/${SCAN_UNIT}.service" || -d "$SCAN_DIR" ]]
+}
+
+# Stops a scan that is running, too: its script is about to go.
+remove_schedule() {
+    systemctl disable --now "${SCAN_UNIT}.timer" &>/dev/null || true
+    systemctl stop "${SCAN_UNIT}.service" &>/dev/null || true
+    rm -rf "${DEADMAN_DIR}/${SCAN_UNIT}.service" "${DEADMAN_DIR}/${SCAN_UNIT}.timer" \
+        "$SCAN_STAMP" "$SCAN_DIR" || return 1
+    systemctl daemon-reload 2>/dev/null || true
+    systemctl reset-failed "${SCAN_UNIT}.service" 2>/dev/null || true
+}
+
+run_unschedule() {
+    log_section "Unschedule — Remove Scan Timer"
+    if ! scan_scheduled; then
+        log_warn "No scheduled scan found (nothing to remove)."
+        return 0
+    fi
+    remove_schedule || { log_error "Could not remove the scan timer."; exit 1; }
+    log_info "Scheduled scan removed. Reports are kept."
+}
+
 # Reprint the last posture box from disk. Read-only by construction: it opens
 # the newest ARF and its .stats sibling and prints, nothing else.
 #
@@ -3854,7 +3954,7 @@ save_current_configs() {
         if [[ -e "$p" || -L "$p" ]]; then existing+=("$p"); fi
     done
     [[ ${#existing[@]} -gt 0 ]] || return 0
-    err=$(umask 077; tar czf "$out" --exclude="${DEADMAN_UNIT}.*" "${existing[@]}" 2>&1) || rc=$?
+    err=$(umask 077; tar czf "$out" --exclude="${DEADMAN_UNIT}.*" --exclude="${SCAN_UNIT}.*" "${existing[@]}" 2>&1) || rc=$?
     # tar 1 = a file changed while being read; 2 = fatal
     if [[ "$rc" -ge 2 ]] || ! tar tzf "$out" >/dev/null 2>&1; then
         rm -f "$out"
@@ -3946,7 +4046,7 @@ revert_hardening() {
                         while IFS= read -r -d '' f; do
                             [[ -e "$src/${f#"$path"/}" || -L "$src/${f#"$path"/}" ]] \
                                 || ! apply_created "$backup_dir" "$f" || rm -f "$f" 2>>"$err" || true
-                        done < <(find "$path" -type f ! -name "${DEADMAN_UNIT}.*" -print0)
+                        done < <(find "$path" -type f ! -name "${DEADMAN_UNIT}.*" ! -name "${SCAN_UNIT}.*" -print0)
                     fi
                     mkdir -p "$path"
                     # --remove-destination: apply may have turned a file into a
@@ -4202,6 +4302,12 @@ run_uninstall() {
     lock_run
     confirm "Continue?" || { log_warn "Aborted."; exit 0; }
     survive_hangup
+
+    # Without the packages a scheduled scan could only fail.
+    if scan_scheduled; then
+        if remove_schedule; then log_info "Scheduled scan removed."
+        else log_warn "Could not remove the scan timer — run --unschedule."; fi
+    fi
 
     # Step 1: revert hardening settings (if a backup exists).
     local backup_dir
@@ -4499,6 +4605,11 @@ main() {
         return
     fi
 
+    if [[ "$MODE" == "unschedule" ]]; then
+        run_unschedule
+        return
+    fi
+
     check_pyyaml
     parse_conf
 
@@ -4542,6 +4653,7 @@ main() {
         scan_compliance)      run_scan ;;
         scan_lynis)           run_scan_lynis ;;
         scan_cve)             run_scan_cve; enforce_fail_on ;;
+        schedule)             run_schedule ;;
         fix_cve)              run_fix_cve ;;
         apply)                run_apply ;;
         unapply)              run_unapply ;;

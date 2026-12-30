@@ -55,7 +55,7 @@ layers are roadmap (see `todo.md`):
 | 2. Vulnerability visibility | Known CVEs in installed packages | `--scan-cve` via vendor OVAL feed or `dnf updateinfo` | ✅ |
 | 3. Patching | Install security updates only | `--fix-cve` | ✅ |
 | 4. Runtime detection | auditd / AIDE / fail2ban modules | FAZ 7 | 🔜 |
-| 5. Drift & alerting | Scheduled scans, trend, notifications | FAZ 8 locally; fleet UI does it centrally | 🔜 |
+| 5. Drift & alerting | Scheduled scans, trend; notifications 🔜 | `--schedule` (systemd timer) + `history.jsonl`; fleet UI does it centrally | ✅ / 🔜 |
 
 hardenix deliberately stops there: network segmentation, SIEM, backups, and
 incident response are out of scope — it is a *compliance and vulnerability

@@ -289,6 +289,8 @@ want one of them on its own.
 | `--scan-compliance` | Compliance scan only (OpenSCAP) |
 | `--scan-lynis` | Lynis audit only: hardening index (0-100) + warnings |
 | `--scan-cve` | Known-CVE scan only (vendor OVAL feed, or `dnf` errata on RHEL rebuilds) |
+| `--schedule <when>` | Runs `--scan` from a systemd timer: `daily`, `weekly` or an [OnCalendar](https://www.freedesktop.org/software/systemd/man/latest/systemd.time.html) expression ([details](#scheduled-scans)) |
+| `--unschedule` | Removes that timer; reports are kept |
 | `--install-openscap` | Installs only OpenSCAP + SCAP content |
 | `--install-lynis` | Installs only Lynis (RHEL family: requires EPEL) |
 | `--uninstall` | Reverts hardening, then removes OpenSCAP + SCAP packages |
@@ -297,9 +299,9 @@ want one of them on its own.
 
 | Parameter | Description |
 |-----------|-------------|
-| `--format <type>` | `html` \| `json` \| `both` (default: html) |
+| `--format <type>` | `html` \| `json` \| `both` (default: html; json with `--schedule`) |
 | `--min-score <N>` | Exit `2` if the compliance score is below N (CI gate) |
-| `--fail-on <severity>` | Exit `2` if a pending CVE is at least `critical` \| `high` \| `medium` \| `low` (CI gate; `--scan` and `--scan-cve` only, not on Arch) |
+| `--fail-on <severity>` | Exit `2` if a pending CVE is at least `critical` \| `high` \| `medium` \| `low` (CI gate; `--scan`, `--scan-cve` and `--schedule` only, not on Arch) |
 | `--full` | Print every finding instead of trimming the listing to the screen |
 | `--version` | Print the version and nothing else — one line, no root needed |
 
@@ -507,6 +509,30 @@ Every root run also leaves a plain-text trace in `/var/lib/linuxharden/logs/run-
 timestamp, and the exit code — the record of what an apply from cron or the
 dead-man timer actually did.
 
+### Scheduled scans
+
+New CVEs are published every day, so a single scan goes stale quickly:
+
+```bash
+sudo ./linuxharden.sh --schedule daily --fail-on high        # or weekly, 'Mon 03:00', ...
+sudo systemctl start hardenix-scan.service                   # try it now
+systemctl status hardenix-scan.service                       # failed = scan error or gate not met
+sudo ./linuxharden.sh --unschedule
+```
+
+This installs `hardenix-scan.timer`, which runs `--scan --yes` and only reports; it
+never changes the hardening or installs updates. `--level`, `--conf`, `--format`,
+`--report-dir`, `--keep`, `--timeout`, `--refresh-feed`, `--min-score` and `--fail-on`
+are passed on to it. Running `--schedule` again replaces the previous schedule.
+
+- A run starts up to 15 minutes late (random), and a run missed while the machine was
+  off is made up at boot.
+- With `--min-score` or `--fail-on`, a missed gate makes the service fail, so it shows
+  up in `systemctl --failed`. There is no e-mail or webhook notification yet.
+- The timer runs a root-only copy of the script and the profile in
+  `/var/lib/linuxharden/scheduled/`. **Run `--schedule` again after updating hardenix.**
+- `--apply` and `--unapply` leave the timer alone; `--uninstall` removes it.
+
 ---
 
 ## CVE / Vulnerability Scanning
@@ -578,7 +604,7 @@ for more than 7 days (it then has nothing to install and still "succeeds").
   warns and installs what the other repositories offer; if they offer nothing, it
   exits `1` instead of saying "up to date".
 
-> Pair this with scheduled runs to catch the steady stream of new CVEs, and use
+> Pair this with [scheduled runs](#scheduled-scans) to catch the steady stream of new CVEs, and use
 > `--fail-on` / `--min-score` to gate deployments in CI.
 
 ---
