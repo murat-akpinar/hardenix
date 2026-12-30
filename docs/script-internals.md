@@ -63,7 +63,7 @@ is the one line the operator needs. `usage()` still takes an exit code (`usage 1
 for a bare invocation); `usage_full()` is always `0`.
 
 Anything added to `usage_full()` must also land in the `Parameters` tables of
-`README.md` and `README_TR.md` — those are the same list in a different medium.
+`docs/usage.md` and `docs/usage_TR.md` — those are the same list in a different medium.
 
 ### Exit codes
 
