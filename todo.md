@@ -195,6 +195,10 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
    uyarmalı. Apply sonrası dışarıdan `curl`, `firewall-cmd --list-all`. firewalld açıkken uyarı yok.
 9. (v1.14.0) Apply sonrası `--diff`: sayılar iki ARF'nin pass/fail farkıyla tutmalı, `pass → fail`
    listesi elle doğrulanmalı. Unapply sonrası da çalışmalı; hiç apply yapılmamış makinede exit 1.
+10. (v1.15.0) `--scan`, `--scan-compliance`, `--scan-cve`, `--scan-lynis` birer kez: `history.jsonl`
+    dört satır artmalı, sayılar kutudakilerle aynı, çalışmayan katman `null` olmalı.
+    `--scan --min-score 100` exit 2 verip satır yazmalı; `--dry-run` ve `--apply` yazmamalı.
+    `--keep 1` sonrası dosya durmalı.
 
 Belgeden doğrulananlar: `is-active` birimlerden biri aktifse 0 döner (systemctl(1));
 `update-rc.d disable` S linkini K yapar (update-rc.d(8)); `dnf check-update` güncelleme varsa
@@ -326,7 +330,9 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       log yeter, e-posta/webhook sonra.
 - [ ] **Trend saklama** — çalıştırma başına `score`, `cve_count`, `lynis_index` tek satır
       JSONL. Web UI'ın zaman çizelgesi zaten bunu istiyor; script tarafında ~10 satır ve
-      UI'ı beklemeden değer üretir.
+      UI'ı beklemeden değer üretir. **Kod hazır (v1.15.0), VM testi bekliyor:** her `--scan*`
+      çalıştırması `REPORT_DIR/history.jsonl`'a bir satır ekliyor; ölçülemeyen sayı `null`.
+      Root'suz, sahte sayılar ve sahte araçlarla denendi; gerçek tarama denenmedi. Arch'ta satır yok.
 - [ ] **`--min-cvss` / CVE için CI eşiği.** `--scan-cve` bugün her şeyi basıyor;
       "kritik varsa build'i kes" yapılamıyor.
 - [ ] **`--only-severity high` ile seçici remediation.** Tam apply'ın riskini göze

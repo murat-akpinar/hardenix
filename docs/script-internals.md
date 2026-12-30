@@ -421,6 +421,21 @@ wrote its report: newest `--keep N` runs (default 30), matched by the exact
 `<kind>_<date>_<time>.<ext>` names. `--scan*` stays read-only towards the system;
 it only removes hardenix's own old reports.
 
+### `history.jsonl` (`append_history()`) — one line per scan run
+
+`--scan`, `--scan-compliance`, `--scan-cve` and `--scan-lynis` append `timestamp` (UTC),
+`version`, `mode`, `level`, `score`, `cve_count` and `lynis_index` to
+`REPORT_DIR/history.jsonl`. Dry runs, applies and the Arch fallback modes do not.
+`prune_reports()` never matches the name.
+
+- The numbers come from `POSTURE_STATS`, created empty for every run, so an earlier
+  run cannot leak in. A number no layer recorded is `null`, never 0; so is the score
+  when no rule passed or failed. `level` is `null` for the CVE and Lynis scans.
+- It runs from the EXIT trap (`cleanup()`): a failed or interrupted scan and a
+  `--min-score` exit 2 are recorded too. A run that stops before the scan starts
+  (no root, bad profile, missing oscap) is not.
+- A failed append is a warning on stderr; the exit code stays that of the scan.
+
 **Rule for contributors:** any new mutation must be captured here *and* reverted
 in `revert_hardening()` — extend both sides, additively. The profile's
 `backup.config_dirs` is the other half: a path the remediation writes but the

@@ -465,10 +465,22 @@ değiştirilebilir). Yol çalışma dizinine göre değil sabit; böylece cron/s
 | `scan_<tarih>.arf` | Ham ARF/XML çıktısı |
 | `scan_<tarih>.json` | Özet: pass/fail sayıları, skor, failed rule listesi |
 | `cve_<tarih>.html` | `--scan-cve`'den CVE/OVAL raporu |
+| `history.jsonl` | Tarama başına bir satır: skor, CVE sayısı, Lynis endeksi |
 
 Eski raporlar budanır: her türden (uyum taraması, dry-run, CVE, Lynis) en yeni 30
 çalıştırma, ya da `--keep N` kadarı tutulur (`--keep 0` hepsini tutar). `--report-dir`
 altında da yalnız hardenix'in bu biçimde adlandırdığı dosyalar silinir.
+
+`history.jsonl` hiç budanmaz. Her `--scan`, `--scan-compliance`, `--scan-cve` ve
+`--scan-lynis` çalıştırması bir satır ekler; makinenin zaman içindeki durumu izlenebilir:
+
+```json
+{"timestamp": "2026-12-30T09:15:02Z", "version": "1.15.0", "mode": "scan", "level": 2, "score": 65.3, "cve_count": 12, "lynis_index": 64}
+```
+
+`null`, o sayının ölçülmediğini gösterir (katman çalışmadı ya da başarısız oldu), sıfır
+demek değildir. Örnek: `jq -r '[.timestamp, .score, .cve_count] | @tsv' history.jsonl`.
+Arch'ta uyum skoru yoktur ve `--scan` satır yazmaz.
 
 Root olarak her çalıştırma ayrıca `/var/lib/linuxharden/logs/run-<tarih>-<pid>.log`'a düz metin
 bir iz bırakır (yalnız root okur, en yeni 100 tutulur): sürüm, argümanlar, zaman

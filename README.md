@@ -472,10 +472,22 @@ or systemd run writes where you expect and `--last` can find yesterday's scan:
 | `scan_<date>.arf` | Raw ARF/XML output |
 | `scan_<date>.json` | Summary: pass/fail counts, score, failed rule list |
 | `cve_<date>.html` | CVE/OVAL report from `--scan-cve` |
+| `history.jsonl` | One line per scan run: score, CVE count, Lynis index |
 
 Old reports are pruned: the newest 30 runs of each kind (compliance scan, dry run,
 CVE, Lynis) are kept, or `--keep N` of them (`--keep 0` keeps all). Only the files
 hardenix names this way are removed, also under `--report-dir`.
+
+`history.jsonl` is never pruned. Every `--scan`, `--scan-compliance`, `--scan-cve`
+and `--scan-lynis` run appends one line, so you can follow a machine over time:
+
+```json
+{"timestamp": "2026-12-30T09:15:02Z", "version": "1.15.0", "mode": "scan", "level": 2, "score": 65.3, "cve_count": 12, "lynis_index": 64}
+```
+
+`null` means that number was not measured (the layer did not run, or it failed),
+never zero. For example: `jq -r '[.timestamp, .score, .cve_count] | @tsv' history.jsonl`.
+Arch has no compliance score, and its `--scan` writes no line.
 
 Every root run also leaves a plain-text trace in `/var/lib/linuxharden/logs/run-<date>-<pid>.log`
 (root-only, newest 100 kept): version, arguments, each status line with a

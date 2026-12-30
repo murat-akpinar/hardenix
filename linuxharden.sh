@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.14.0"
+readonly SCRIPT_VERSION="1.15.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -52,7 +52,8 @@ COMBINED_SCAN=false     # true during --scan: layers feed one posture box instea
                         # of each printing its own summary
 COMPACT=false           # true during --scan on a terminal: one-line sections,
                         # secondary detail lines dropped
-POSTURE_STATS=""        # key=value file the layers write; read by the posture box.
+POSTURE_STATS=""        # key=value file the layers write; read by the posture box
+                        # and by append_history().
                         # A file, not globals: the optional layers run in subshells.
 readonly DEADMAN_UNIT="hardenix-deadman"
 readonly DEADMAN_DIR="/etc/systemd/system"
@@ -172,7 +173,7 @@ term_height() {
     echo "$TERM_ROWS"
 }
 
-# Record a metric for the combined posture box. No-op outside --scan.
+# Record a metric for the posture box and history.jsonl. No-op outside --scan*.
 stat_put() {
     _logf STAT "$1=$2"   # every layer's result counts land in the run log too
     [[ -n "$POSTURE_STATS" ]] || return 0
@@ -1381,6 +1382,55 @@ prune_reports() {
     for ts in "${old[@]}"; do
         rm -f "${REPORT_DIR}/${kind}_${ts}".{arf,html,json,stats,err,txt,xml,dat} || true
     done
+}
+
+# ── Posture history ───────────────────────────────────────────────────────────
+
+# Append this scan run to history.jsonl as one JSON line. Called from cleanup(),
+# so a failed scan and a --min-score exit are recorded too. A number no layer
+# recorded is null, never 0. prune_reports() does not match the file name.
+append_history() {
+    case "$MODE" in scan|scan_compliance|scan_cve|scan_lynis) ;; *) return 0 ;; esac
+    [[ -f "$POSTURE_STATS" ]] || return 0    # stopped before the scan started
+    local err
+    err=$(python3 - "$POSTURE_STATS" "${REPORT_DIR}/history.jsonl" "$SCRIPT_VERSION" \
+                    "$MODE" "$SEC_LEVEL" 2>&1 <<'PYEOF'
+import json, os, sys
+from datetime import datetime, timezone
+
+stats_f, out, version, mode, level = sys.argv[1:6]
+
+def num(key, conv):
+    try:    return conv(st[key])
+    except (KeyError, ValueError): return None
+
+try:
+    with open(stats_f) as f:
+        st = dict(l.rstrip('\n').split('=', 1) for l in f if '=' in l)
+    score = num('compliance_score', float)
+    # No rule passed or failed: the recorded 0.0 is not a measurement.
+    if not (num('compliance_pass', int) or num('compliance_fail', int)):
+        score = None
+    line = json.dumps({
+        'timestamp':   datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+        'version':     version,
+        'mode':        mode.replace('_', '-'),
+        # The CVE and Lynis scans do not depend on --level.
+        'level':       int(level) if mode in ('scan', 'scan_compliance') else None,
+        'score':       score,
+        'cve_count':   num('cve_total', int),
+        'lynis_index': num('lynis_index', int),
+    }) + '\n'
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    # Fixed name, written as root: in a --report-dir others can write to, do not
+    # follow a planted symlink or block on a planted FIFO.
+    fd = os.open(out, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o644)
+    if os.write(fd, line.encode()) != len(line):
+        sys.exit('short write')
+except OSError as e:
+    sys.exit(str(e))
+PYEOF
+    ) || log_warn "Scan not recorded in ${REPORT_DIR}/history.jsonl: ${err}" >&2
 }
 
 # ── Backup ────────────────────────────────────────────────────────────────────
@@ -3998,6 +4048,8 @@ cleanup() {
         kill "$job" 2>/dev/null || true
         wait "$job" 2>/dev/null || true
     done
+    # A subshell, so nothing in it can change the exit status or skip the rest.
+    ( append_history ) || true
     [[ -d "${TMP_DIR:-}" ]] && rm -rf "$TMP_DIR" || true
     _logf END "exit ${rc}"
     # Wait for the relay, or the last lines can be lost when the session closes.
@@ -4106,6 +4158,18 @@ main() {
         validate_profile
         setup_tailoring
     fi
+
+    # The single-layer scans record their numbers for history.jsonl; --scan sets
+    # this up itself. The echo claims disk space now: a full /tmp must cost the
+    # history line, not the scan.
+    case "$MODE" in
+        scan_compliance|scan_cve|scan_lynis)
+            if ensure_tmpdir && echo > "${TMP_DIR}/posture.stats"; then
+                POSTURE_STATS="${TMP_DIR}/posture.stats"
+            else
+                log_warn "No scratch file in /tmp — this scan will not be recorded in history.jsonl." >&2
+            fi ;;
+    esac
 
     case "$MODE" in
         scan)                 run_scan_full ;;
