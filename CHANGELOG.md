@@ -97,6 +97,8 @@ The switch was armed only after a finished apply, as a transient timer: an SSH d
 - *(unapply)* Restore grub arguments and sugroup, keep an enabled ufw ([d8e68c7](https://github.com/murat-akpinar/hardenix/commit/d8e68c7d96f3c3325243ae89e42c20f786ce3852))
 - *(scan-cve)* Read cves from dnf5 advisories instead of reporting 0 ([bcd0c9c](https://github.com/murat-akpinar/hardenix/commit/bcd0c9c69cd6f69e6714bf2a7a826427d0d96678))
 dnf5 takes "cves" for an advisory name, and Fedora tags no reference as a CVE, so --with-cve is empty too. Collect the ids from the advisory JSON, fail on unrecognised output, and let --fail-on work on dnf5.
+- *(scan-cve)* List pending security updates on dnf5 in --fix-cve ([6e9327c](https://github.com/murat-akpinar/hardenix/commit/6e9327c3854ecbcd931badf3aad69fde03196355))
+dnf5 reads "security" as an advisory name, so --fix-cve listed nothing and reported the system as up to date. Read the JSON advisory list instead and fail on an empty or unknown one. A repository dnf5 would skip now counts as a failed refresh.
 
 ### 📚 Documentation
 
