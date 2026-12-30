@@ -165,6 +165,22 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
       unapply 55.9, servis durumu ve paket farkı 0. Ubuntu turu yarıda kaldı (temiz snapshot'ta
       önce `--install`). DHCP sunucusu denenmedi.
 
+**Evde VM testi (v1.11.21–25), iki VM de snapshot'tan:**
+
+1. Ubuntu'da önce `--install`; sonra servisleri kurup L1 apply → ikinci apply → unapply.
+2. Apply sonrası servislere **başka bir makineden** bağlan ve `ufw status`, `nft list ruleset`
+   bak. Rocky turu yalnız birimin `active` kaldığını gösterdi. Şüphe: `check_ufw_active`
+   profilde hariç değil ve `ufw --force enable` çalıştırıyor (ufw varsayılanı gelen trafiği
+   reddeder). `package_ufw_removed` önce koşarsa devreye girmez; SSG 0.1.83 script'inden
+   okundu, VM'de doğrulanmadı.
+3. Apply öncesi/unapply sonrası: `find /var/log ~ -maxdepth 3 -printf '%m %p\n'` ve
+   `ls /etc/rc?.d` farkı; unapply öncesi bir paketi elle kaldır, geri gelmemeli.
+4. Rocky: kernel güncellemesi varken `--fix-cve` iki kez; ikincisi reboot istemeli.
+
+Belgeden doğrulananlar: `is-active` birimlerden biri aktifse 0 döner (systemctl(1));
+`update-rc.d disable` S linkini K yapar (update-rc.d(8)); `dnf check-update` güncelleme varsa
+100 döner ve `--security` filtresini uygular (dnf 4.14.0 `CheckUpdateCommand`).
+
 ### P0 — Güvenlik ağı
 
 Eski FAZ 2'nin artığı; hepsi bitti. Açık güvenlik maddeleri aşağıda, "Açık hatalar"da.
