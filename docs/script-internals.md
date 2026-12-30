@@ -250,7 +250,9 @@ the dead-man unit are left alone, and a miss lists the backups that exist
    mislabels files, which can freeze boot; `restorecon -RF` is run over every
    restored path.
 3. **Packages.** `only_in backup_pkgs current_pkgs` (locale-independent `comm`) → reinstall what hardening
-   removed. Packages hardening *added* (and OpenSCAP itself) are kept — unapply
+   removed, limited to `packages_removed.txt` (written when the apply finishes),
+   so what something else removed later (old kernels) stays removed. Without
+   that list every missing package is reinstalled. Packages hardening *added* (and OpenSCAP itself) are kept — unapply
    reverts settings, it does not uninstall applications (`--uninstall` does).
 4. **Services.** Re-enable what was enabled before and is not now (unmask first —
    hardening may have masked it). Disable only what the *remediation* enabled
@@ -364,6 +366,7 @@ Written by `create_backup()` before any mutation; consumed by `revert_hardening(
 ├── absent_paths.txt        # config_dirs entries that did not exist
 ├── password_aging.txt      # name:min:max:warn:inactive (0600, no hashes)
 ├── perms.jsonl             # modes under /var/log and home dot files (0600)
+├── packages_removed.txt    # what the remediation removed
 ├── services_enabled.txt    # enabled units (minus exclusions.services)
 ├── services_enabled_after.txt  # same, right after remediation
 ├── files_before.txt        # files and links under config_dirs

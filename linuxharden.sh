@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.11.23"
+readonly SCRIPT_VERSION="1.11.24"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1166,6 +1166,19 @@ backed_files() {
 # without the list (older, or an apply that died) restore the exact snapshot.
 apply_created() {
     [[ ! -f "$1/files_after.txt" ]] || grep -qxF -- "$2" "$1/files_after.txt"
+}
+
+# record_removed <backup_dir> [orig_dir] — the packages this apply removed, so
+# --unapply leaves alone what something else removed later. No list (older
+# backup, or an apply that died) means reinstall everything that is missing.
+record_removed() {
+    local now; now=$(mktemp)
+    snapshot_packages > "$now"
+    only_in "$1/packages.txt" "$now" > "$1/packages_removed.txt"
+    rm -f "$now"
+    if [[ -n "${2:-}" && -f "$2/packages_removed.prev" ]]; then
+        LC_ALL=C sort -u "$2/packages_removed.prev" "$1/packages_removed.txt" > "$2/packages_removed.txt"
+    fi
 }
 
 # pkg_owns <path> — does an installed package ship this file?
@@ -2957,6 +2970,10 @@ run_apply() {
         if [[ -f "${orig_dir}/files_after.txt" ]]; then
             mv "${orig_dir}/files_after.txt" "${orig_dir}/files_after.prev"
         fi
+        rm -f "${orig_dir}/packages_removed.prev"
+        if [[ -f "${orig_dir}/packages_removed.txt" ]]; then
+            mv "${orig_dir}/packages_removed.txt" "${orig_dir}/packages_removed.prev"
+        fi
     fi
 
     # Apply fixes. Two passes: oscap evaluates every rule before fixing any, so a
@@ -2977,6 +2994,7 @@ run_apply() {
     # that set (also after oscap failed), never a service installed and enabled
     # after the apply.
     enabled_services > "${backup_dir}/services_enabled_after.txt" || true
+    record_removed "$backup_dir" "$orig_dir" || true
     backed_files > "${backup_dir}/files_after.txt" || true
     # Tell the original backup what this run enabled and created as well.
     if [[ -n "$orig_dir" ]]; then
@@ -3025,6 +3043,7 @@ run_apply() {
 
     run_hook "$HOOK_POST" "post_hardening"
     if [[ -n "$HOOK_POST" ]]; then    # what the hook created is ours too
+        record_removed "$backup_dir" "$orig_dir" || true
         backed_files > "${backup_dir}/files_after.txt" || true
         if [[ -n "$orig_dir" && -f "${orig_dir}/files_after.txt" ]]; then
             only_in "${backup_dir}/files_after.txt" "${backup_dir}/files_before.txt" \
@@ -3374,7 +3393,11 @@ revert_hardening() {
         fi
         local cur_pkgs; cur_pkgs=$(mktemp)
         snapshot_packages > "$cur_pkgs"
-        local removed; mapfile -t removed < <(only_in "${backup_dir}/packages.txt" "$cur_pkgs")
+        local removed; mapfile -t removed < <(
+            only_in "${backup_dir}/packages.txt" "$cur_pkgs" \
+                | if [[ -f "${backup_dir}/packages_removed.txt" ]]; then
+                      grep -xFf "${backup_dir}/packages_removed.txt" || true
+                  else cat; fi)
         if [[ ${#removed[@]} -gt 0 ]]; then
             log_info "Reinstalling ${#removed[@]} package(s): ${removed[*]}"
             if ! pkg_install "${removed[@]}" 2>/dev/null; then

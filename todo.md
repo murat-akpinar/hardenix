@@ -146,6 +146,8 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
 - [ ] **`--unapply`, başkasının kaldırdığı paketleri de geri kuruyor:** yedekten sonra
       `unattended-upgrades` eski kernel'leri kaldırınca unapply onları yeniden kurdu (908 MB,
       Ubuntu 24.04). Kilit meşgulse de "Revert INCOMPLETE" veriyor.
+      **Kod hazır (v1.11.24), VM testi bekliyor:** `packages_removed.txt`; kurulacak paket
+      kalmazsa kilit de sorun çıkarmaz. Eski yedekler eskisi gibi hepsini kurar.
 - [ ] **Rocky 9.9 L1: `--unapply` sonrası iki kural baseline'a dönmüyor** (paket kaynaklı olanlar
       hariç): `ensure_pam_wheel_group_empty`, `file_permission_user_init_files` fail → pass kalıyor
       (58.4 → 60.3). Neden incelenmedi.

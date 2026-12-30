@@ -431,6 +431,7 @@ Backup directories are root-only (0700): they hold the SSH host private keys and
 │   ├── services_enabled.txt    # Enabled services at backup time
 │   ├── services_enabled_after.txt  # …and right after the remediation
 │   ├── packages.txt            # Installed packages at backup time
+│   ├── packages_removed.txt    # What the remediation removed
 │   ├── manifest.conf           # Metadata (distro, profile, hook info)
 │   ├── profile.yml             # Copy of the profile at that time
 │   ├── pre_hardening.arf       # Scan before applying

@@ -422,6 +422,7 @@ altına yedek alır:
 │   ├── services_enabled.txt    # Yedek anındaki enabled servisler
 │   ├── services_enabled_after.txt  # …ve remediation'dan hemen sonra
 │   ├── packages.txt            # Yedek anındaki kurulu paketler
+│   ├── packages_removed.txt    # Remediation'ın kaldırdıkları
 │   ├── manifest.conf           # Metadata (distro, profil, hook bilgisi)
 │   ├── profile.yml             # O anki profil kopyası
 │   ├── pre_hardening.arf       # Uygulama öncesi tarama
