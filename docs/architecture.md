@@ -153,6 +153,6 @@ hardenix/
    hardening created), keeping only installed applications.
 4. **Additive evolution.** Features arrive as new flags/modes phased in
    `todo.md`, each with its own test gate; existing modes are not
-   restructured (see `CLAUDE.md` hard constraints).
+   restructured.
 5. **Orchestrate, don't fork.** The fleet layer treats the engine as an opaque,
    versioned artifact: deploy = SFTP push + sha256 verify; upgrade = redeploy.

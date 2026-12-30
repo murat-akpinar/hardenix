@@ -629,6 +629,8 @@ python3 scripts/check-docs.py # doküman linkleri
 
 ### Test ortamı
 
+- **Yerel VM'ler (2026-12-30):** Ubuntu 24.04, Debian 12, Rocky 9; adresler, açma ve sıfırlama komutları
+  yerelde, `CLAUDE.md` § Test VMs (repoda değil). Baseline skorları henüz ölçülmedi; aşağıdaki sayılar eski VM'lere ait.
 - Ubuntu 24.04 VM (`192.168.1.151`). **Pristine baseline: %65.2** (L2, 242 pass / 129 fail);
   2026-12-04 snapshot'ında %64.7 (240 / 131).
 - Rocky 9.9 VM (`192.168.1.190`). 2026-12-04 snapshot'ında L2 **%46.9** (172 / 195);
