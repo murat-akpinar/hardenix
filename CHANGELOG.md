@@ -143,6 +143,7 @@ check-docs.py verifies that every relative Markdown link and anchor in the repo 
 - Add vscode settings for todo.md formatting ([7319c62](https://github.com/murat-akpinar/hardenix/commit/7319c62dc4c0cedbe136e467ce9c5192f58111f0))
 - Run bash -n, shellcheck and doc-link gates on push and pr ([b8c671f](https://github.com/murat-akpinar/hardenix/commit/b8c671f4696a901e2d5648f87e03d039f0cf1442))
 - Keep CLAUDE.md local ([310e2c1](https://github.com/murat-akpinar/hardenix/commit/310e2c1b93ab21c922ebdaf8a626e39492f20743))
+- Remove the github actions workflow ([a1c510d](https://github.com/murat-akpinar/hardenix/commit/a1c510d2e731130bdea84251b98657c9753e5072))
 ## [1.2.0] - 2026-07-06
 
 ### 🚀 Features
