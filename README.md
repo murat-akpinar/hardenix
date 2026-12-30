@@ -103,6 +103,8 @@ run; `--min-score` gates the compliance score only.
   DNS, mail, FTP, proxy**, LDAP, SNMP, DHCP, TFTP, rsync, CUPS, NFS/SMB, autofs) and
   offers to exclude the rules that would remove or disable them; an enabled ufw
   firewall is kept the same way
+- **Firewall warning** — if firewalld is off and the baseline may turn it on,
+  `--apply` and `--dry-run` list the listening ports that would become unreachable
 - **Read-only means read-only** — every scan mode and `--dry-run` write nothing
   to the system
 - `--yes` for unattended runs, `--min-score <N>` to gate a pipeline

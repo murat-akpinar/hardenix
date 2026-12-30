@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.12.2"
+readonly SCRIPT_VERSION="1.13.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -795,6 +795,36 @@ SERVICES
     else
         log_warn "Service protection skipped — the related rules will be applied."
     fi
+}
+
+# TCP/UDP ports open beyond loopback that firewalld's default zone would block
+# (it allows ssh and cockpit). UDP 68/546 are DHCP client sockets.
+exposed_ports() {
+    ss -Hltun 2>/dev/null | awk '
+        $5 !~ /^(127\.|\[::1\])/ {
+            n = split($5, a, ":"); p = a[n] "/" $1
+            if (p !~ /^(22\/tcp|9090\/tcp|68\/udp|546\/udp)$/) print p
+        }' | sort -u | sort -n | paste -sd' ' || true
+}
+
+# The baseline may start a firewalld that is off now: protected services keep
+# running but drop off the network, and so does sshd on a custom port. Opening
+# ports is the operator's call. Prints only, like warn_ssh_lockout().
+warn_firewalld() {
+    local rule="service_firewalld_enabled" ports
+    [[ "$PKG_MANAGER" != apt && "$EXCLUSION_RULES" != *"$rule"* ]] || return 0
+    grep -q "id=\"xccdf_org.ssgproject.content_rule_${rule}\"" "$XML_PATH" 2>/dev/null || return 0
+    systemctl is-active --quiet firewalld 2>/dev/null && return 0
+
+    echo ""
+    log_warn "firewalld is not running, and the baseline may turn it on."
+    echo -e "  Its default zone lets in only SSH on port 22 and cockpit; other ports become unreachable."
+    if command -v ss &>/dev/null; then
+        ports=$(exposed_ports)
+        echo -e "  Listening now, would be blocked: ${BOLD}${ports:-none}${NC}"
+    fi
+    echo -e "  To keep a port open: ${BOLD}firewall-offline-cmd --add-port=<port>/tcp${NC} before the apply (if firewalld is installed),"
+    echo -e "  or add ${BOLD}${rule}${NC} to the profile exclusions."
 }
 
 # Applying a CIS baseline over SSH closes the door you came in through: the
@@ -3015,6 +3045,7 @@ run_apply() {
 
         # The preview is exactly where a lockout should be previewed.
         warn_ssh_lockout
+        warn_firewalld
         echo ""
         log_info "Run without --dry-run to apply the above fixes."
         return
@@ -3026,6 +3057,7 @@ run_apply() {
     echo -e "  ${YELLOW}${BOLD}WARNING:${NC} System configuration will be modified."
     echo -e "  Backup → ${BOLD}${BACKUP_BASE}/${NC}"
     warn_ssh_lockout
+    warn_firewalld
     echo ""
     confirm "Continue?" || { log_warn "Aborted."; exit 0; }
     survive_hangup

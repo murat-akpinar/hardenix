@@ -451,6 +451,11 @@ are dropped. A new service is one `label|units|rules` line in that table. An
 enabled ufw (`ufw status`) is protected the same way: ufw is not removed and
 `nftables.service`, which would flush its rules, is not enabled.
 
+`warn_firewalld()` covers the opposite case on dnf/zypper systems: firewalld is
+off and `service_firewalld_enabled` is not excluded, so the apply may turn it on.
+Before the prompt (and in `--dry-run`) it lists the listening ports the default
+zone would block. It only warns; no port is opened and no rule is excluded.
+
 ## Terminal-aware output
 
 The tool is often read on the machine's own console, where there is no scrollback:
