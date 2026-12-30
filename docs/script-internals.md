@@ -254,7 +254,12 @@ the dead-man unit are left alone, and a miss lists the backups that exist
    so what something else removed later (old kernels) stays removed. Without
    that list every missing package is reinstalled. Packages hardening *added* (and OpenSCAP itself) are kept — unapply
    reverts settings, it does not uninstall applications (`--uninstall` does).
-4. **Services.** Re-enable what was enabled before and is not now (unmask first —
+4. **Boot and group.** apt: `update-grub` when the restore changed `/etc/default/grub`
+   (retried by the next `--unapply` if it fails). dnf: the arguments in
+   `kernel_args.txt` are removed with `grubby`, replaced values come back, and an
+   argument no longer present is left alone. `sugroup` is removed if the apply
+   created it (`sugroup_created`) and it has no members.
+5. **Services.** Re-enable what was enabled before and is not now (unmask first —
    hardening may have masked it). Disable only what the *remediation* enabled
    (`services_enabled_after.txt` − `services_enabled.txt`) and is still enabled, so
    a service installed after the apply is never touched; backups without the
@@ -262,7 +267,7 @@ the dead-man unit are left alone, and a miss lists the backups that exist
    (`list-unit-files --state=enabled`); before v1.10.1 they came from
    `list-units --state=enabled`, which is always empty — older backups restore
    no service state.
-5. **Reload.** `sysctl --system`, `systemctl daemon-reload`, restart
+6. **Reload.** `sysctl --system`, `systemctl daemon-reload`, restart
    sshd/ssh/auditd; run the `on_rollback` hook recorded in the backup's
    `manifest.conf`; set `STATE_FILE` back to its value at backup time (normally: none).
 
@@ -367,6 +372,8 @@ Written by `create_backup()` before any mutation; consumed by `revert_hardening(
 ├── password_aging.txt      # name:min:max:warn:inactive (0600, no hashes)
 ├── perms.jsonl             # modes under /var/log and home dot files (0600)
 ├── packages_removed.txt    # what the remediation removed
+├── kernel_args.txt         # dnf: added<TAB>replaced kernel arguments, only if any
+├── sugroup_created         # marker, only if the apply created the group
 ├── services_enabled.txt    # enabled units (minus exclusions.services)
 ├── services_enabled_after.txt  # same, right after remediation
 ├── files_before.txt        # files and links under config_dirs
@@ -440,7 +447,9 @@ Samba, Apache, nginx, BIND, dnsmasq, DHCP, Dovecot, vsftpd, TFTP, Squid, OpenLDA
 CUPS, rsync; socket units count); for each active one it offers (TTY) or auto-applies (non-TTY /
 `--yes`) exclusion of the exact `package_*_removed` / `service_*_disabled` rules,
 so hardening never kills a serving workload. Rule IDs absent from the datastream
-are dropped. A new service is one `label|units|rules` line in that table.
+are dropped. A new service is one `label|units|rules` line in that table. An
+enabled ufw (`ufw status`) is protected the same way: ufw is not removed and
+`nftables.service`, which would flush its rules, is not enabled.
 
 ## Terminal-aware output
 

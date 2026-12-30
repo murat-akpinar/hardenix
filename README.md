@@ -101,7 +101,8 @@ run; `--min-score` gates the compliance score only.
   they say the console is the only way back.
 - **Running-service protection** — detects active services (**web,
   DNS, mail, FTP, proxy**, LDAP, SNMP, DHCP, TFTP, rsync, CUPS, NFS/SMB, autofs) and
-  offers to exclude the rules that would remove or disable them
+  offers to exclude the rules that would remove or disable them; an enabled ufw
+  firewall is kept the same way
 - **Read-only means read-only** — every scan mode and `--dry-run` write nothing
   to the system
 - `--yes` for unattended runs, `--min-score <N>` to gate a pipeline

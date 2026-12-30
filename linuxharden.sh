@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.12.1"
+readonly SCRIPT_VERSION="1.12.2"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -755,6 +755,15 @@ CUPS (printing)|cups cups.socket|service_cups_disabled package_cups_removed
 rsync daemon|rsync rsyncd rsyncd.socket|service_rsyncd_disabled package_rsync_removed
 SERVICES
 
+    # An enabled ufw is the admin's firewall; the unit state does not tell.
+    # nftables.service would flush its rules.
+    if command -v ufw &>/dev/null \
+       && grep -q '^Status: active' <<< "$(LC_ALL=C ufw status 2>/dev/null || true)"; then
+        detected+=("ufw firewall")
+        rules_to_add+=(xccdf_org.ssgproject.content_rule_package_ufw_removed
+                       xccdf_org.ssgproject.content_rule_service_nftables_enabled)
+    fi
+
     [[ ${#detected[@]} -eq 0 ]] && return
 
     echo ""
@@ -1187,6 +1196,54 @@ record_removed() {
         LC_ALL=C sort -u "$2/packages_removed.prev" "$1/packages_removed.txt" > "$2/packages_removed.txt"
     fi
 }
+
+# The CIS su rule creates this group; /etc/group is not backed up.
+sugroup_exists() { getent group sugroup >/dev/null 2>&1; }
+
+sugroup_unused() {
+    local entry gid members
+    entry=$(getent group sugroup) || return 1
+    IFS=: read -r _ _ gid members <<< "$entry"
+    [[ -z "$members" ]] && ! getent passwd | awk -F: -v g="$gid" '$4==g{f=1} END{exit !f}'
+}
+
+# Default boot entry's kernel arguments, one per line. $tuned_params and other
+# variables are not arguments.
+kernel_args() {
+    command -v grubby >/dev/null 2>&1 || return 0
+    grubby --info=DEFAULT 2>/dev/null | sed -n 's/^args="\(.*\)"$/\1/p' \
+        | tr ' ' '\n' | grep -v -e '^$' -e '^\$' || true
+}
+
+# record_kernel_args <dir> <before> — append "added<TAB>replaced" for each
+# argument this run added. Without a "before" everything would look added.
+record_kernel_args() {
+    local before="$2" after new old
+    after=$(kernel_args)
+    [[ -n "$before" && -n "$after" ]] || return 0
+    while IFS= read -r new; do
+        old=$(grep -m1 "^${new%%=*}\(=\|$\)" <<< "$before" || true)
+        # still there: a second value of a repeated key, nothing was replaced
+        if [[ -n "$old" ]] && grep -qxF -- "$old" <<< "$after"; then old=""; fi
+        printf '%s\t%s\n' "$new" "$old" >> "$1/kernel_args.txt"
+    done < <(grep -vxF -f <(printf '%s\n' "$before") <<< "$after" || true)
+}
+
+# Newest first, so a value changed twice unwinds to the original. An argument
+# that is no longer there was changed by someone else: leave it.
+restore_kernel_args() {
+    local new old current opts rc=0
+    while IFS=$'\t' read -r new old; do
+        current=$(kernel_args)
+        grep -qxF -- "$new" <<< "$current" || continue
+        opts=(--remove-args="$new")
+        [[ -z "$old" ]] || opts+=(--args="$old")
+        grubby --update-kernel=ALL "${opts[@]}" >/dev/null 2>&1 || rc=1
+    done < <(tac "$1/kernel_args.txt")
+    return "$rc"
+}
+
+grub_defaults() { cat /etc/default/grub /etc/default/grub.d/* 2>/dev/null || true; }
 
 # pkg_owns <path> — does an installed package ship this file?
 pkg_owns() {
@@ -3021,6 +3078,10 @@ run_apply() {
         fi
     fi
 
+    local had_sugroup=false kargs_before=""
+    if sugroup_exists; then had_sugroup=true; fi
+    if [[ "$PKG_MANAGER" == dnf || "$PKG_MANAGER" == yum ]]; then kargs_before=$(kernel_args); fi
+
     # Apply fixes. Two passes: oscap evaluates every rule before fixing any, so a
     # rule that only applies (or starts failing) because of an earlier fix — a
     # package it installed, a service that came with it — needs a second look.
@@ -3041,6 +3102,8 @@ run_apply() {
     enabled_services > "${backup_dir}/services_enabled_after.txt" || true
     record_removed "$backup_dir" "$orig_dir" || true
     backed_files > "${backup_dir}/files_after.txt" || true
+    if [[ "$had_sugroup" == false ]] && sugroup_exists; then : > "${orig_dir:-$backup_dir}/sugroup_created"; fi
+    record_kernel_args "${orig_dir:-$backup_dir}" "$kargs_before" || true
     # Tell the original backup what this run enabled and created as well.
     if [[ -n "$orig_dir" ]]; then
         local merged
@@ -3307,6 +3370,7 @@ revert_hardening() {
     local rollback_hook; rollback_hook=$(awk -F'=' '/^hook_rollback/{print $2}' "${backup_dir}/manifest.conf")
     local configs_ok=false
     REVERT_FAILED=false
+    local grub_before; grub_before=$(grub_defaults)
 
     # Restore config files to their EXACT backed-up state. Plain `tar x` only
     # overwrites/adds files, so anything the hardening *created* in a backed-up
@@ -3398,6 +3462,38 @@ revert_hardening() {
         log_error "No config archive in backup — no config file was restored."
     fi
     [[ "$configs_ok" == true ]] || REVERT_FAILED=true
+
+    # apt: grub.cfg is generated from the file just restored. The marker makes a
+    # second --unapply retry after a failed update-grub.
+    if [[ "$PKG_MANAGER" == "apt-get" ]] \
+       && { [[ "$(grub_defaults)" != "$grub_before" ]] || [[ -f "${backup_dir}/grub_pending" ]]; }; then
+        if update-grub >/dev/null 2>&1; then
+            rm -f "${backup_dir}/grub_pending"
+            log_info "GRUB configuration regenerated"
+        else
+            : > "${backup_dir}/grub_pending"
+            log_error "update-grub failed — the hardened kernel arguments are still in grub.cfg"
+            REVERT_FAILED=true
+        fi
+    fi
+    if [[ -f "${backup_dir}/kernel_args.txt" ]]; then
+        if restore_kernel_args "$backup_dir"; then
+            log_info "Kernel arguments restored"
+        else
+            log_error "grubby could not restore the kernel arguments"
+            REVERT_FAILED=true
+        fi
+    fi
+
+    # Only with /etc/pam.d back: hardened su rules still name the group.
+    if [[ "$configs_ok" == true && -f "${backup_dir}/sugroup_created" ]] && sugroup_unused; then
+        if groupdel sugroup; then
+            log_info "Removed the empty sugroup group"
+        else
+            log_error "Could not remove the sugroup group"
+            REVERT_FAILED=true
+        fi
+    fi
 
     if [[ -f "${backup_dir}/password_aging.txt" ]]; then
         local user min max warn inactive aged=0

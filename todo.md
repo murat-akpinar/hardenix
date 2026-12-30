@@ -153,6 +153,12 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
 - [ ] **Rocky 9.9 L1: `--unapply` sonrası iki kural baseline'a dönmüyor** (paket kaynaklı olanlar
       hariç): `ensure_pam_wheel_group_empty`, `file_permission_user_init_files` fail → pass kalıyor
       (58.4 → 60.3). Neden incelenmedi.
+- [ ] **`--unapply` `sugroup` grubunu ve kernel argümanlarını bırakıyordu; apply etkin ufw'yi
+      kaldırıyordu** (2026-12-30, kod ve SSG 0.1.83 script'i okuması). **Kod hazır (v1.12.2), VM testi
+      bekliyor.** Yarıda öldürülen apply bu kayıtları yazmaz. 22.04'te `check_ufw_active` kimliği
+      doğrulanmadı.
+- [ ] **Rocky'de `service_firewalld_enabled` hariç değil:** apply kapalı firewalld'u açarsa korunan
+      servisler ağdan erişilemeyebilir (varsayım). Bakımcı kararı bekliyor.
 - [x] **İkinci `--apply` değişiklik yapıyordu** ✅ v1.11.10 — oscap tüm kuralları düzeltmeden önce
       değerlendiriyor; ilk geçişin kurduğu paketlerle (aide → postfix, `pam_pwquality`, journal-remote
       soketi) uygulanabilir olan kurallar kalıyordu. Apply artık iki geçiş yapıyor. VM L1: ikinci
@@ -176,6 +182,13 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
 3. Apply öncesi/unapply sonrası: `find /var/log ~ -maxdepth 3 -printf '%m %p\n'` ve
    `ls /etc/rc?.d` farkı; unapply öncesi bir paketi elle kaldır, geri gelmemeli.
 4. Rocky: kernel güncellemesi varken `--fix-cve` iki kez; ikincisi reboot istemeli.
+
+6. (v1.12.2) `sugroup`: apply öncesi ve unapply sonrası `getent group sugroup` boş olmalı.
+   GRUB, Ubuntu: apply ile unapply arasında elle `update-grub`; unapply + reboot sonrası
+   `cat /proc/cmdline` içinde `apparmor=1 security=apparmor` kalmamalı. Rocky: L2 apply öncesi ve
+   unapply + reboot sonrası `grubby --info=ALL`, `cat /proc/cmdline /etc/kernel/cmdline`.
+7. (v1.12.2) Ubuntu: ufw açıkken (`ufw allow ssh`) apply; `ufw status` kuralları duruyor ve
+   "ufw firewall" algılanıyor olmalı. ufw kapalıyken apply sonrası dışarıdan `ssh` ve `curl`.
 
 Belgeden doğrulananlar: `is-active` birimlerden biri aktifse 0 döner (systemctl(1));
 `update-rc.d disable` S linkini K yapar (update-rc.d(8)); `dnf check-update` güncelleme varsa
@@ -287,8 +300,7 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
 
 - [ ] **L2 apply + reboot turu.** Varsayılan seviye 2, ama ayrıntılı apply kayıtlarının hepsi L1.
       Tur: L2 apply → reboot → unapply → reboot → karşılaştır.
-- [ ] **GRUB geri dönmeyebilir:** unapply `/etc/default/grub`'ı geri yüklüyor ama GRUB
-      yapılandırmasını yeniden üretmiyor (kod okuması). L2 turunda bakılacak.
+- [ ] **GRUB geri dönmeyebilir.** **Kod hazır (v1.12.2), VM testi bekliyor** (L2 turunda bakılacak).
 - [ ] **`--unapply` güncel ayarları ezebilir:** öncesinde yedek almıyor; sistem sertleştirilmemişken
       de eski yedeği geri yüklüyor.
 - [x] **Rapor saklama sınırı** ✅ v1.12.0 — `prune_reports()`: her türden en yeni 30 çalıştırma, `--keep N`

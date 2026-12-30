@@ -102,7 +102,7 @@ biter. Eksik bir motor çalıştırmayı hataya düşürmek yerine uyarıyla atl
   üyesi **ve** SSH anahtarı olan root dışı bir hesap kalıyor mu diye bakıyor.
   Kalmıyorsa geriye tek yolun konsol olduğunu açıkça yazıyor.
 - **Çalışan servis koruması** — aktif servisleri (**web, DNS, e-posta, FTP,
-  proxy**, LDAP, SNMP, DHCP, TFTP, rsync, CUPS, NFS/SMB, autofs) tespit edip onları kaldıracak veya durduracak kuralları hariç tutmayı önerir
+  proxy**, LDAP, SNMP, DHCP, TFTP, rsync, CUPS, NFS/SMB, autofs) tespit edip onları kaldıracak veya durduracak kuralları hariç tutmayı önerir; açık bir ufw güvenlik duvarı da aynı şekilde korunur
 - **Salt-okunur gerçekten salt-okunurdur** — tüm tarama modları ve `--dry-run`
   sisteme hiçbir şey yazmaz
 - Gözetimsiz çalıştırma için `--yes`, pipeline'ı kapıda durdurmak için `--min-score <N>`

@@ -87,6 +87,8 @@ exclusions:
   rules:
     # Firewall rules — a default DROP policy can cut the SSH connection
     - xccdf_org.ssgproject.content_rule_set_ufw_default_rule
+    # `ufw --force enable` denies incoming traffic by default
+    - xccdf_org.ssgproject.content_rule_check_ufw_active
     - xccdf_org.ssgproject.content_rule_set_iptables_default_rule
     - xccdf_org.ssgproject.content_rule_ip6tables_rules_for_open_ports
     - xccdf_org.ssgproject.content_rule_nftables_rules_permanent
