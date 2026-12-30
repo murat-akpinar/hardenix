@@ -101,6 +101,7 @@ dnf5 takes "cves" for an advisory name, and Fedora tags no reference as a CVE, s
 dnf5 reads "security" as an advisory name, so --fix-cve listed nothing and reported the system as up to date. Read the JSON advisory list instead and fail on an empty or unknown one. A repository dnf5 would skip now counts as a failed refresh.
 - *(apply)* Keep a way to become root after level 2, count debian cves ([ced7afa](https://github.com/murat-akpinar/hardenix/commit/ced7afa758929d30d7526cd9216d567f9c50c238))
 - level 2 comments out NOPASSWD sudoers entries; when nobody could become   root afterwards the rule is excluded, otherwise the accounts are named - debian: exclude the rules that make sudo unusable (mode 4110, noexec) - debian: match the feed by source package version instead of oscap, which   reported 0 cves with security updates pending - unapply also disables timers and sockets the hardening enabled - lynis no longer makes a scan write to /etc/lvm - say that a killed oscap may have run out of memory - dnf4: no false reboot notice when the kernel package is absent
+- *(unapply)* Save current configs first and refuse when nothing is hardened ([1318758](https://github.com/murat-akpinar/hardenix/commit/1318758af878e9d5152bf379a64ee0c8f6a0f94a))
 
 ### 📚 Documentation
 
