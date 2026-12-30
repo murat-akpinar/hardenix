@@ -289,7 +289,9 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
 - [ ] **`--unapply` güncel ayarları ezebilir:** öncesinde yedek almıyor; sistem sertleştirilmemişken
       de eski yedeği geri yüklüyor.
 - [ ] **Rapor saklama sınırı:** `reports/` hiç budanmıyor. Zamanlı taramanın ön şartı.
-- [ ] **Dış metindeki kontrol karakterleri** (feed, paket adı) terminale temizlenmeden gidiyor.
+- [x] **Dış metindeki kontrol karakterleri** (feed, paket adı) terminale temizlenmeden gidiyordu ✅ v1.11.26 —
+      `strip_ctl()` + Python listelerinde aynı süzgeç, run log dahil. Sahte feed/dnf çıktısıyla root'suz denendi,
+      VM'de denenmedi. Kapsam dışı: paket yöneticisinin kendi doğrudan çıktısı (`apt-get`/`dnf` install).
 - [x] **`--yes`'siz, stdin'siz `--apply` "Aborted" deyip 0 dönüyordu** ✅ v1.11.20 — EOF'ta hata ve exit 1;
       yazılan "n" hâlâ 0, `echo y |` çalışıyor.
 

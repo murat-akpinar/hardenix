@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.11.25"
+readonly SCRIPT_VERSION="1.11.26"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -80,11 +80,16 @@ ACTIVE_PROFILE_ID="" TAILORING_FILE=""
 _logf() {
     [[ -n "$LOG_FD" ]] || return 0
     local m; m=$(printf '%s' "$2" | sed 's/\\033\[[0-9;]*m//g')
+    m=${m//[[:cntrl:]]/}
     printf '%(%F %T)T %s %s\n' -1 "$1" "$m" 1>&"$LOG_FD" 2>/dev/null || true
 }
 log_info()    { echo -e "${GREEN}[✓]${NC} $1"; _logf INFO "$1"; }
 log_warn()    { echo -e "${YELLOW}[!]${NC} $1"; _logf WARN "$1"; }
 log_error()   { echo -e "${RED}[✗]${NC} $1" >&2; _logf ERROR "$1"; }
+
+# External text (feeds, package names, tool output) is stripped of control
+# characters, C1 included, before it reaches the terminal. Keeps tab and newline.
+strip_ctl() { LC_ALL=C sed 's/\xc2[\x80-\x9f]//g; s/[\x00-\x08\x0b-\x1f\x7f]//g'; }
 
 # Spinner: _spin <pid> <message> — shows animated progress while pid is running
 _spin() {
@@ -845,7 +850,7 @@ validate_profile() {
         log_error "Profile not found in datastream: $PROFILE_ID"
         echo ""
         echo "  Available profiles:"
-        echo "$profiles" | sed 's/^/    • /'
+        echo "$profiles" | strip_ctl | sed 's/^/    • /'
         exit 1
     fi
 }
@@ -942,7 +947,7 @@ oscap_check() {
         log_error "${what}: oscap failed (exit ${rc})."
     fi
     if [[ -s "$errlog" ]]; then
-        tail -n 5 "$errlog" | tr -d '\000-\010\013-\037\177' | sed 's/^/  /' >&2
+        tail -n 5 "$errlog" | strip_ctl | sed 's/^/  /' >&2
     fi
     if [[ -n "$note" ]]; then log_error "$note"; fi
     exit 1
@@ -1468,7 +1473,7 @@ print_failing_rules() {
     command -v python3 &>/dev/null || return
 
     python3 - "$arf" "$budget" <<'PYEOF'
-import sys
+import re, sys
 from collections import defaultdict
 import xml.etree.ElementTree as ET
 
@@ -1479,7 +1484,7 @@ budget = int(sys.argv[2]) if len(sys.argv) > 2 else 0
 rules = {}
 for rule in tree.iter(f'{{{NS}}}Rule'):
     rid   = rule.get('id', '')
-    title = rule.findtext(f'{{{NS}}}title') or ''
+    title = re.sub(r'[\x00-\x1f\x7f-\x9f]', ' ', rule.findtext(f'{{{NS}}}title') or '')
     sev   = rule.get('severity', 'unknown')
     rules[rid] = (title.strip(), sev)
 
@@ -1500,6 +1505,7 @@ for rr in tree.iter(f'{{{NS}}}rule-result'):
         rid = rr.get('idref', '')
         title, sev = rules.get(rid, ('', 'unknown'))
         short = rid.split('_rule_')[-1] if '_rule_' in rid else rid
+        short = re.sub(r'[\x00-\x1f\x7f-\x9f]', '', short)
         failed.append((SEV_ORDER.get(sev, 3), sev, short, title))
 
 failed.sort()
@@ -1661,6 +1667,7 @@ if arf and os.path.exists(arf):
             rid = rr.get('idref', '')
             sev = sev_of.get(rid, 'unknown')
             short = rid.split('_rule_')[-1] if '_rule_' in rid else rid
+            short = re.sub(r'[\x00-\x1f\x7f-\x9f]', '', short)
             failed.append((SEV_ORDER.get(sev, 3), sev, short))
     failed.sort()
 
@@ -2041,7 +2048,7 @@ run_scan() {
         log_error "Scan produced no output."
         if [[ -s "$err_log" ]]; then
             echo ""
-            sed 's/^/  /' "$err_log"
+            strip_ctl <"$err_log" | sed 's/^/  /'
         fi
         exit 1
     fi
@@ -2153,6 +2160,8 @@ combined  = (len(sys.argv) > 5 and sys.argv[5] == 'true')
 G='\033[0;32m'; R='\033[0;31m'; Y='\033[1;33m'; C='\033[0;36m'; B='\033[1m'; NC='\033[0m'
 
 def lname(t): return t.rsplit('}', 1)[-1]
+CTL = re.compile(r'[\x00-\x1f\x7f-\x9f]')
+def clean(s): return CTL.sub('', s)
 
 # 1) definition_ids that evaluated TRUE (i.e. system is vulnerable)
 vuln = set()
@@ -2182,21 +2191,21 @@ for ev, el in ET.iterparse(feed_f, ('end',)):
         title, adv_sev, found, refs = '', 'Untriaged', [], []
         for sub in el.iter():
             ln = lname(sub.tag)
-            if ln == 'title' and sub.text and not title: title = sub.text.strip()
+            if ln == 'title' and sub.text and not title: title = clean(sub.text.strip())
             elif ln == 'product' and sub.text and title not in pkg_of:   # Debian
-                pkg_of[title] = sub.text.strip()
+                pkg_of[title] = clean(sub.text.strip())
             elif ln == 'criterion' and title not in pkg_of:              # Ubuntu
                 # Kernel USNs test the *running* kernel across many flavours.
                 c = sub.get('comment') or ''
                 m = re.match(r'(\S+) source package in', c)
-                if m: pkg_of[title] = m.group(1)
+                if m: pkg_of[title] = clean(m.group(1))
                 elif c.startswith('Is kernel '): pkg_of[title] = 'kernel'
                 elif c.startswith('Is livepatch '): pkg_of[title] = 'livepatch'
-            elif ln == 'severity' and sub.text: adv_sev = sub.text.strip().title()
+            elif ln == 'severity' and sub.text: adv_sev = clean(sub.text.strip()).title()
             elif ln == 'cve' and sub.text:
                 m = re.search(r'CVE-\d{4}-\d+', sub.text)
                 if m:
-                    sev = (sub.get('cvss_severity') or sub.get('priority') or '').title()
+                    sev = clean(sub.get('cvss_severity') or sub.get('priority') or '').title()
                     found.append((m.group(), sev))
             elif ln == 'reference' and sub.get('source') == 'CVE':
                 m = re.search(r'CVE-\d{4}-\d+', sub.get('ref_id') or '')
@@ -2280,7 +2289,7 @@ PYEOF
 # Parse `dnf updateinfo list cves --security` output into the CVE-centric summary.
 print_cve_summary_dnf() {
     local f="$1" budget="${2:-0}"
-    command -v python3 &>/dev/null || { cat "$f"; return 0; }
+    command -v python3 &>/dev/null || { strip_ctl <"$f"; return 0; }
     python3 - "$f" "$budget" "$POSTURE_STATS" "$COMBINED_SCAN" <<'PYEOF'
 import sys, re
 f = sys.argv[1]
@@ -2291,7 +2300,7 @@ R='\033[0;31m'; Y='\033[1;33m'; NC='\033[0m'; B='\033[1m'
 rank = {'Critical':0,'Important':1,'Moderate':2,'Low':3,'':4}
 cve_map = {}; advs = set()
 for line in open(f, encoding='utf-8', errors='replace'):
-    p = line.split()
+    p = [re.sub(r'[\x00-\x1f\x7f-\x9f]', '', w) for w in line.split()]
     if len(p) < 2: continue
     ident, sev = p[0], p[1].split('/')[0]
     if ident.startswith('CVE-'):
@@ -2404,7 +2413,7 @@ scan_cve_oval() {
     print_cve_summary "$results" "$feed" "$(cve_list_budget)"
 
     if [[ "$PKG_MANAGER" == "apt-get" ]]; then
-        local third; mapfile -t third < <(third_party_packages)
+        local third; mapfile -t third < <(third_party_packages | strip_ctl)
         if [[ ${#third[@]} -gt 0 ]]; then
             log_warn "${#third[@]} installed package(s) come from outside the distro archive — this CVE scan does not cover them:"
             echo "    $(printf '%s ' "${third[@]:0:12}")$([[ ${#third[@]} -gt 12 ]] && echo "… (+$(( ${#third[@]} - 12 )))" || true)"
@@ -2575,7 +2584,7 @@ print_lynis_summary() {
         echo ""
         echo -e "  ${BOLD}Warnings:${NC}"
         grep '^warning\[\]=' "$dat" | cut -d'=' -f2- \
-            | awk -F'|' '{printf "    • [%s] %s\n", $1, $2}'
+            | strip_ctl | awk -F'|' '{printf "    • [%s] %s\n", $1, $2}'
     fi
 }
 
@@ -2610,7 +2619,7 @@ run_scan_lynis() {
         log_error "Lynis did not produce a fresh report (exit ${rc})."
         if [[ -s "$err_log" ]]; then
             echo ""
-            tail -20 "$err_log" | sed 's/^/  /'
+            tail -20 "$err_log" | strip_ctl | sed 's/^/  /'
             echo -e "  Full output: ${BOLD}${err_log}${NC}"
         fi
         exit 1
@@ -2784,7 +2793,8 @@ run_fix_cve() {
         log_error "Could not list security updates — nothing was installed."
         exit 1
     fi
-    [[ -z "$list" ]] || mapfile -t pkgs <<<"$list"
+    # Backslashes too: the names pass through `echo -e` below.
+    [[ -z "$list" ]] || mapfile -t pkgs < <(strip_ctl <<<"$list" | tr -d '\\')
     if [[ ${#pkgs[@]} -eq 0 ]]; then
         if [[ "$stale" == true ]]; then
             log_error "Cannot tell whether the system is up to date — fix the repositories and retry."

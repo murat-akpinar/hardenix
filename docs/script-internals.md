@@ -512,6 +512,8 @@ per-severity banners cost three rows each that a short console cannot spare.
 
 ## Conventions that keep it safe
 
+- Text from outside (feeds, package names, tool output, datastream titles) passes `strip_ctl()`, or the same filter in the Python listings, before it is printed. `_logf()` strips control characters from every log line.
+
 - **Every printed command must run when pasted.** Recovery hints use `$SELF_CMD`
   (`bash <abs path>/linuxharden.sh`), never `basename "$0"` — that yields a bare
   `linuxharden.sh` whatever the invocation, and the tool is not on `$PATH`, so
