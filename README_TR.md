@@ -554,6 +554,8 @@ yenilenmediyse uyarır (o durumda kuracak bir şey bulamaz ve yine "başarılı"
     kendileri raporda yazar, `--fail-on` her birini kendi severity'siyle sayar.
 - dnf5'te erişilemeyen bir depo, `skip_if_unavailable` işaretli olsa bile taramayı
   başarısız yapar: yoksa o deponun advisory'leri haber verilmeden eksik kalırdı.
+  `--fix-cve` uyarır ve diğer depolardaki güncellemeleri kurar; onlarda da bir şey yoksa
+  "up to date" demek yerine `1` döner.
 
 > Bunu zamanlı çalıştırmalarla eşleştirerek sürekli çıkan yeni CVE'leri yakala;
 > `--fail-on` / `--min-score` ile CI'da deploy'ları kapıda durdur.

@@ -348,11 +348,17 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       artık `updateinfo info --security --json` metninden okunuyor, tanınmayan çıktı exit 1, `--fail-on`
       çalışıyor. VM değil konteyner: Fedora 43 (dnf5 5.2.18) 0 → 38 CVE, Fedora 44 (5.4.10) 0 → 27 CVE,
       15'er advisory; Rocky 9.9'da (dnf4) çıktı aynı. Denenmedi: Fedora VM, `--scan` içindeki kutu.
-- [ ] **dnf5'te `--fix-cve` güncelleme varken "system is up to date" diyor.** `security_updates()`
-      içindeki `updateinfo list security`, `security`'yi advisory adı sayıp boş dönüyor, exit 0
-      (Fedora 43 konteyneri: `check-update --security` 100 dönerken liste boş). `list --security` de
-      yetmez: son kolon paket değil saat. Ayrıca `needs-restarting` ayrı komut değil, `dnf` alt komutu;
-      `services` reboot uyarısı çıkmaz. Yalnız komutlar denendi, `--fix-cve` koşturulmadı.
+- [x] **dnf5'te `--fix-cve` güncelleme varken "system is up to date" diyordu** ✅ v1.17.1 — `security`
+      advisory adı sayılıyordu; liste artık `updateinfo list --security --updates --json`'dan geliyor, boş
+      ya da tanınmayan liste exit 1. Erişilemeyen depo `skip_if_unavailable` olsa da yenileme hatası
+      sayılıyor. Reboot uyarısı `dnf needs-restarting` ve `kernel-core`'a bakıyor: `kernel` paketi
+      olmayan kutuda yanlış "reboot" çıkıyordu. VM değil konteyner, Fedora 43 (dnf5 5.2.18) + 44 (5.4.10):
+      listelendi, `--yes` ile kuruldu, ikinci koşu "up to date"; Rocky 9.9'da (dnf4) komutlar ve çıktı aynı.
+      Otomatik güncelleme raporu da dnf5'in timer'ını ve config sırasını okuyor. Denenmedi: Fedora VM,
+      gerçek reboot, `services` uyarısı (yalnız sahte exit 1), çalışmış bir timer'ın tarihi.
+- [ ] **dnf4: `kernel` paketi yoksa `--fix-cve` hep reboot istiyor.** `rpm -q kernel` "not installed"
+      yazısını stdout'a basıyor, sürüm sanılıyor (Rocky 9.9 konteynerinde görüldü). dnf5'te düzeltildi;
+      dnf4 yolu v1.11.25'in VM testi beklendiği için değiştirilmedi.
 - [ ] **`--only-severity high` ile seçici remediation.** Tam apply'ın riskini göze
       alamayan makineler için giriş yolu.
 

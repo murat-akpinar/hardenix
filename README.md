@@ -563,7 +563,9 @@ for more than 7 days (it then has nothing to install and still "succeeds").
     gives their number, the report lists them, and `--fail-on` counts each by its own
     severity.
 - On dnf5, a repository that cannot be reached fails the scan, even one marked
-  `skip_if_unavailable`: its advisories would be missing without notice.
+  `skip_if_unavailable`: its advisories would be missing without notice. `--fix-cve`
+  warns and installs what the other repositories offer; if they offer nothing, it
+  exits `1` instead of saying "up to date".
 
 > Pair this with scheduled runs to catch the steady stream of new CVEs, and use
 > `--fail-on` / `--min-score` to gate deployments in CI.

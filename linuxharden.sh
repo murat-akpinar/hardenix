@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.17.0"
+readonly SCRIPT_VERSION="1.17.1"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -2695,6 +2695,20 @@ for r in rows: print(r)
 PYEOF
 }
 
+# dnf5_update_names — package names from `dnf5 updateinfo list --json` on stdin.
+# Fails on an empty list and on anything but the known shape.
+dnf5_update_names() {
+    python3 -c '
+import json, sys
+try:
+    names = [a["nevra"] for a in json.load(sys.stdin)]
+    if not names or not all(isinstance(n, str) and n for n in names):
+        raise ValueError("no package names")
+except (ValueError, KeyError, TypeError) as e:
+    sys.exit(f"  unrecognised dnf5 output: {e!r}")
+print("\n".join(names))'
+}
+
 # RHEL family (dnf/yum): use native updateinfo errata. OVAL is inaccurate on
 # RHEL *rebuilds* (Rocky/Alma) because Red Hat's feed gates on redhat-release
 # and version strings differ — it massively over-reports.
@@ -2880,12 +2894,22 @@ report_auto_updates() {
             ;;
         dnf|yum)
             what="dnf-automatic"
-            local t ts
-            for t in dnf-automatic-install.timer dnf-automatic.timer; do
+            local t ts timers=(dnf-automatic-install.timer dnf-automatic.timer)
+            # There dnf-automatic.timer is an alias: "is-enabled" is always true.
+            is_dnf5 "$PKG_MANAGER" && timers=(dnf5-automatic.timer) || true
+            for t in "${timers[@]}"; do
                 systemctl is-enabled -q "$t" 2>/dev/null || continue
                 on=true; what="$t"
                 # The plain timer only downloads unless automatic.conf says apply.
-                if [[ "$t" == dnf-automatic.timer ]] \
+                if is_dnf5 "$PKG_MANAGER"; then
+                    # dnf5 merges these files, the last setting wins (5.4 adds conf.d).
+                    local apply
+                    apply=$(sed -n 's/^apply_updates\s*=\s*//p' /etc/dnf/dnf5-plugins/automatic.conf \
+                            /etc/dnf/automatic.conf /etc/dnf/automatic.conf.d/*.conf 2>/dev/null | tail -1) || true
+                    if [[ ! "${apply,,}" =~ ^(yes|true|1|on)[[:space:]]*$ ]]; then
+                        on=false; what="$t downloads only, apply_updates = no"
+                    fi
+                elif [[ "$t" == dnf-automatic.timer ]] \
                    && ! grep -qiE '^\s*apply_updates\s*=\s*(yes|true|1)\s*$' /etc/dnf/automatic.conf 2>/dev/null; then
                     on=false; what="$t downloads only, apply_updates = no"
                 fi
@@ -3100,6 +3124,13 @@ security_updates() {
             "$PKG_MANAGER" -q check-update --security >/dev/null || rc=$?
             [[ $rc -ne 0 ]] || return 0
             [[ $rc -eq 100 ]] || return 1
+            if is_dnf5 "$PKG_MANAGER"; then
+                # dnf5 reads "security" as an advisory name and lists nothing.
+                # 100 above says updates exist, so an empty list is an error too.
+                "$PKG_MANAGER" -q updateinfo list --security --updates --json \
+                    | dnf5_update_names | sort -u
+                return
+            fi
             "$PKG_MANAGER" -q updateinfo list security \
                 | awk 'NF>=3 {print $NF}' | sort -u
             ;;
@@ -3122,8 +3153,15 @@ reboot_pending_reason() {
                   | sed 's/^vmlinuz-//' | sort -V | tail -1)
 
     case "$PKG_MANAGER" in
-        dnf|yum) newest=$(rpm -q kernel --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' 2>/dev/null \
-                          | sort -V | tail -1) ;;
+        dnf|yum) if is_dnf5 "$PKG_MANAGER"; then
+                     # Fedora cloud images carry kernel-core without "kernel", and
+                     # rpm prints "not installed" on stdout.
+                     newest=$(rpm -q kernel-core --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' 2>/dev/null \
+                              | sed '/not installed/d' | sort -V | tail -1)
+                 else
+                     newest=$(rpm -q kernel --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' 2>/dev/null \
+                          | sort -V | tail -1)
+                 fi ;;
         *)       newest="$boot_newest" ;;
     esac
 
@@ -3133,7 +3171,12 @@ reboot_pending_reason() {
     # processes hold the old libraries.
     case "$PKG_MANAGER" in
         apt-get) [[ -f /var/run/reboot-required ]] && { echo "services"; return 0; } ;;
-        dnf|yum) if command -v needs-restarting &>/dev/null; then
+        dnf|yum) if is_dnf5 "$PKG_MANAGER"; then
+                     # A dnf subcommand there: 1 = reboot, 2 = plugin not installed.
+                     local rc=0
+                     "$PKG_MANAGER" needs-restarting &>/dev/null || rc=$?
+                     [[ $rc -ne 1 ]] || { echo "services"; return 0; }
+                 elif command -v needs-restarting &>/dev/null; then
                      needs-restarting -r &>/dev/null || { echo "services"; return 0; }
                  fi ;;
     esac
@@ -3157,7 +3200,11 @@ run_fix_cve() {
     local stale=false
     case "$PKG_MANAGER" in
         apt-get) apt-get -o APT::Update::Error-Mode=any update -qq || stale=true ;;
-        dnf|yum) "$PKG_MANAGER" -q makecache || stale=true ;;
+        dnf|yum)
+            local strict=()
+            # dnf5 skips a broken repo in silence, and its updates with it.
+            is_dnf5 "$PKG_MANAGER" && strict=('--setopt=*.skip_if_unavailable=False') || true
+            "$PKG_MANAGER" -q "${strict[@]}" makecache || stale=true ;;
         zypper)  zypper -q refresh || stale=true ;;
     esac
     [[ "$stale" == false ]] || log_warn "Metadata refresh failed — the security list may be incomplete."
@@ -3193,7 +3240,9 @@ run_fix_cve() {
     local running target=""; running=$(uname -r)
     case "$PKG_MANAGER" in
         apt-get) target=$(printf '%s\n' "${pkgs[@]}" | sed -n 's/^linux-image-\([0-9].*\)$/\1/p' | sort -V | tail -1) ;;
-        dnf|yum) target=$(printf '%s\n' "${pkgs[@]}" | sed -n 's/^kernel-\([0-9].*\)$/\1/p' | sort -V | tail -1) ;;
+        dnf|yum)
+            local core=""; is_dnf5 "$PKG_MANAGER" && core="core-" || true
+            target=$(printf '%s\n' "${pkgs[@]}" | sed -n "s/^kernel-${core}\([0-9].*\)\$/\1/p" | sort -V | tail -1) ;;
     esac
     log_info "Running kernel : ${running}"
     if [[ -z "$target" ]]; then

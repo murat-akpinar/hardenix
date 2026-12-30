@@ -340,7 +340,11 @@ vendor feed cannot cover them. Each CVE row carries the affected package: Ubuntu
 age (`update-success-stamp`, touched by every successful `apt-get update`): a run
 on stale lists finds nothing to install and still reports success; dnf looks for an enabled
 `dnf-automatic-install.timer` or `dnf-automatic.timer` (the latter counts only
-with `apply_updates = yes`) and dates it from `LastTriggerUSec`. Off, never run,
+with `apply_updates = yes`) and dates it from `LastTriggerUSec`. On dnf5 the timer is
+`dnf5-automatic.timer` (`dnf-automatic.timer` is an alias there, which `is-enabled`
+always accepts), and `apply_updates` is the last value set in
+`/etc/dnf/dnf5-plugins/automatic.conf`, `/etc/dnf/automatic.conf`, then
+`/etc/dnf/automatic.conf.d/*.conf` (read by 5.4, not by 5.2). Off, never run,
 or last run > 7 days ago → `log_warn`. zypper: no standard mechanism, nothing
 printed.
 
@@ -370,15 +374,19 @@ a word. `--scan` and `--scan-cve` only; any other mode, and Arch, exit 1.
 (`apt-get -s dist-upgrade` grep — `dist-upgrade`, because a kernel fix installs a
 new ABI package that `upgrade` keeps back, and `-t <codename>-security`, because
 once `-updates` carries a newer build than the security fix the candidate's
-`Inst` line no longer names a security pocket; `dnf updateinfo list security`;
+`Inst` line no longer names a security pocket; `dnf updateinfo list security`, on
+dnf5 `updateinfo list --security --updates --json`;
 `zypper list-patches --category security`; Arch has no security channel →
 unsupported). A failed metadata refresh (apt: `Error-Mode=any`, since
 `apt-get update` otherwise exits 0) warns and still installs what is listed;
 with an empty list, or a failed query, it exits 1 instead of reporting "up to
-date". Installs only those, then recommends re-running `--scan-cve` to
+date". On dnf5 the refresh runs with `*.skip_if_unavailable=False`, so a skipped repo
+counts as a failed refresh, and an empty or unknown JSON list after `check-update`
+announced updates is a failed query. Installs only those, then recommends re-running `--scan-cve` to
 verify. The scan→fix→rescan loop is the intended usage. Before the
 confirmation it prints `uname -r` and the incoming kernel (`linux-image-<ver>` on
-apt, `kernel-<ver>` on dnf; zypper patch names carry no version, so only the
+apt, `kernel-<ver>` on dnf, `kernel-core-<ver>` on dnf5, where the `kernel` package may
+be absent; zypper patch names carry no version, so only the
 running kernel). Ubuntu's kernel USNs test the *running* kernel ("Is kernel
 'linux' running?"), so kernel CVEs stay listed until the reboot. zypper's informational
 exit codes are not failures: `103` (zypper patched itself) triggers a second
