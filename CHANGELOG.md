@@ -107,6 +107,7 @@ The exit-code contract shipped in v1.2.1 — both READMEs and script-internals c
 - Add failure, output and second-apply rules to CLAUDE.md ([b7c45cb](https://github.com/murat-akpinar/hardenix/commit/b7c45cbf82acdaafb298f58381d85176e9a06270))
 - Record the 2026-12-29 smoke cycle findings ([22bcc8b](https://github.com/murat-akpinar/hardenix/commit/22bcc8b7a91b9c86e351be59a2fca66f3932e71b))
 - Verify the rocky unapply fix and record review findings ([1ea217d](https://github.com/murat-akpinar/hardenix/commit/1ea217d1c422408b2ccfc05114445a8a6a9e553a))
+- Add the pending vm test checklist ([3a38d90](https://github.com/murat-akpinar/hardenix/commit/3a38d90d41003c173755f75b5cfb0ce98cf9086c))
 
 ### 🎨 Styling
 
