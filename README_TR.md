@@ -20,6 +20,10 @@ tek YAML profili ile birbirini tamamlayan üç güvenlik katmanını yönetir:
 
 Düz `--scan` tüm read-only katmanları tek seferde çalıştırır.
 
+![Sıkılaştırılmamış bir Ubuntu 24.04'ün durum kutusu: uyumluluk %67,8, Lynis 59/100, 1385 bilinen CVE, başarısız kurallar severity başına bir sütunda](docs/images/scan.png)
+
+*`--scan`'in sonunda bastığı kutu, `--last` ile yeniden yazdırıldı: sıkılaştırmadan önce, kutudan çıktığı gibi bir Ubuntu 24.04.*
+
 **Golden-image akışı** için tasarlandı: boş bir sunucu template'ini sıkılaştır, base
 imaja göm, sonra uygulamaları üstüne kur.
 

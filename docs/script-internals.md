@@ -445,7 +445,8 @@ Lynis installation itself is `install_lynis_pkg(strict)`: `strict=true` (only vi
 (the Lynis leg of plain `--install`) logs a warning and **continues** — Lynis is a
 second-opinion layer and its absence must not break the core OpenSCAP setup. On
 RHEL family (`dnf`/`yum`) a failed install prints an EPEL hint (`dnf install -y
-epel-release`), since Lynis isn't in the base repos there.
+epel-release`), since Lynis isn't in the base repos there; `--with-epel` enables
+EPEL first (`dnf`/`yum` only, third-party repo, so never by default).
 
 `--uninstall` reverts hardening **first** (same path as `--unapply`), then removes
 the OpenSCAP/SSG packages **and** Lynis (if installed).

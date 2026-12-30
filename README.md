@@ -20,6 +20,10 @@ script handles three complementary layers of security from one YAML profile:
 
 Plain `--scan` runs all read-only layers in one go.
 
+![Posture box of a stock Ubuntu 24.04: compliance 67.8 %, Lynis 59/100, 1385 known CVEs, failing rules in one column per severity](docs/images/scan.png)
+
+*The box `--scan` ends with, reprinted by `--last`: a stock Ubuntu 24.04 before hardening.*
+
 Built for the **golden-image workflow**: harden a blank server template, bake it
 into your base image, then layer applications on top.
 
