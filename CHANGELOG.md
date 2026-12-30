@@ -103,6 +103,8 @@ dnf5 reads "security" as an advisory name, so --fix-cve listed nothing and repor
 - *(apply)* Keep a way to become root after level 2, count debian cves ([ced7afa](https://github.com/murat-akpinar/hardenix/commit/ced7afa758929d30d7526cd9216d567f9c50c238))
 - level 2 comments out NOPASSWD sudoers entries; when nobody could become   root afterwards the rule is excluded, otherwise the accounts are named - debian: exclude the rules that make sudo unusable (mode 4110, noexec) - debian: match the feed by source package version instead of oscap, which   reported 0 cves with security updates pending - unapply also disables timers and sockets the hardening enabled - lynis no longer makes a scan write to /etc/lvm - say that a killed oscap may have run out of memory - dnf4: no false reboot notice when the kernel package is absent
 - *(unapply)* Save current configs first and refuse when nothing is hardened ([1318758](https://github.com/murat-akpinar/hardenix/commit/1318758af878e9d5152bf379a64ee0c8f6a0f94a))
+- *(unapply)* Restore pam-auth-update state so the next apply enforces pam rules ([b25987e](https://github.com/murat-akpinar/hardenix/commit/b25987e07bb702e4b53053c8c3148f3d98578d9f))
+Restoring /etc/pam.d alone left /var/lib/pam and the cac_* profiles behind. pam-auth-update then took the missing lines for a local edit, and a second apply on Ubuntu stayed at 93.2 % without faillock and pwquality.
 
 ### 📚 Documentation
 
