@@ -33,6 +33,7 @@ OpenSCAP 1.3.9 can deadlock in its probe layer and swallow SIGTERM, which left -
 - *(scan)* Write a per-run log to /var/log/hardenix ([05dc087](https://github.com/murat-akpinar/hardenix/commit/05dc087380b781e0e24cc590e2c5e522139e57bb))
 Every root run appends its status lines, confirm() answers, result counts and exit code, colour-stripped and timestamped, to /var/log/hardenix/run-<ts>-<pid>.log (0700 dir, 0600 files, newest 100 kept). Stdout is deliberately not tee'd so TTY detection is unchanged. Failing to open the log never fails the run.
 - *(scan)* Prune old reports, newest 30 of each kind or --keep N ([b921bb9](https://github.com/murat-akpinar/hardenix/commit/b921bb9adba531e199c9184c816cc660b979af6b))
+- *(apply)* Warn before the baseline turns firewalld on ([b172434](https://github.com/murat-akpinar/hardenix/commit/b1724344e7d6dfa937c258ef61cce23f0d067629))
 
 ### 🐛 Bug Fixes
 
