@@ -27,6 +27,9 @@ backup:
     - /etc/sysctl.d
     - /etc/security
     - /etc/pam.d
+    # pam-auth-update state and profiles: must match /etc/pam.d
+    - /var/lib/pam
+    - /usr/share/pam-configs
     - /etc/audit
     - /etc/login.defs
     - /etc/sudoers

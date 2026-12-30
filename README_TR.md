@@ -405,6 +405,8 @@ backup:
     - /etc/sysctl.d
     - /etc/security
     - /etc/pam.d
+    - /var/lib/pam              # apt dağıtımları: /etc/pam.d ile birlikte olmalı
+    - /usr/share/pam-configs    # apt dağıtımları: /etc/pam.d ile birlikte olmalı
 
 exclusions:
   rules:    []        # XCCDF rule ID'leri — tailoring dosyasına eklenir

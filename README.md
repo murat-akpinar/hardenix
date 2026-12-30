@@ -410,6 +410,8 @@ backup:
     - /etc/sysctl.d
     - /etc/security
     - /etc/pam.d
+    - /var/lib/pam              # apt distros: must go with /etc/pam.d
+    - /usr/share/pam-configs    # apt distros: must go with /etc/pam.d
 
 exclusions:
   rules:    []        # XCCDF rule IDs — added to tailoring file

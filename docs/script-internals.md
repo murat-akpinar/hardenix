@@ -287,6 +287,12 @@ that fails it asks; `--yes`, so also the dead-man revert, goes on without the co
    not exist at backup time (`absent_paths.txt`, e.g. `/etc/cron.allow`) is deleted
    unless a package owns it. Last, new `/dev/null` links (unit masks) and new
    dangling links are removed, under the same list; other new links stay, they may enable a later app.
+   On apt distros `/var/lib/pam` and `/usr/share/pam-configs` go back together with
+   `/etc/pam.d`: with a stale record `pam-auth-update` takes the missing lines for
+   an admin's edit and leaves the next apply without faillock and pwquality (before
+   v1.20.1; a backup made by an older version still has this gap). A profile owned by a
+   package that stays (`pwquality`) is kept, off and marked as seen; the next apply
+   turns it on again when `accounts_password_pam_retry` needs it (`enable_pwquality()`).
    **Password aging** (min/max/warn/inactive) is put back with `chage`, only for
    accounts whose values differ; hashes and expiry dates are never recorded.
    **Log and init file permissions** (`/var/log`, home directories and their dot

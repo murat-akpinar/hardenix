@@ -45,10 +45,18 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
 
 ### P0 — Açık hatalar (2026-12-29)
 
-- [ ] **Ubuntu: apply → unapply → apply'da PAM kuralları düzelmiyor.** İkinci apply 98.0 yerine 93.2; 17 kural
-      (pwquality, faillock, pwhistory) fail kalıyor, apply yine de 0 dönüyor. v1.19.0'da da aynı (VM 2026-12-30, L1).
-      Muhtemel neden: unapply `/etc/pam.d`'yi geri alıyor ama `/var/lib/pam/seen` `cac_*` profillerini "görülmüş"
-      sayıyor, `pam-auth-update` onları yeniden açmıyor. Debian'da bakılmadı.
+- [x] **Ubuntu: apply → unapply → apply'da PAM kuralları düzelmiyor** ✅ v1.20.1 — unapply `/etc/pam.d`'yi geri
+      alıyor, `pam-auth-update`'in kaydını (`/var/lib/pam`) ve `cac_*` profillerini bırakıyordu; araç eksik satırları
+      admin'in silmesi sanıyordu. İkisi de artık yedekte. Debian L2'de aynı turda `pam_pwquality` satırı `pam_unix`'in
+      altına ekleniyordu (kural çalışmıyor, skor yine 93.5): `enable_pwquality()`. VM 2026-12-30, temiz disk, apply →
+      unapply → apply → apply → unapply: Ubuntu L1 67.8 → 98.0, ikinci apply 98.0 (önce 93.2); Debian L2 46.9 → 93.5,
+      ikinci 93.5; `common-*` ilk apply ile birebir, unapply sonrası `/etc/pam.d` ilk hâlinde. Denenmedi: 22.04,
+      gerçek parola değiştirme. 1.20.1 öncesi yedekten dönen ya da eski sürümle geri alınmış makinede hata sürer.
+- [ ] **`--unapply`, kurulu bıraktığı paketin `/etc` dosyalarını siliyor.** Apply'ın kurduğu paket kalıyor ama yedekte
+      olmayan dosyaları gidiyor. Debian 12 L1'de ölçüldü: `/etc/pam.d/cron`, `/etc/audit/auditd.conf`,
+      `/etc/logrotate.d/rsyslog`, `/etc/default/cron`…; Ubuntu'da `security/pwquality.conf`, `rsyslog.d/postfix.conf`.
+      dpkg silinen conffile'ı kendiliğinden geri koymaz; sonraki apply'da da eksik kalıyorlar. Çözüm adayı: dizin
+      döngüsünde de `pkg_owns()` (v1.11.6'da `files_after.txt` seçilmişti, ikisi birlikte olabilir). Rocky'de bakılmadı.
 - [x] **KRİTİK: Rocky'de `--unapply` PAM'i bozuyor, giriş kapanıyor.** ✅ v1.11.3
       (`cp -a --remove-destination` + authselect profillerine `/etc/nsswitch.conf`). VM'de
       doğrulandı (2026-12-29, Rocky 9.9): L1 apply 58.4 → 97.7, `system-auth` ve

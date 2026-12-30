@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.20.0"
+readonly SCRIPT_VERSION="1.20.1"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -872,6 +872,19 @@ for _, el in ET.iterparse(sys.argv[1]):
                          for s in el.iter(NS + 'select')))
 sys.exit(1)
 PYEOF
+}
+
+# Only installing libpam-pwquality enables its PAM profile. With the package already
+# there (it stays after --unapply) the retry rule appends its line below pam_unix,
+# where it checks a password that is already changed — and the scan still passes.
+enable_pwquality() {
+    local rule=accounts_password_pam_retry
+    [[ -f /usr/share/pam-configs/pwquality && "$EXCLUSION_RULES" != *"content_rule_${rule}"* ]] || return 0
+    ! grep -qsE '^[^#]*pam_pwquality\.so' /etc/pam.d/common-password || return 0
+    profile_selects "$rule" || return 0
+    DEBIAN_FRONTEND=noninteractive pam-auth-update --enable pwquality </dev/null >/dev/null 2>&1 || true
+    grep -qsE '^[^#]*pam_pwquality\.so' /etc/pam.d/common-password \
+        || log_warn "Could not enable the pwquality PAM profile — check the order in /etc/pam.d/common-password."
 }
 
 # The strict baselines comment out every sudoers entry with NOPASSWD, the whole
@@ -3576,6 +3589,8 @@ run_apply() {
     if sugroup_exists; then had_sugroup=true; fi
     if [[ "$PKG_MANAGER" == dnf || "$PKG_MANAGER" == yum ]]; then kargs_before=$(kernel_args); fi
 
+    enable_pwquality
+
     # Apply fixes. Two passes: oscap evaluates every rule before fixing any, so a
     # rule that only applies (or starts failing) because of an earlier fix — a
     # package it installed, a service that came with it — needs a second look.
@@ -4044,8 +4059,11 @@ revert_hardening() {
                     # Remove files the apply added (see apply_created).
                     if [[ -d "$path" ]]; then
                         while IFS= read -r -d '' f; do
-                            [[ -e "$src/${f#"$path"/}" || -L "$src/${f#"$path"/}" ]] \
-                                || ! apply_created "$backup_dir" "$f" || rm -f "$f" 2>>"$err" || true
+                            if [[ -e "$src/${f#"$path"/}" || -L "$src/${f#"$path"/}" ]] \
+                               || ! apply_created "$backup_dir" "$f"; then continue; fi
+                            # Added packages stay, and so do their files outside /etc.
+                            if [[ "$f" == /usr/* ]] && pkg_owns "$f"; then continue; fi
+                            rm -f "$f" 2>>"$err" || true
                         done < <(find "$path" -type f ! -name "${DEADMAN_UNIT}.*" ! -name "${SCAN_UNIT}.*" -print0)
                     fi
                     mkdir -p "$path"
@@ -4057,6 +4075,15 @@ revert_hardening() {
                     cp -a --remove-destination "$src" "$path" 2>>"$err" || true
                 fi
             done
+            # PAM profile of a package that stays (pwquality): unseen, the next
+            # pam-auth-update would turn it on by itself.
+            if [[ -f "$tmp/var/lib/pam/seen" ]]; then
+                for f in /usr/share/pam-configs/*; do
+                    [[ -f "$f" && ! -e "$tmp$f" ]] || continue
+                    grep -qxF -- "${f##*/}" /var/lib/pam/seen \
+                        || echo "${f##*/}" 2>>"$err" >> /var/lib/pam/seen || true
+                done
+            fi
             # Links hardening left: unit masks, and links whose target went away
             # above (so after the loop). Any other new link stays — it may be the
             # enable link of an app installed since. So does a mask set since.
