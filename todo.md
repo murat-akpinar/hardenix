@@ -303,8 +303,12 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
 - [x] **L2 apply + reboot turu.** Varsayılan seviye 2, ama ayrıntılı apply kayıtlarının hepsi L1.
       Tur: ✅ VM turu 2026-12-30. L2 apply → reboot → unapply → reboot → karşılaştır.
 - [x] **GRUB geri dönmeyebilir.** ✅ v1.12.2, VM turu 2026-12-30.
-- [ ] **`--unapply` güncel ayarları ezebilir:** öncesinde yedek almıyor; sistem sertleştirilmemişken
-      de eski yedeği geri yüklüyor.
+- [x] **`--unapply` güncel ayarları ezebiliyordu** ✅ v1.19.0 — geri almadan önce config'leri yedek dizinine
+      `before_revert_<ts>.tar.gz` olarak kaydediyor; kayıtlı sertleştirme yoksa bir şey değiştirmeden exit 1
+      (`--from` ile zorlanır, bekleyen dead-man her zaman geri alır), `--uninstall` o durumda geri almayı atlıyor.
+      Kopya alınamazsa soruyor, `--yes` kopyasız devam ediyor. VM 2026-12-30, L1, reboot'suz: Ubuntu 24.04
+      67.8 → 98.0, Rocky 9.9 57.3 → 98.1; elle değişiklik kopyada, ikinci unapply reddedildi, `--deadman 1`
+      geri aldı. Denenmedi: Debian, Arch, gerçekten dolu disk (sahte `tar` hatasıyla denendi).
 - [x] **Rapor saklama sınırı** ✅ v1.12.0 — `prune_reports()`: her türden en yeni 30 çalıştırma, `--keep N`
       ile N (`0` = hepsi). Root'suz sahte dizinde denendi, VM'de denenmedi.
 - [x] **Dış metindeki kontrol karakterleri** (feed, paket adı) terminale temizlenmeden gidiyordu ✅ v1.11.26 —

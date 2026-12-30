@@ -367,7 +367,7 @@ Tek katmanlı modlar (`--scan-compliance`, `--scan-lynis`, `--scan-cve`) kendi
 | Kod | Anlamı |
 |-----|--------|
 | `0` | Başarılı (`--help` dahil) |
-| `1` | Hata: kullanım hatası, bilinmeyen/çakışan bayrak, eksik bağımlılık, kullanılabilir yedek yok, yedek alınamadı, geri alma eksik kaldı, yamalama başarısız, `--fail-on` verildi ama CVE taraması tamamlanmadı |
+| `1` | Hata: kullanım hatası, bilinmeyen/çakışan bayrak, eksik bağımlılık, kullanılabilir yedek yok, geri alınacak sıkılaştırma kaydı yok, yedek alınamadı, geri alma eksik kaldı, yamalama başarısız, `--fail-on` verildi ama CVE taraması tamamlanmadı |
 | `2` | `--min-score N` barajı: uyumluluk skoru eşiğin altında; ya da `--fail-on`: bekleyen bir CVE verilen severity'de veya üstünde |
 
 Kullanım hatası her zaman sıfırdan farklı döner; yanlış yazılmış bir bayrak
@@ -433,6 +433,7 @@ altına yedek alır:
 │   ├── services_enabled_after.txt  # …ve remediation'dan hemen sonra
 │   ├── packages.txt            # Yedek anındaki kurulu paketler
 │   ├── packages_removed.txt    # Remediation'ın kaldırdıkları
+│   ├── before_revert_*.tar.gz  # --unapply'ın bulduğu config dosyaları
 │   ├── manifest.conf           # Metadata (distro, profil, hook bilgisi)
 │   ├── profile.yml             # O anki profil kopyası
 │   ├── pre_hardening.arf       # Uygulama öncesi tarama
@@ -455,6 +456,11 @@ SSH host private key'leri ve `sudoers` içerirler.
 - Servis enable/disable durumu geri yüklenir (masked unit'ler önce unmask edilir).
 - Hardening'in **eklediği** paketler ve OpenSCAP **korunur** — `--unapply` ayarları
   geri alır, uygulama silmez. Geri alıp OpenSCAP'i de kaldırmak için `--uninstall`.
+- Config dosyalarının geri almadan hemen önceki hali yedek dizinine kaydedilir.
+  Kendi değişikliğini geri getirmek için:
+  `sudo tar xzf /var/lib/linuxharden/<zaman damgası>/before_revert_<zaman damgası>.tar.gz -C / etc/<dosya>`
+- Sıkılaştırma kaydı olmayan sistemde hiçbir şey değiştirmez ve 1 ile çıkar; yine de
+  geri yüklemek için yedeği `--from <zaman damgası>` ile ver.
 - Bir config dosyası, parola yaşı ya da paket geri yüklenemezse "Revert INCOMPLETE"
   der ve 1 ile çıkar.
 

@@ -372,7 +372,7 @@ and their original grouped-by-severity listing.
 | Code | Meaning |
 |------|---------|
 | `0` | Success (including `--help`) |
-| `1` | Error: usage error, unknown/conflicting flag, missing dependency, no usable backup, failed backup, incomplete revert, failed patching, `--fail-on` without a complete CVE scan |
+| `1` | Error: usage error, unknown/conflicting flag, missing dependency, no usable backup, no recorded hardening to revert, failed backup, incomplete revert, failed patching, `--fail-on` without a complete CVE scan |
 | `2` | `--min-score N` gate: the compliance score is below the threshold; or `--fail-on`: a pending CVE is at or above the severity |
 
 A usage error always exits non-zero, so a typo'd flag fails a pipeline instead of
@@ -443,6 +443,7 @@ Backup directories are root-only (0700): they hold the SSH host private keys and
 │   ├── services_enabled_after.txt  # …and right after the remediation
 │   ├── packages.txt            # Installed packages at backup time
 │   ├── packages_removed.txt    # What the remediation removed
+│   ├── before_revert_*.tar.gz  # Config files as --unapply found them
 │   ├── manifest.conf           # Metadata (distro, profile, hook info)
 │   ├── profile.yml             # Copy of the profile at that time
 │   ├── pre_hardening.arf       # Scan before applying
@@ -462,6 +463,11 @@ Backup directories are root-only (0700): they hold the SSH host private keys and
 - Packages the hardening **added** and OpenSCAP itself are **kept** — `--unapply`
   reverts settings, it does not uninstall applications. Use `--uninstall` to
   revert *and* remove OpenSCAP.
+- The config files as they were just before the revert are saved in the backup
+  directory. To get an edit of yours back:
+  `sudo tar xzf /var/lib/linuxharden/<timestamp>/before_revert_<timestamp>.tar.gz -C / etc/<file>`
+- On a system with no recorded hardening it changes nothing and exits 1; name the
+  backup with `--from <timestamp>` to restore it anyway.
 - If a config file, password aging or a package cannot be restored, it says
   "Revert INCOMPLETE" and exits 1.
 

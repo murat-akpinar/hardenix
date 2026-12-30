@@ -245,6 +245,15 @@ move it, so stacked applies still revert to the original state. The value must m
 the dead-man unit are left alone, and a miss lists the backups that exist
 (`--keep` may have pruned the one asked for).
 
+Without `--from` it refuses (exit 1, nothing changed) when no apply is recorded
+(`STATE_FILE` absent): the old backup would overwrite every edit made since. A
+pending dead-man switch overrides that (`needs_revert()`). An incomplete revert
+prints the `--from` command to retry with. `--uninstall` skips the revert instead.
+
+Before the first change `save_current_configs()` archives the same paths as they are
+now to `before_revert_<ts>.tar.gz` inside the backup used (0600, pruned with it). If
+that fails it asks; `--yes`, so also the dead-man revert, goes on without the copy.
+
 1. **Configs — exact restore.** `configs.tar.gz` is extracted to a staging dir;
    for each backed-up path, files the hardening *created* (like
    `/etc/modprobe.d/cramfs.conf`) are deleted: absent from the backup and listed in
@@ -431,6 +440,7 @@ Written by `create_backup()` before any mutation; consumed by `revert_hardening(
 ├── files_before.txt        # files and links under config_dirs
 ├── files_after.txt         # same, right after remediation and the post hook
 ├── packages.txt            # installed-package snapshot
+├── before_revert_<ts>.tar.gz  # configs as --unapply found them (only after a revert)
 ├── manifest.conf           # distro, profile IDs, env, xml_path, rollback hook, prior level
 ├── profile.yml             # the profile used, frozen at apply time
 ├── pre_hardening.arf       # scan before  ┐ self-documenting

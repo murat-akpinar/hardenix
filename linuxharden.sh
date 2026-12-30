@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.18.0"
+readonly SCRIPT_VERSION="1.19.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -3838,6 +3838,33 @@ latest_backup_dir() {
     echo "$dir"
 }
 
+# needs_revert — false when no apply is recorded. A pending dead-man switch always
+# counts: the marker must never talk a safety net out of firing.
+needs_revert() {
+    [[ -e "$STATE_FILE" || -n "${HARDENIX_DEADMAN:-}" ]] || deadman_armed
+}
+
+# save_current_configs <backup_dir> — archive the config paths as they are now,
+# next to the backup about to overwrite them: edits made since the apply are in
+# neither the backup nor, a moment later, on the system.
+save_current_configs() {
+    local out p err rc=0 existing=()
+    out="$1/before_revert_$(date +%Y%m%d_%H%M%S).tar.gz"
+    for p in $BACKUP_DIRS; do
+        if [[ -e "$p" || -L "$p" ]]; then existing+=("$p"); fi
+    done
+    [[ ${#existing[@]} -gt 0 ]] || return 0
+    err=$(umask 077; tar czf "$out" --exclude="${DEADMAN_UNIT}.*" "${existing[@]}" 2>&1) || rc=$?
+    # tar 1 = a file changed while being read; 2 = fatal
+    if [[ "$rc" -ge 2 ]] || ! tar tzf "$out" >/dev/null 2>&1; then
+        rm -f "$out"
+        log_error "Could not save the current config files (tar exit ${rc}):"
+        printf '%s\n' "$err" | sed 's/^/    /' >&2
+        return 1
+    fi
+    log_info "Current config saved: ${out}"
+}
+
 # --diff: what the apply behind `latest` changed, rule by rule, from the two scans
 # it stored in its backup. Reads files only.
 run_diff() {
@@ -4140,15 +4167,23 @@ run_unapply() {
     fi
 
     local ts; ts=$(awk -F'=' '/^timestamp/{print $2}' "${backup_dir}/manifest.conf")
+    if [[ -z "$UNAPPLY_FROM" ]] && ! needs_revert; then
+        log_error "No hardening is recorded on this system — nothing was changed."
+        echo "  The last backup (${ts}) would overwrite every config change made since."
+        echo -e "  To restore it anyway: ${BOLD}sudo ${SELF_CMD} --unapply --from $(basename "$backup_dir")${NC}"
+        exit 1
+    fi
     log_info "Restoring from: $ts"
     confirm "Continue?" || { log_warn "Aborted."; exit 0; }
 
     pkg_lock_check "$PKG_MANAGER" false
+    save_current_configs "$backup_dir" || confirm "Revert without a copy of the current config?" \
+        || { log_warn "Aborted."; exit 0; }
     survive_hangup
     revert_hardening "$backup_dir"
 
     if [[ "$REVERT_FAILED" == true ]]; then
-        log_error "Revert INCOMPLETE — see the errors above. The backup is kept: ${backup_dir}. Fix the cause, then run --unapply again."
+        log_error "Revert INCOMPLETE — see the errors above. The backup is kept: ${backup_dir}. Fix the cause, then run --unapply --from $(basename "$backup_dir")."
         exit 1
     fi
     cancel_deadman
@@ -4170,11 +4205,15 @@ run_uninstall() {
 
     # Step 1: revert hardening settings (if a backup exists).
     local backup_dir
-    if backup_dir=$(latest_backup_dir); then
+    if ! needs_revert; then
+        log_warn "No hardening is recorded on this system — skipping settings revert, removing packages only."
+    elif backup_dir=$(latest_backup_dir); then
         local ts; ts=$(awk -F'=' '/^timestamp/{print $2}' "${backup_dir}/manifest.conf")
         echo ""
         log_info "Reverting hardening from: $ts"
         pkg_lock_check "$PKG_MANAGER" false
+        save_current_configs "$backup_dir" || confirm "Revert without a copy of the current config?" \
+            || { log_warn "Aborted."; exit 0; }
         revert_hardening "$backup_dir"
         if [[ "$REVERT_FAILED" != true ]]; then cancel_deadman; fi
     else
@@ -4214,7 +4253,7 @@ run_uninstall() {
     fi
     log_info "OpenSCAP/Lynis packages removed."
     if [[ "$REVERT_FAILED" == true ]]; then
-        log_error "Hardening was NOT fully reverted — see the errors above. Fix the cause, then run --unapply."
+        log_error "Hardening was NOT fully reverted — see the errors above. Fix the cause, then run --unapply --from $(basename "$backup_dir")."
         exit 1
     fi
     log_warn "A reboot is strongly recommended."
