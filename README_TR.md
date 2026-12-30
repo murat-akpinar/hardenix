@@ -126,11 +126,11 @@ post-hardening / on-rollback) ve profilden üretilen **XCCDF tailoring** dosyas�
 | RHEL 9 | CIS Level 2 Server | CIS Level 1 Server | SSG |
 | Rocky Linux 9 | CIS Level 2 Server | CIS Level 1 Server | SSG |
 | AlmaLinux 9 | CIS Level 2 Server | CIS Level 1 Server | SSG |
-| Fedora 40 | OSPP | Standard | SSG |
+| Fedora | OSPP | Standard | SSG |
 | openSUSE Leap 15 | CIS Level 2 Server | CIS Level 1 Server | SSG |
 | Arch Linux | sysctl + SSH hardening + Lynis audit | — | Bash fallback |
 
-> Debian ve Fedora için SSG bir CIS profili yayınlamıyor; ANSSI BP28 / OSPP kullanılır.
+> Debian için SSG bir CIS profili yayınlamıyor, ANSSI BP28 kullanılır; Fedora profili OSPP kullanır.
 > Burada `--level 2` "sıkı baseline", `--level 1` "hafif baseline" anlamına gelir.
 
 ---

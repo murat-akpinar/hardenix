@@ -330,9 +330,10 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
 - [ ] **Yeni profiller:** Debian 13, RHEL/Rocky/Alma 10, sonra RHEL/Rocky/Alma 8 ve Amazon
       Linux 2023. SSG 0.1.83'te içerikleri var. Ubuntu 26.04 bekliyor: datastream'i var ama
       içinde henüz hiç profil yok. Ubuntu 20.04 ve Debian 11 çıkarıldı (destekleri bitti).
-- [ ] **Desteği biten profiller:** Fedora 40 (EOL 2025-05) ve Leap 15 (15.6 EOL 2026-04).
-      `resolve_profile()` `fedora-<sürüm>.yml` aradığı için Fedora 44/45'te profil bulunamıyor;
-      dosyayı `fedora.yml` yapmak yeter. Leap 15: güncelle ya da kaldır.
+- [ ] **Desteği biten profil:** Leap 15 (15.6 EOL 2026-04): güncelle ya da kaldır.
+- [x] **Fedora 44/45'te profil bulunamıyordu** ✅ v1.12.1 — `fedora-40.yml` → `fedora.yml`. Upstream SSG 0.1.83
+      `ssg-fedora-ds.xml` içinde `ospp` ve `standard` var. Fedora kutusunda denenmedi (VM yok). Aynı
+      datastream'de artık `cis*` profilleri de var; geçilsin mi kararı açık.
 - [ ] **`opensuse-leap-15.yml` profil ID'leri SSG 0.1.83'te yok** (`cis_server_l1/l2`; sle15'te
       yalnız ANSSI/PCI/STIG/standard…). Dağıtım paketinde olup olmadığına bakılmadı.
 - [ ] **Rocky'de GitHub'dan SSG indirme yolu çalışamaz:** upstream zip'te `ssg-rl9-ds.xml` yok

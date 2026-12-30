@@ -126,11 +126,11 @@ profile.
 | RHEL 9 | CIS Level 2 Server | CIS Level 1 Server | SSG |
 | Rocky Linux 9 | CIS Level 2 Server | CIS Level 1 Server | SSG |
 | AlmaLinux 9 | CIS Level 2 Server | CIS Level 1 Server | SSG |
-| Fedora 40 | OSPP | Standard | SSG |
+| Fedora | OSPP | Standard | SSG |
 | openSUSE Leap 15 | CIS Level 2 Server | CIS Level 1 Server | SSG |
 | Arch Linux | sysctl + SSH hardening + Lynis audit | — | Bash fallback |
 
-> Debian and Fedora ship no CIS profile in SSG, so they use ANSSI BP28 / OSPP.
+> Debian ships no CIS profile in SSG, so it uses ANSSI BP28; the Fedora profile uses OSPP.
 > Here `--level 2` means "strict baseline" and `--level 1` means "light baseline".
 
 ---

@@ -1,7 +1,7 @@
 meta:
   distro: fedora
-  version: "40"
-  pretty_name: Fedora Linux 40
+  version: ""   # one profile for every release: SSG ships one Fedora datastream
+  pretty_name: Fedora Linux
   arch_fallback: false
 
 packages:
@@ -12,7 +12,7 @@ packages:
 
 scap:
   xml_path: /usr/share/xml/scap/ssg/content/ssg-fedora-ds.xml
-  # SSG publishes no CIS profile for Fedora; OSPP is the most complete profile.
+  # OSPP / standard. SSG 0.1.83 also has Fedora CIS profiles; not switched to them.
   profiles:
     production:  xccdf_org.ssgproject.content_profile_ospp      # --level 2
     development: xccdf_org.ssgproject.content_profile_standard  # --level 1
