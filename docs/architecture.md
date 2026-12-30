@@ -89,8 +89,8 @@ Safety invariants (enforced in code, documented in
 - **Remote hardening is fail-safe.** `--apply --deadman N` arms a systemd
   timer before the first fix that runs `--unapply --yes` after N minutes unless `--confirm`
   cancels it — an SSH lockout reverts itself.
-- **Running services are protected.** Active NFS/SMB/Apache/nginx are detected
-  before apply and their remove/disable rules excluded.
+- **Running services are protected.** Active network services (web, DNS,
+  mail, file, proxy, …) are detected before apply and their remove/disable rules excluded.
 
 ### The golden-image workflow (primary use case)
 

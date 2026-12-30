@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.11.20"
+readonly SCRIPT_VERSION="1.11.21"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -714,58 +714,39 @@ check_dependencies() {
 detect_active_services() {
     [[ "$ARCH_FALLBACK" == "true" ]] && return
 
-    local detected=()
-    local rules_to_add=()
+    local detected=() rules_to_add=()
+    local label units rules r
 
-    local nfs_pkg_rule="xccdf_org.ssgproject.content_rule_package_nfs-kernel-server_removed"
-    if [[ "$DISTRO_ID" != "ubuntu" && "$DISTRO_ID" != "debian" ]]; then
-        nfs_pkg_rule="xccdf_org.ssgproject.content_rule_package_nfs-utils_removed"
-    fi
-
-    if systemctl is-active --quiet nfs-server 2>/dev/null || \
-       systemctl is-active --quiet nfs-kernel-server 2>/dev/null; then
-        detected+=("NFS server")
-        rules_to_add+=(
-            "xccdf_org.ssgproject.content_rule_service_nfs_disabled"
-            "$nfs_pkg_rule"
-            "xccdf_org.ssgproject.content_rule_package_rpcbind_removed"
-            "xccdf_org.ssgproject.content_rule_service_rpcbind_disabled"
-        )
-    fi
-
-    if systemctl is-active --quiet autofs 2>/dev/null; then
-        detected+=("autofs")
-        rules_to_add+=(
-            "xccdf_org.ssgproject.content_rule_package_autofs_removed"
-            "xccdf_org.ssgproject.content_rule_service_autofs_disabled"
-        )
-    fi
-
-    if systemctl is-active --quiet smb 2>/dev/null || \
-       systemctl is-active --quiet smbd 2>/dev/null; then
-        detected+=("Samba (SMB) server")
-        rules_to_add+=("xccdf_org.ssgproject.content_rule_service_smb_disabled")
-    fi
-
-    # Web server: Apache (apache2 on Debian/Ubuntu, httpd on RHEL) — the CIS
-    # rules below would remove the package / disable the service, breaking a
-    # live web server, so protect it when it is actually running.
-    if systemctl is-active --quiet apache2 2>/dev/null || \
-       systemctl is-active --quiet httpd 2>/dev/null; then
-        detected+=("Apache (web server)")
-        rules_to_add+=(
-            "xccdf_org.ssgproject.content_rule_service_httpd_disabled"
-            "xccdf_org.ssgproject.content_rule_package_httpd_removed"
-        )
-    fi
-
-    if systemctl is-active --quiet nginx 2>/dev/null; then
-        detected+=("nginx (web server)")
-        rules_to_add+=(
-            "xccdf_org.ssgproject.content_rule_service_nginx_disabled"
-            "xccdf_org.ssgproject.content_rule_package_nginx_removed"
-        )
-    fi
+    # label | units (any one active) | rules, without the content_rule_ prefix.
+    # Rule names differ per distro; those absent from the datastream are dropped.
+    # nfs-common and rpcbind: removing either takes the NFS server with it.
+    while IFS='|' read -r label units rules; do
+        # shellcheck disable=SC2086 # word splitting intended
+        systemctl is-active --quiet $units 2>/dev/null || continue
+        detected+=("$label")
+        for r in $rules; do
+            r="xccdf_org.ssgproject.content_rule_${r}"
+            [[ -f "$XML_PATH" ]] && ! grep -q "id=\"${r}\"" "$XML_PATH" && continue
+            rules_to_add+=("$r")
+        done
+    done <<'SERVICES'
+NFS server|nfs-server nfs-kernel-server|service_nfs_disabled package_nfs-kernel-server_removed package_nfs-utils_removed package_nfs-common_removed package_rpcbind_removed service_rpcbind_disabled
+autofs|autofs|package_autofs_removed service_autofs_disabled
+Samba (SMB) server|smb smbd|service_smb_disabled package_samba_removed
+Apache (web server)|apache2 httpd|service_httpd_disabled package_httpd_removed
+nginx (web server)|nginx|service_nginx_disabled package_nginx_removed
+BIND (DNS server)|named bind9|service_named_disabled package_bind_removed
+dnsmasq (DNS/DHCP)|dnsmasq|service_dnsmasq_disabled package_dnsmasq_removed
+DHCP server|isc-dhcp-server isc-dhcp-server6 dhcpd dhcpd6|service_dhcpd_disabled service_dhcpd6_disabled package_dhcp_removed
+Dovecot (mail)|dovecot dovecot.socket|service_dovecot_disabled package_dovecot_removed
+vsftpd (FTP server)|vsftpd|service_vsftpd_disabled package_vsftpd_removed
+TFTP server|tftpd-hpa tftp tftp.socket|service_tftp_disabled package_tftp-server_removed
+Squid (proxy)|squid|service_squid_disabled package_squid_removed
+OpenLDAP server|slapd|service_slapd_disabled package_openldap-servers_removed
+SNMP agent|snmpd|service_snmpd_disabled package_net-snmp_removed
+CUPS (printing)|cups cups.socket|service_cups_disabled package_cups_removed
+rsync daemon|rsync rsyncd rsyncd.socket|service_rsyncd_disabled package_rsync_removed
+SERVICES
 
     [[ ${#detected[@]} -eq 0 ]] && return
 

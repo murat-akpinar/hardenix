@@ -154,6 +154,9 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
 - [ ] **Çalışan servis koruması dar:** yalnız NFS, autofs, Samba, Apache, nginx. Ubuntu 24.04 L1
       BIND, Dovecot, vsftpd, Squid, OpenLDAP, SNMP, CUPS, dnsmasq için de paket silme kuralı
       içeriyor (SSG 0.1.83). Samba'da da yalnız servis kuralı hariç, `package_samba_removed` değil.
+      **Kod hazır (v1.11.21), VM testi bekliyor.** Rocky L1 (11 servis korundu): 54.0 → 93.9 →
+      unapply 55.9, servis durumu ve paket farkı 0. Ubuntu turu yarıda kaldı (temiz snapshot'ta
+      önce `--install`). DHCP sunucusu denenmedi.
 
 ### P0 — Güvenlik ağı
 

@@ -101,8 +101,8 @@ biter. Eksik bir motor çalıştırmayı hataya düşürmek yerine uyarıyla atl
   `--dry-run` bunu prompt'tan önce **kuralın adıyla** söylüyor ve `sudo`/`wheel`
   üyesi **ve** SSH anahtarı olan root dışı bir hesap kalıyor mu diye bakıyor.
   Kalmıyorsa geriye tek yolun konsol olduğunu açıkça yazıyor.
-- **Çalışan servis koruması** — aktif servisleri (NFS/SMB, **Apache/nginx**) tespit
-  edip onları kaldıracak veya durduracak kuralları hariç tutmayı önerir
+- **Çalışan servis koruması** — aktif servisleri (**web, DNS, e-posta, FTP,
+  proxy**, LDAP, SNMP, DHCP, TFTP, rsync, CUPS, NFS/SMB, autofs) tespit edip onları kaldıracak veya durduracak kuralları hariç tutmayı önerir
 - **Salt-okunur gerçekten salt-okunurdur** — tüm tarama modları ve `--dry-run`
   sisteme hiçbir şey yazmaz
 - Gözetimsiz çalıştırma için `--yes`, pipeline'ı kapıda durdurmak için `--min-score <N>`
