@@ -361,7 +361,8 @@ SSH host private key'leri ve `sudoers` içerirler.
 - Config dosyaları *tam* restore edilir — hardening'in yedeklenen bir dizinde
   **oluşturduğu** dosyalar da silinir (düz `tar x` bunları bırakırdı).
   Apply'dan sonra oraya eklenen dosyalar korunur; v1.11.6 öncesi yedekler bunları
-  ayırt edemez, onları da siler.
+  ayırt edemez, onları da siler. Hardening'in eklediği paketlerin dosyaları da kalır;
+  hardening'in değiştirdikleri silinir.
 - Parola yaşı (min/max/warn/inactive gün) geri yüklenir; parolalara dokunulmaz.
 - Hardening'in **kaldırdığı** paketler yeniden kurulur.
 - Servis enable/disable durumu geri yüklenir (masked unit'ler önce unmask edilir).

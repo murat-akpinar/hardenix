@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.20.1"
+readonly SCRIPT_VERSION="1.20.2"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1427,6 +1427,24 @@ pkg_owns() {
         pacman)         pacman -Qo "$1" ;;
         *)              return 1 ;;
     esac &>/dev/null
+}
+
+# pkg_pristine <path> — is this file exactly as its package shipped it? Then the
+# apply only installed the package, it did not write the file. Owning is not
+# enough: authselect's files belong to a package and still hold the hardening.
+pkg_pristine() {
+    local sum
+    case "$PKG_MANAGER" in
+        apt-get)
+            sum=$(md5sum < "$1") || return 1
+            grep -qxF -- " $1 ${sum%% *}" < <(dpkg-query -W -f='${Conffiles}\n') \
+                || grep -qsxF -- "${sum%% *}  $1" /var/lib/ucf/hashfile ;;
+        dnf|yum|zypper)
+            sum=$(sha256sum < "$1") || return 1
+            grep -qxF -- "$1 ${sum%% *}" \
+                < <(rpm -qf --qf '[%{FILENAMES} %{FILEDIGESTS}\n]' "$1" 2>/dev/null) ;;
+        *)  return 1 ;;
+    esac
 }
 
 # ── Pre-flight ────────────────────────────────────────────────────────────────
@@ -4061,8 +4079,10 @@ revert_hardening() {
                         while IFS= read -r -d '' f; do
                             if [[ -e "$src/${f#"$path"/}" || -L "$src/${f#"$path"/}" ]] \
                                || ! apply_created "$backup_dir" "$f"; then continue; fi
-                            # Added packages stay, and so do their files outside /etc.
+                            # Added packages stay, and so do their files; in /etc
+                            # only the ones the hardening did not write to.
                             if [[ "$f" == /usr/* ]] && pkg_owns "$f"; then continue; fi
+                            if pkg_pristine "$f"; then continue; fi
                             rm -f "$f" 2>>"$err" || true
                         done < <(find "$path" -type f ! -name "${DEADMAN_UNIT}.*" ! -name "${SCAN_UNIT}.*" -print0)
                     fi

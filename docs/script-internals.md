@@ -282,7 +282,10 @@ that fails it asks; `--yes`, so also the dead-man revert, goes on without the co
    `files_after.txt`, so a file added after the apply (an app's
    `logrotate.d` entry, the admin's `sudoers.d` drop-in) stays. Backups without
    that list (before v1.11.6, or an apply that died) delete every file the backup
-   does not hold and say so. Then originals are copied back with `cp -a`. A plain `tar x` would
+   does not hold and say so. Packages the apply added stay, so their files stay too
+   if they are exactly as shipped (`pkg_pristine()`: dpkg conffiles, the ucf registry,
+   rpm digests). A package file the hardening wrote to is still deleted: Rocky's
+   `/etc/authselect/*` belongs to `authselect-libs` and points at the hardening profile. Then originals are copied back with `cp -a`. A plain `tar x` would
    leave hardening drop-ins behind — this is the core trick. A single file that did
    not exist at backup time (`absent_paths.txt`, e.g. `/etc/cron.allow`) is deleted
    unless a package owns it. Last, new `/dev/null` links (unit masks) and new

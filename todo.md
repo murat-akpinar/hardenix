@@ -52,11 +52,16 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
       unapply → apply → apply → unapply: Ubuntu L1 67.8 → 98.0, ikinci apply 98.0 (önce 93.2); Debian L2 46.9 → 93.5,
       ikinci 93.5; `common-*` ilk apply ile birebir, unapply sonrası `/etc/pam.d` ilk hâlinde. Denenmedi: 22.04,
       gerçek parola değiştirme. 1.20.1 öncesi yedekten dönen ya da eski sürümle geri alınmış makinede hata sürer.
-- [ ] **`--unapply`, kurulu bıraktığı paketin `/etc` dosyalarını siliyor.** Apply'ın kurduğu paket kalıyor ama yedekte
-      olmayan dosyaları gidiyor. Debian 12 L1'de ölçüldü: `/etc/pam.d/cron`, `/etc/audit/auditd.conf`,
-      `/etc/logrotate.d/rsyslog`, `/etc/default/cron`…; Ubuntu'da `security/pwquality.conf`, `rsyslog.d/postfix.conf`.
-      dpkg silinen conffile'ı kendiliğinden geri koymaz; sonraki apply'da da eksik kalıyorlar. Çözüm adayı: dizin
-      döngüsünde de `pkg_owns()` (v1.11.6'da `files_after.txt` seçilmişti, ikisi birlikte olabilir). Rocky'de bakılmadı.
+- [x] **`--unapply`, kurulu bıraktığı paketin `/etc` dosyalarını siliyordu** ✅ v1.20.2 — dosya, paketin getirdiğiyle
+      birebir aynıysa kalıyor (`pkg_pristine()`: dpkg conffile, ucf kaydı, rpm özeti). Yalnız `pkg_owns()` olmazdı:
+      Rocky'de `/etc/authselect/*` `authselect-libs`'e ait ama apply'ın yazdığı, silinen profile bağlı dosyalar.
+      Apply'ın değiştirdiği paket dosyası eskisi gibi siliniyor (`security/pwquality.conf`). VM 2026-12-30, temiz disk,
+      apply → unapply → apply → apply → unapply: Ubuntu L1 67.8 → 98.0 → 67.7 → 98.0 → 98.0 → 67.7; Debian L2 46.9 →
+      93.5 → 60.3 → 93.5 → 93.5 → 60.3; Rocky L1 57.3 → 98.1 → 59.5 → 98.1 → 98.1 → 59.5. Rocky'de `sudo` çalışıyor.
+      Kapsam dışı: paketin kurulumda ürettiği, kaydı olmayan dosya (Debian `/etc/default/exim4`) yine siliniyor.
+- [ ] **Debian: `--unapply`, `/etc/audit` altındaki sıkılaştırma kurallarını bırakıyor.** Debian profili bu dizini
+      yedeklemiyor. L2'de `rules.d/*.rules` (`immutable.rules` dahil) kaldı; auditd kapalı ve devre dışı, çekirdekteki
+      kurallar reboot'a kadar duruyor. auditd sonra elle açılırsa hepsi yüklenir. Diğer profillere de bakılmalı.
 - [x] **KRİTİK: Rocky'de `--unapply` PAM'i bozuyor, giriş kapanıyor.** ✅ v1.11.3
       (`cp -a --remove-destination` + authselect profillerine `/etc/nsswitch.conf`). VM'de
       doğrulandı (2026-12-29, Rocky 9.9): L1 apply 58.4 → 97.7, `system-auth` ve
