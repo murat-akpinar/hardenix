@@ -79,6 +79,11 @@ The switch was armed only after a finished apply, as a transient timer: an SSH d
 - *(install)* Verify the ssg download and keep it on https ([5dbc28c](https://github.com/murat-akpinar/hardenix/commit/5dbc28c5341f3dc887fb5a8691d6d7428d028ceb))
 - *(scan-cve)* Keep the feed download on https without curl ([9ab400c](https://github.com/murat-akpinar/hardenix/commit/9ab400ccb7db11ba79a4c4d6f0ae80df3949306f))
 - *(apply)* Fail when a prompt gets no answer ([5812511](https://github.com/murat-akpinar/hardenix/commit/5812511f02d2e613467acf1560fc7d2c842c629f))
+- *(apply)* Protect more running services from removal ([7b961dc](https://github.com/murat-akpinar/hardenix/commit/7b961dc6220f4615ae32a8cd5932b4771be0d4f1))
+- *(unapply)* Restore log and init file permissions ([c640a5a](https://github.com/murat-akpinar/hardenix/commit/c640a5a1c0f0b86348c0269fbad5bfd1b6a98920))
+- *(unapply)* Restore sysv rc links ([910cdd9](https://github.com/murat-akpinar/hardenix/commit/910cdd9907a953ce414dc787b3c0982e8e423ac3))
+- *(unapply)* Reinstall only the packages the apply removed ([1b1a3e9](https://github.com/murat-akpinar/hardenix/commit/1b1a3e9ec2a706225e1d3017619ded077b067298))
+- *(scan-cve)* Stop listing installed updates as pending in --fix-cve ([4d671ca](https://github.com/murat-akpinar/hardenix/commit/4d671caef3402d1a442f28d43634d3c4240ebc47))
 
 ### 📚 Documentation
 
