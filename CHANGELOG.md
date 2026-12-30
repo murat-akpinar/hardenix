@@ -32,6 +32,7 @@ OpenSCAP 1.3.9 can deadlock in its probe layer and swallow SIGTERM, which left -
 --apply now refuses to start, with the system unchanged, when the backup location lacks space, /etc or the backup dir is not writable, or another process holds the package manager; a missing default route only warns. The package-lock check is fatal for --fix-cve and --install*, but only a warning for --unapply/--uninstall so the unattended dead-man revert can still restore configs.
 - *(scan)* Write a per-run log to /var/log/hardenix ([05dc087](https://github.com/murat-akpinar/hardenix/commit/05dc087380b781e0e24cc590e2c5e522139e57bb))
 Every root run appends its status lines, confirm() answers, result counts and exit code, colour-stripped and timestamped, to /var/log/hardenix/run-<ts>-<pid>.log (0700 dir, 0600 files, newest 100 kept). Stdout is deliberately not tee'd so TTY detection is unchanged. Failing to open the log never fails the run.
+- *(scan)* Prune old reports, newest 30 of each kind or --keep N ([b921bb9](https://github.com/murat-akpinar/hardenix/commit/b921bb9adba531e199c9184c816cc660b979af6b))
 
 ### 🐛 Bug Fixes
 
@@ -84,6 +85,8 @@ The switch was armed only after a finished apply, as a transient timer: an SSH d
 - *(unapply)* Restore sysv rc links ([910cdd9](https://github.com/murat-akpinar/hardenix/commit/910cdd9907a953ce414dc787b3c0982e8e423ac3))
 - *(unapply)* Reinstall only the packages the apply removed ([1b1a3e9](https://github.com/murat-akpinar/hardenix/commit/1b1a3e9ec2a706225e1d3017619ded077b067298))
 - *(scan-cve)* Stop listing installed updates as pending in --fix-cve ([4d671ca](https://github.com/murat-akpinar/hardenix/commit/4d671caef3402d1a442f28d43634d3c4240ebc47))
+- *(scan)* Strip control characters from outside text before printing ([f69df67](https://github.com/murat-akpinar/hardenix/commit/f69df67f7c6e4f6042f6f2e380c27ce4d3e7b18e))
+- *(profiles)* One fedora profile for every release ([4356aa6](https://github.com/murat-akpinar/hardenix/commit/4356aa68e54c26767fd7a94311aa811c4584606b))
 
 ### 📚 Documentation
 
