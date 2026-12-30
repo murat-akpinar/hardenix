@@ -548,9 +548,12 @@ yenilenmediyse uyarır (o durumda kuracak bir şey bulamaz ve yine "başarılı"
   - **Severity'si bilinmeyen CVE sayılmaz**; kaç tane olduğu uyarıda yazar. Hiçbirininki
     bilinmiyorsa sonuç verilemez ve `1` döner. Debian'ın feed'inde severity yoktur, orada
     bekleyen her CVE bu sonuca götürür.
-  - Başarısız ya da eksik CVE taraması `--scan` içinde de `1` döner. dnf5 (güncel
-    Fedora) da `1` döner: hardenix onun CVE listesini henüz okuyamıyor.
+  - Başarısız ya da eksik CVE taraması `--scan` içinde de `1` döner.
   - `dnf`'te CVE numarası taşımayan güvenlik advisory'leri listelenmez, sayılmaz.
+    dnf5'te (güncel Fedora) bunlar sık görülür, kernel ve openssl dahil: sayıları uyarıda,
+    kendileri raporda yazar, `--fail-on` her birini kendi severity'siyle sayar.
+- dnf5'te erişilemeyen bir depo, `skip_if_unavailable` işaretli olsa bile taramayı
+  başarısız yapar: yoksa o deponun advisory'leri haber verilmeden eksik kalırdı.
 
 > Bunu zamanlı çalıştırmalarla eşleştirerek sürekli çıkan yeni CVE'leri yakala;
 > `--fail-on` / `--min-score` ile CI'da deploy'ları kapıda durdur.

@@ -298,7 +298,7 @@ Two engines, chosen by package manager:
 
 | Family | Engine | Why |
 |--------|--------|-----|
-| `dnf`/`yum` (RHEL, Rocky, Alma, Fedora) | `dnf updateinfo list cves --security` | Red Hat's OVAL feed over-reports on rebuilds; native errata are authoritative |
+| `dnf`/`yum` (RHEL, Rocky, Alma, Fedora) | `dnf updateinfo list cves --security`; dnf5: `updateinfo info --security --json` | Red Hat's OVAL feed over-reports on rebuilds; native errata are authoritative |
 | `apt-get` / `zypper` (Ubuntu, Debian, openSUSE) | `oscap oval eval` against `scap.oval_url` | Vendor OVAL (e.g. Canonical USN) is the authoritative source |
 
 **Downloads** that run as root afterwards go over HTTPS on every redirect hop.
@@ -313,8 +313,16 @@ is renamed into place, so a broken download is never cached. Ubuntu defines one
 `class="patch"` per USN; Debian and SUSE define one `class="vulnerability"` per
 CVE (Debian carries the CVE only as a `<reference source="CVE">`, SUSE's
 Important/Moderate are folded into High/Medium) — the summary reads both. On dnf,
-a failed `updateinfo` query is an error, not an empty "0 CVEs" report. Results
-are summarized
+a failed `updateinfo` query is an error, not an empty "0 CVEs" report.
+
+dnf5 takes `cves` for an advisory name, and Fedora tags no reference as a CVE, so
+`--with-cve` lists nothing either. `dnf5_advisory_rows()` therefore collects the CVE
+ids from each advisory's title, description and references (a CVE that is only
+mentioned counts too), gives them the advisory's severity, and writes dnf4-style rows
+to the report. JSON of any other shape is an error; `{}` (5.2) or `[]` (5.4) is a true
+zero. Advisories that name no CVE end in `no-CVE` and are announced in a warning.
+
+Results are summarized
 **CVE-centric** (severity-grouped; the advisory/USN shown as the fix reference),
 full detail in `cve_<ts>.html`. `class="patch"` advisories (USN/DSA) are listed
 first, one row each (worst severity, CVE count), capped at 10 rows on a terminal:
@@ -345,7 +353,8 @@ a word. `--scan` and `--scan-cve` only; any other mode, and Arch, exit 1.
   ratings they already hold. On OVAL that is the rating the listing shows
   (`cvss_severity`, then `priority`, then the advisory's; a CVSS of `none` falls
   back to `priority`), plus the advisory's own
-  rating when it names no CVE. dnf's CVE list omits advisories without a CVE.
+  rating when it names no CVE. dnf4's CVE list omits advisories without a CVE; on dnf5 they count
+  with their own severity.
 - Unrated CVEs (dnf `Unknown`, Ubuntu `Untriaged`, everything in Debian's feed)
   produce a warning with their number and never a hit. `Negligible` is rated, below `low`.
   When no pending CVE is rated critical to low but some are unrated, there is no verdict: exit 1.
@@ -353,8 +362,7 @@ a word. `--scan` and `--scan-cve` only; any other mode, and Arch, exit 1.
   the scan failed, or when oscap returned `error`, `unknown` or `not evaluated` for an
   advisory, or evaluated nothing.
 - dnf then runs with `LC_ALL=C` (it translates the severity words) and
-  `*.skip_if_unavailable=False` (a skipped repo hides its advisories). dnf5 is refused:
-  it takes `cves` for an advisory name and lists nothing.
+  `*.skip_if_unavailable=False` (a skipped repo hides its advisories). dnf5 always runs that way.
 
 ### `--fix-cve` (`run_fix_cve()`)
 

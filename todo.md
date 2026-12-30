@@ -343,9 +343,16 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       tarama eksikse exit 1. CVSS sayısı değil severity, çünkü `dnf updateinfo` yalnız kelime
       veriyor. Severity'si bilinmeyen CVE sayılmıyor, uyarıda sayısı yazıyor; hiçbirininki
       bilinmiyorsa exit 1 (Debian feed'i hep böyle). Root'suz, sahte `dnf` çıktısı ve küçük sahte OVAL sonuçlarıyla denendi; gerçeği denenmedi.
-- [ ] **dnf5'te (güncel Fedora) `--scan-cve` 0 CVE gösteriyor olabilir.** dnf5 belgesine göre
-      `updateinfo list cves` içindeki `cves` advisory adı sayılıyor; doğrusu `--with-cve`, kolonlar da
-      farklı. `--fail-on` orada exit 1 veriyor, düz tarama düzeltilmedi. Fedora'da denenmedi.
+- [x] **dnf5'te (güncel Fedora) `--scan-cve` 0 CVE gösteriyordu** ✅ v1.17.0 — `cves` advisory adı
+      sayılıyor; Fedora referansları CVE diye etiketlemediği için `--with-cve` de boş dönüyor. CVE'ler
+      artık `updateinfo info --security --json` metninden okunuyor, tanınmayan çıktı exit 1, `--fail-on`
+      çalışıyor. VM değil konteyner: Fedora 43 (dnf5 5.2.18) 0 → 38 CVE, Fedora 44 (5.4.10) 0 → 27 CVE,
+      15'er advisory; Rocky 9.9'da (dnf4) çıktı aynı. Denenmedi: Fedora VM, `--scan` içindeki kutu.
+- [ ] **dnf5'te `--fix-cve` güncelleme varken "system is up to date" diyor.** `security_updates()`
+      içindeki `updateinfo list security`, `security`'yi advisory adı sayıp boş dönüyor, exit 0
+      (Fedora 43 konteyneri: `check-update --security` 100 dönerken liste boş). `list --security` de
+      yetmez: son kolon paket değil saat. Ayrıca `needs-restarting` ayrı komut değil, `dnf` alt komutu;
+      `services` reboot uyarısı çıkmaz. Yalnız komutlar denendi, `--fix-cve` koşturulmadı.
 - [ ] **`--only-severity high` ile seçici remediation.** Tam apply'ın riskini göze
       alamayan makineler için giriş yolu.
 

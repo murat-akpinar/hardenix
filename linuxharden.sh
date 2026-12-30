@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.16.0"
+readonly SCRIPT_VERSION="1.17.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -2588,7 +2588,8 @@ print(f"  {B}└{'─'*46}┘{NC}")
 PYEOF
 }
 
-# Parse `dnf updateinfo list cves --security` output into the CVE-centric summary.
+# Parse `dnf updateinfo list cves --security` output (on dnf5: dnf5_advisory_rows)
+# into the CVE-centric summary.
 print_cve_summary_dnf() {
     local f="$1" budget="${2:-0}"
     command -v python3 &>/dev/null || { strip_ctl <"$f"; return 0; }
@@ -2601,7 +2602,7 @@ combined = (len(sys.argv) > 4 and sys.argv[4] == 'true')
 gate     = len(sys.argv) > 5 and sys.argv[5] != ''
 R='\033[0;31m'; Y='\033[1;33m'; NC='\033[0m'; B='\033[1m'
 rank = {'Critical':0,'Important':1,'Moderate':2,'Low':3,'':4}
-cve_map = {}; advs = set()
+cve_map = {}; advs = set(); no_cve = {}
 for line in open(f, encoding='utf-8', errors='replace'):
     p = [re.sub(r'[\x00-\x1f\x7f-\x9f]', '', w) for w in line.split()]
     if len(p) < 2: continue
@@ -2611,6 +2612,8 @@ for line in open(f, encoding='utf-8', errors='replace'):
             cve_map[ident] = sev
     elif re.match(r'(RLSA|RHSA|ALSA|ELSA|FEDORA)', ident):
         advs.add(ident)
+    if p[-1] == 'no-CVE':      # written by dnf5_advisory_rows only
+        advs.add(ident); no_cve[ident] = sev
 sev_count = {}
 for _, s in cve_map.items(): sev_count[s] = sev_count.get(s,0)+1
 # CVE list first, then the summary box at the bottom — same layout as --scan.
@@ -2625,8 +2628,9 @@ if stats_f:
                            ('cve_medium','Moderate'), ('cve_low','Low')):
             sf.write(f"{key}={sev_count.get(label, 0)}\n")
         if gate:
-            n = [sev_count.get(s, 0) for s in ('Critical', 'Important', 'Moderate', 'Low')]
-            sf.write('cve_gate=' + ' '.join(map(str, n + [len(cve_map) - sum(n)])) + '\n')
+            rated = list(cve_map.values()) + list(no_cve.values())
+            n = [rated.count(s) for s in ('Critical', 'Important', 'Moderate', 'Low')]
+            sf.write('cve_gate=' + ' '.join(map(str, n + [len(rated) - sum(n)])) + '\n')
 
 LIMIT = budget if budget else len(items)
 if items and not combined:
@@ -2654,6 +2658,43 @@ print(f"  {B}└{'─'*46}┘{NC}")
 PYEOF
 }
 
+is_dnf5() { [[ "$(readlink -f "$(command -v "$1")")" == */dnf5 ]]; }
+
+# dnf5_advisory_rows <json> — turn `dnf5 updateinfo info --security --json` into
+# dnf4-style rows "<id> <severity>/Sec. <advisory> <title>", one per CVE, plus one
+# per advisory; that one ends in "no-CVE" when the advisory names none.
+# Fedora tags no reference as a CVE (--with-cve lists nothing): the ids are only in
+# the text. Fails on anything but the known shape, so it never reads as "0 CVEs".
+dnf5_advisory_rows() {
+    python3 - "$1" <<'PYEOF'
+import json, re, sys
+def die(why): sys.exit(f"  unrecognised dnf5 output: {why}")
+def clean(s): return ' '.join(re.sub(r'[\x00-\x1f\x7f-\x9f]', ' ', s).split())
+try:
+    with open(sys.argv[1], encoding='utf-8') as fh:
+        data = json.load(fh)
+except ValueError as e:
+    die(e)
+if isinstance(data, dict):     # 5.2: {name: advisory}; 5.4: [advisory]
+    data = list(data.values())
+if not isinstance(data, list):
+    die('not a list of advisories')
+rows = []
+for a in data:
+    if not isinstance(a, dict) or not isinstance(a.get('references'), list) \
+       or not all(isinstance(a.get(k), str) for k in ('Name', 'Title', 'Severity', 'Description')) \
+       or not re.fullmatch(r'[\w.:+-]+', a['Name']):
+        die('advisory fields missing')
+    sev = a['Severity'] if a['Severity'] in ('Critical', 'Important', 'Moderate', 'Low') else 'Unknown'
+    text = ' '.join([a['Title'], a['Description'], json.dumps(a['references'])])
+    cves = sorted(set(re.findall(r'CVE-\d{4}-\d{4,}', text)))
+    title = clean(a['Title'])
+    rows += [f"{c} {sev}/Sec. {a['Name']} {title}" for c in cves]
+    rows.append(f"{a['Name']} {sev}/Sec. {title}" + ('' if cves else ' no-CVE'))
+for r in rows: print(r)
+PYEOF
+}
+
 # RHEL family (dnf/yum): use native updateinfo errata. OVAL is inaccurate on
 # RHEL *rebuilds* (Rocky/Alma) because Red Hat's feed gates on redhat-release
 # and version strings differ — it massively over-reports.
@@ -2665,17 +2706,18 @@ scan_cve_dnf() {
 
     log_detail "Source : ${pm} updateinfo (vendor errata)"
     log_gap
-    local pid rc=0 cmd=("$pm")
-    if [[ -n "$FAIL_ON" ]]; then
-        # dnf5 reads "cves" as an advisory name and lists nothing: a false pass.
-        if [[ "$(readlink -f "$(command -v "$pm")")" == */dnf5 ]]; then
-            log_error "--fail-on is not supported with dnf5: its CVE list cannot be read yet."
-            exit 1
-        fi
+    local pid rc=0 cmd=("$pm") query=(list cves --security) out="$report" dnf5=false
+    if is_dnf5 "$pm"; then
+        # dnf5 reads "cves" as an advisory name and lists no CVE.
+        dnf5=true; query=(info --security --json)
+        ensure_tmpdir || exit 1
+        out="${TMP_DIR}/updateinfo.json"
+    fi
+    if [[ -n "$FAIL_ON" || "$dnf5" == true ]]; then
         # dnf translates the severity words, and skips a broken repo in silence.
         cmd=(env LC_ALL=C "$pm" '--setopt=*.skip_if_unavailable=False')
     fi
-    "${cmd[@]}" -q updateinfo list cves --security >"$report" 2>/dev/null &
+    "${cmd[@]}" -q updateinfo "${query[@]}" >"$out" 2>/dev/null &
     pid=$!
     _spin "$pid" "Querying security advisories..."
     wait "$pid" 2>/dev/null || rc=$?
@@ -2684,6 +2726,17 @@ scan_cve_dnf() {
     if [[ $rc -ne 0 ]]; then
         log_error "${pm} updateinfo failed (exit $rc) — repo metadata unreachable?"
         exit 1
+    fi
+    if [[ "$dnf5" == true ]]; then
+        if ! dnf5_advisory_rows "$out" >"$report"; then
+            rm -f "$report"
+            log_error "Cannot read the advisory list of dnf5 — no CVE result."
+            exit 1
+        fi
+        local bare; bare=$(grep -c ' no-CVE$' "$report" || true)
+        if [[ "$bare" -gt 0 ]]; then
+            log_warn "Pending security advisories that name no CVE: ${bare} — not in the CVE count, listed in the report."
+        fi
     fi
     log_detail "Report : $report"
     stat_put cve_report "$report"

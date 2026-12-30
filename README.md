@@ -557,9 +557,13 @@ for more than 7 days (it then has nothing to install and still "succeeds").
   - A CVE **without a known severity is not counted**; a warning says how many
     there were. If none has one, the run exits `1`: no verdict. Debian's feed
     carries no severities, so any pending CVE does that there.
-  - A failed or incomplete CVE scan exits `1`, in `--scan` too. So does dnf5
-    (current Fedora), whose CVE list hardenix cannot read yet.
+  - A failed or incomplete CVE scan exits `1`, in `--scan` too.
   - On `dnf`, security advisories that name no CVE are not listed, so not counted.
+    On dnf5 (current Fedora) they are common, kernel and openssl included: a warning
+    gives their number, the report lists them, and `--fail-on` counts each by its own
+    severity.
+- On dnf5, a repository that cannot be reached fails the scan, even one marked
+  `skip_if_unavailable`: its advisories would be missing without notice.
 
 > Pair this with scheduled runs to catch the steady stream of new CVEs, and use
 > `--fail-on` / `--min-score` to gate deployments in CI.
