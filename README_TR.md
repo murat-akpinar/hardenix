@@ -261,6 +261,7 @@ sudo ./linuxharden.sh --scan --min-score 90 || echo "baseline altında — deplo
 | `--unapply` | Sistemi apply öncesi haline döndürür (OpenSCAP'i korur) |
 | `--fix-cve` | Yalnızca mevcut güvenlik güncellemelerini kurar |
 | `--last` | Son taramanın kutusunu diskten tekrar basar — tarama yapmaz |
+| `--diff` | `latest` yedeğini alan apply'ın hangi kuralları düzelttiğini (fail → pass) ve bozduğunu (pass → fail) önceki/sonraki taramalarından listeler — tarama yapmaz |
 | `--level <1\|2>` | Sıkılaştırma seviyesi: `1` = CIS Level 1 (temel), `2` = CIS Level 2 (sıkı, varsayılan) |
 | `--dry-run` | `--apply`'ın neyi değiştireceğini severity'ye göre gösterir — hiçbir şey değiştirmez. Başka bir modla hata verir, hiçbir şey çalışmaz |
 | `--yes` | Her prompta evet varsayar (etkileşimsiz / CI) |

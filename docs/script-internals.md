@@ -22,6 +22,7 @@ main()
  │                              #   Reads local files only — downloads nothing
  ├─ [--install/--install-openscap/--install-lynis → run_install_deps(component); exit]
  ├─ [--last     → run_show_last();    exit]   # reads REPORT_DIR only
+ ├─ [--diff     → run_diff();         exit]   # reads the `latest` backup only
  ├─ [--confirm  → run_confirm();      exit]
  ├─ check_pyyaml() + parse_conf()     # YAML → PKG_MANAGER, XML_PATH, PROFILE_ID,
  │                                    #   OVAL_URL, BACKUP_DIRS, EXCLUSION_*, HOOK_*
@@ -45,7 +46,7 @@ is a hard error too: ignoring it made `--unapply --dry-run --yes` a real revert.
 
 ### Help is tiered
 
-23 flags on one screen is the same overwhelm problem as a 180-line scan, so the
+30 flags on one screen is the same overwhelm problem as a 180-line scan, so the
 help has two levels and errors have neither:
 
 | Entry point | Function | Output |
@@ -154,6 +155,19 @@ Staleness is stated above the box and again in its title (`· 3d ago`), and past
 treats silently reprinting an old Lynis index as a defect, and a cached score
 mistaken for the current one is the most expensive misreading the tool could
 cause. Dispatched before profile/oscap/PyYAML setup, since it needs none of it.
+
+### `--diff` (`run_diff()`) — what the apply changed, rule by rule
+
+Compares `pre_hardening.arf` and `post_hardening.arf` in the backup `latest` points
+to. Regressions (pass → fail) come first, then fixes (fail → pass), each with
+severity and title; every other transition (`error`, `notapplicable`, `absent` = the
+rule is in one file only, …) is counted, and so are the unchanged rules. On a TTY the
+lists are trimmed to the screen, regressions last to go; `--full` or a pipe prints all.
+
+`latest` stays on the first apply until the box is unapplied, so a second `--apply`
+is not what `--diff` shows. A missing, empty or unparsable ARF, or one without rule
+results, exits 1: it must never read as "no changes". Regressions do not change the
+exit code. Dispatched next to `--last`, for the same reason.
 
 ### `--scan-lynis` (`run_scan_lynis()`)
 

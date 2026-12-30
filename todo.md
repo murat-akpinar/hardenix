@@ -193,6 +193,8 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
    "ufw firewall" algılanıyor olmalı. ufw kapalıyken apply sonrası dışarıdan `ssh` ve `curl`.
 8. (v1.13.0) Rocky: `systemctl disable --now firewalld` + nginx; `--dry-run` ve `--apply` 80/tcp'yi
    uyarmalı. Apply sonrası dışarıdan `curl`, `firewall-cmd --list-all`. firewalld açıkken uyarı yok.
+9. (v1.14.0) Apply sonrası `--diff`: sayılar iki ARF'nin pass/fail farkıyla tutmalı, `pass → fail`
+   listesi elle doğrulanmalı. Unapply sonrası da çalışmalı; hiç apply yapılmamış makinede exit 1.
 
 Belgeden doğrulananlar: `is-active` birimlerden biri aktifse 0 döner (systemctl(1));
 `update-rc.d disable` S linkini K yapar (update-rc.d(8)); `dnf check-update` güncelleme varsa
@@ -316,7 +318,9 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
 
 - [ ] **Before/after diff raporu.** Hangi kural `fail→pass`, hangisi `pass→fail`. Skorun
       65→93 çıkması *neyin* değiştiğini söylemiyor; "bu makinede ne değişti" sorusunun
-      tek cevabı bu.
+      tek cevabı bu. **Kod hazır (v1.14.0), VM testi bekliyor:** `--diff`, `latest` yedeğindeki
+      önceki/sonraki ARF'leri karşılaştırıyor. Root'suz, küçük sahte ARF'lerle denendi; gerçek ARF
+      denenmedi. İki `--scan` raporunu karşılaştırmak yok: ayrı bir seçenek isterdi.
 - [ ] **Zamanlı tarama** (systemd timer + `--scan --yes --format json`). CVE'ler günlük
       çıkıyor; tek seferlik tarama bir hafta sonra yalan. Bildirim için önce exit-code +
       log yeter, e-posta/webhook sonra.

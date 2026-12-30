@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.13.0"
+readonly SCRIPT_VERSION="1.14.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -259,6 +259,7 @@ usage_full() {
     echo "  --scan-lynis         Lynis audit only: hardening index (0-100) + warnings"
     echo "  --scan-cve           Known-CVE scan only (vendor OVAL feed / dnf errata)"
     echo "  --last               Reprint the last scan's box without scanning again"
+    echo "  --diff               Rules the apply fixed or broke (before/after, no scan)"
     echo "  --install-openscap   Install only OpenSCAP + SCAP content"
     echo "  --install-lynis      Install only Lynis"
     echo ""
@@ -378,6 +379,7 @@ parse_args() {
             --with-epel) WITH_EPEL=true ;;
             --report-dir) require_val "$1" "${2:-}"; REPORT_DIR="$2"; shift ;;
             --last)      set_mode "show_last" ;;
+            --diff)      set_mode "diff" ;;
             --keep)      require_val "$1" "${2:-}"; BACKUP_KEEP="$2"; REPORT_KEEP="$2"; shift ;;
             --timeout)   require_val "$1" "${2:-}"; OSCAP_TIMEOUT="$2"; shift ;;
             --from)      require_val "$1" "${2:-}"; UNAPPLY_FROM="$2"; shift ;;
@@ -1667,6 +1669,80 @@ for s in ['high', 'medium', 'low', 'unknown']:
         col = SEV_COLOR.get(s, NC)
         parts.append(f"{col}{counts[s]} {s}{NC}")
 print(f"\n  {BOLD}Total: {total} failing rules{NC}  ({'  ·  '.join(parts)})")
+PYEOF
+}
+
+# print_arf_diff <before.arf> <after.arf> [budget]
+# Per-rule comparison of two scans. budget as in print_failing_rules, shared by
+# both lists, regressions first. Returns 1 when either file is not a usable result.
+print_arf_diff() {
+    python3 - "$1" "$2" "${3:-0}" <<'PYEOF'
+import re, sys
+from collections import Counter
+import xml.etree.ElementTree as ET
+
+NS     = 'http://checklists.nist.gov/xccdf/1.2'
+CTL    = r'[\x00-\x1f\x7f-\x9f]'
+budget = int(sys.argv[3])
+rules  = {}
+
+def load(path):
+    try:
+        tree = ET.parse(path).getroot()
+    except (OSError, ET.ParseError) as e:
+        sys.exit(f"  Cannot read {path}: {e}")
+    for rule in tree.iter(f'{{{NS}}}Rule'):
+        title = re.sub(CTL, ' ', rule.findtext(f'{{{NS}}}title') or '').strip()
+        rules[rule.get('id', '')] = (title, rule.get('severity', 'unknown'))
+    res = {}
+    for rr in tree.iter(f'{{{NS}}}rule-result'):
+        rid = rr.get('idref', '')
+        t = re.sub(CTL, '', rr.findtext(f'{{{NS}}}result') or '').strip() or 'unknown'
+        if res.get(rid) != 'fail':      # a rule reported twice: the failure counts
+            res[rid] = t
+    if all(t == 'notselected' for t in res.values()):
+        sys.exit(f"  No rule results in {path}")
+    return res
+
+before, after = load(sys.argv[1]), load(sys.argv[2])
+
+SEV_ORDER = {'high': 0, 'medium': 1, 'low': 2, 'unknown': 3}
+SEV_COLOR = {'high': '\033[0;31m', 'medium': '\033[1;33m', 'low': '\033[0;34m', 'unknown': '\033[0;37m'}
+R = '\033[0;31m'; G = '\033[0;32m'; NC = '\033[0m'; BOLD = '\033[1m'
+RW, TW = 42, 34
+
+changed, same = {}, Counter()
+for rid in before.keys() | after.keys():
+    b, a = before.get(rid, 'absent'), after.get(rid, 'absent')
+    if a == b:
+        same[a] += 1
+        continue
+    title, sev = rules.get(rid, ('', 'unknown'))
+    if sev not in SEV_ORDER:
+        sev = 'unknown'
+    short = re.sub(CTL, '', rid.split('_rule_')[-1])
+    changed.setdefault((b, a), []).append((SEV_ORDER[sev], sev, short, title))
+
+left = budget
+for label, col, key in (('Regressions (pass → fail)', R, ('pass', 'fail')),
+                        ('Fixed (fail → pass)', G, ('fail', 'pass'))):
+    items = sorted(changed.pop(key, []))
+    print(f"\n  {col if items else ''}{BOLD}{label}: {len(items)}{NC}")
+    shown = items[:left] if budget else items
+    left -= len(shown)
+    for _, sev, short, title in shown:
+        r = (short[:RW-1] + '…') if len(short) > RW else short
+        t = (title[:TW-1] + '…') if len(title) > TW else title
+        print(f"    {SEV_COLOR[sev]}{sev.upper():<7}{NC} {r:<{RW}}  {t}")
+    if len(items) > len(shown):
+        print(f"    {BOLD}… +{len(items) - len(shown)} more{NC} — use --full to list all")
+
+def counts(pairs):
+    return '  ·  '.join(f"{n} {name}" for name, n in pairs) or 'none'
+
+other = Counter({f"{b} → {a}": len(v) for (b, a), v in changed.items()})
+print(f"\n  {BOLD}Other changes:{NC} {counts(other.most_common())}")
+print(f"  {BOLD}Unchanged:{NC}     {counts(same.most_common())}")
 PYEOF
 }
 
@@ -3391,6 +3467,39 @@ latest_backup_dir() {
     echo "$dir"
 }
 
+# --diff: what the apply behind `latest` changed, rule by rule, from the two scans
+# it stored in its backup. Reads files only.
+run_diff() {
+    log_section "Rule Changes — Before vs After Apply"
+
+    local backup_dir
+    if ! backup_dir=$(latest_backup_dir); then
+        log_error "No usable backup found at ${BACKUP_BASE}/latest — run --apply first."
+        exit 1
+    fi
+
+    local before="${backup_dir}/pre_hardening.arf" after="${backup_dir}/post_hardening.arf" f
+    for f in "$before" "$after"; do
+        if [[ ! -s "$f" ]]; then
+            log_error "Scan result missing or empty: ${f} — that apply left no complete before/after pair."
+            exit 1
+        fi
+    done
+    log_info "Backup: ${backup_dir}"
+    log_info "Recorded during that apply, not the current state — --scan shows that."
+
+    local h budget=0
+    h=$(term_height)
+    if [[ "$h" -gt 0 ]]; then
+        budget=$(( h - 28 ))    # 28 = measured: everything around the two lists
+        if [[ "$budget" -lt 3 ]]; then budget=3; fi
+    fi
+    if ! print_arf_diff "$before" "$after" "$budget"; then
+        log_error "Comparison failed — the two scans were not compared."
+        exit 1
+    fi
+}
+
 # Revert the hardening changes recorded in a backup: restore config files,
 # reinstall packages the hardening removed, and restore service enable/disable
 # state. Deliberately does NOT remove any package or the OpenSCAP tooling —
@@ -3965,6 +4074,11 @@ main() {
     # oscap, nor PyYAML, so dispatch it before any of that is required.
     if [[ "$MODE" == "show_last" ]]; then
         run_show_last
+        return
+    fi
+
+    if [[ "$MODE" == "diff" ]]; then
+        run_diff
         return
     fi
 

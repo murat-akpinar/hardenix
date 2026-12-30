@@ -264,6 +264,7 @@ the fold.
 | `--unapply` | Reverts to the pre-apply state (keeps OpenSCAP installed) |
 | `--fix-cve` | Installs only the available security updates |
 | `--last` | Reprints the last scan's box from disk — no scan is run |
+| `--diff` | Lists which rules the apply behind the `latest` backup fixed (fail → pass) and broke (pass → fail), from its before/after scans — no scan is run |
 | `--level <1\|2>` | Hardening level: `1` = CIS Level 1 (basic), `2` = CIS Level 2 (strict, default) |
 | `--dry-run` | Shows what `--apply` would change, grouped by severity — changes nothing. With any other mode it is an error, nothing runs |
 | `--yes` | Assumes yes for every prompt (non-interactive / CI) |
