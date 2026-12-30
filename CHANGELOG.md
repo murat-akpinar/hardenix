@@ -95,6 +95,8 @@ The switch was armed only after a finished apply, as a transient timer: an SSH d
 - *(scan)* Strip control characters from outside text before printing ([f69df67](https://github.com/murat-akpinar/hardenix/commit/f69df67f7c6e4f6042f6f2e380c27ce4d3e7b18e))
 - *(profiles)* One fedora profile for every release ([4356aa6](https://github.com/murat-akpinar/hardenix/commit/4356aa68e54c26767fd7a94311aa811c4584606b))
 - *(unapply)* Restore grub arguments and sugroup, keep an enabled ufw ([d8e68c7](https://github.com/murat-akpinar/hardenix/commit/d8e68c7d96f3c3325243ae89e42c20f786ce3852))
+- *(scan-cve)* Read cves from dnf5 advisories instead of reporting 0 ([bcd0c9c](https://github.com/murat-akpinar/hardenix/commit/bcd0c9c69cd6f69e6714bf2a7a826427d0d96678))
+dnf5 takes "cves" for an advisory name, and Fedora tags no reference as a CVE, so --with-cve is empty too. Collect the ids from the advisory JSON, fail on unrecognised output, and let --fail-on work on dnf5.
 
 ### 📚 Documentation
 
