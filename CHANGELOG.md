@@ -34,6 +34,8 @@ OpenSCAP 1.3.9 can deadlock in its probe layer and swallow SIGTERM, which left -
 Every root run appends its status lines, confirm() answers, result counts and exit code, colour-stripped and timestamped, to /var/log/hardenix/run-<ts>-<pid>.log (0700 dir, 0600 files, newest 100 kept). Stdout is deliberately not tee'd so TTY detection is unchanged. Failing to open the log never fails the run.
 - *(scan)* Prune old reports, newest 30 of each kind or --keep N ([b921bb9](https://github.com/murat-akpinar/hardenix/commit/b921bb9adba531e199c9184c816cc660b979af6b))
 - *(apply)* Warn before the baseline turns firewalld on ([b172434](https://github.com/murat-akpinar/hardenix/commit/b1724344e7d6dfa937c258ef61cce23f0d067629))
+- *(scan)* Add --diff to list the rules an apply fixed or broke ([1b61a94](https://github.com/murat-akpinar/hardenix/commit/1b61a94bc1e3f6fe59cacc49b9ca485b3f31d79c))
+Compares the before and after scans stored in the latest backup, regressions first. Read-only; a missing, empty or unparsable result exits 1.
 
 ### 🐛 Bug Fixes
 
@@ -118,6 +120,10 @@ The exit-code contract shipped in v1.2.1 — both READMEs and script-internals c
 
 - *(profiles)* Translate remaining comments to english ([226504e](https://github.com/murat-akpinar/hardenix/commit/226504eb0d7161c7037b931f4e40e58b743398b9))
 CLAUDE.md makes English the language of everything that lands in the repo, with todo.md as the sole exception; eight profiles still carried Turkish comments.
+
+### 🧪 Testing
+
+- *(profiles)* Check profile and rule ids against ssg datastreams ([7f38b0f](https://github.com/murat-akpinar/hardenix/commit/7f38b0f8aef4a07c65178a6e09ed7803b56870e3))
 
 ### ⚙️ Miscellaneous Tasks
 
