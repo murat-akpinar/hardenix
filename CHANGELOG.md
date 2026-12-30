@@ -130,6 +130,7 @@ The exit-code contract shipped in v1.2.1 — both READMEs and script-internals c
 - Verify the rocky unapply fix and record review findings ([1ea217d](https://github.com/murat-akpinar/hardenix/commit/1ea217d1c422408b2ccfc05114445a8a6a9e553a))
 - Add the pending vm test checklist ([3a38d90](https://github.com/murat-akpinar/hardenix/commit/3a38d90d41003c173755f75b5cfb0ce98cf9086c))
 - Add a posture box screenshot and refresh stale notes ([2314a95](https://github.com/murat-akpinar/hardenix/commit/2314a9569ce037c45bde90a948a2b277ba5018f0))
+- Show the hardenix banner in the screenshot ([350a8fc](https://github.com/murat-akpinar/hardenix/commit/350a8fc7d3fbc7a4fc13247711ce79868a0fa881))
 
 ### 🎨 Styling
 
