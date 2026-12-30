@@ -69,8 +69,8 @@ Anything added to `usage_full()` must also land in the `Parameters` tables of
 | Code | Meaning |
 |------|---------|
 | `0` | Success, `--help` included |
-| `1` | Usage error, missing dependency, no usable backup, backup failure, patch failure, oscap failure or watchdog timeout, pre-flight failure, package manager busy, a prompt with no answer on stdin (no `--yes`) |
-| `2` | `--min-score N` gate: compliance score below the threshold |
+| `1` | Usage error, missing dependency, no usable backup, backup failure, patch failure, oscap failure or watchdog timeout, pre-flight failure, package manager busy, a prompt with no answer on stdin (no `--yes`), `--fail-on` without a complete CVE scan |
+| `2` | `--min-score N` gate: compliance score below the threshold; `--fail-on` gate: a pending CVE at or above the severity |
 
 `--apply` returns `0` on success regardless of `--deadman`.
 
@@ -84,7 +84,7 @@ Key dispatch subtleties:
   are invoked in a subshell there, so a stale Lynis report or an unreachable OVAL
   feed degrades to a warning instead of aborting the posture scan — and, worse,
   skipping the `--min-score` gate that runs last. Called directly they still
-  hard-fail.
+  hard-fail. With `--fail-on` a missing CVE result exits 1 at the end instead.
 - **Arch fallback**: `meta.arch_fallback: true` reroutes `scan`/`scan_compliance`/
   `apply`/`unapply` to `run_*_arch` (basic sysctl + sshd hardening; no SSG content
   exists for Arch) and, since `parse_conf()` returns immediately after remapping,
@@ -135,7 +135,8 @@ via `stat_put()`, and the posture box reads that file.
 `--min-score` is enforced **once, at the end**, against the compliance ARF
 (`LAST_SCAN_ARF`) — deferring it is what lets the Lynis/CVE layers run even on a
 failing compliance score, and it still gates the compliance score only, never the
-Lynis index or CVE count.
+Lynis index or CVE count. `--fail-on` gates the CVEs right after it; both print
+their message before the run exits (see `--scan-cve`).
 
 ### `--last` (`run_show_last()`) — replay, never re-scan
 
@@ -334,6 +335,26 @@ on stale lists finds nothing to install and still reports success; dnf looks for
 with `apply_updates = yes`) and dates it from `LastTriggerUSec`. Off, never run,
 or last run > 7 days ago → `log_warn`. zypper: no standard mechanism, nothing
 printed.
+
+**`--fail-on <critical|high|medium|low>`** (`enforce_fail_on()`): exit 2 when a
+pending CVE is at least that severe. A severity, not a CVSS number: dnf gives only
+a word. `--scan` and `--scan-cve` only; any other mode, and Arch, exit 1.
+
+- With the flag set, the summary parsers append
+  `cve_gate=<critical> <high> <medium> <low> <unrated>` to `POSTURE_STATS`, from the
+  ratings they already hold. On OVAL that is the rating the listing shows
+  (`cvss_severity`, then `priority`, then the advisory's; a CVSS of `none` falls
+  back to `priority`), plus the advisory's own
+  rating when it names no CVE. dnf's CVE list omits advisories without a CVE.
+- Unrated CVEs (dnf `Unknown`, Ubuntu `Untriaged`, everything in Debian's feed)
+  produce a warning with their number and never a hit. `Negligible` is rated, below `low`.
+  When no pending CVE is rated critical to low but some are unrated, there is no verdict: exit 1.
+- No `cve_gate` line = no verdict = exit 1, which outranks exit 2. It is withheld when
+  the scan failed, or when oscap returned `error`, `unknown` or `not evaluated` for an
+  advisory, or evaluated nothing.
+- dnf then runs with `LC_ALL=C` (it translates the severity words) and
+  `*.skip_if_unavailable=False` (a skipped repo hides its advisories). dnf5 is refused:
+  it takes `cves` for an advisory name and lists nothing.
 
 ### `--fix-cve` (`run_fix_cve()`)
 

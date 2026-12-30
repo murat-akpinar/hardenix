@@ -199,6 +199,10 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
     dört satır artmalı, sayılar kutudakilerle aynı, çalışmayan katman `null` olmalı.
     `--scan --min-score 100` exit 2 verip satır yazmalı; `--dry-run` ve `--apply` yazmamalı.
     `--keep 1` sonrası dosya durmalı.
+11. (v1.16.0) Yamasız snapshot'ta `--scan-cve --fail-on low` exit 2, sayı listeyle aynı olmalı; `--scan
+    --fail-on critical --min-score 100` iki mesajı da yazmalı. Ubuntu: gerçek feed'de "could not
+    evaluate" çıkmamalı (çıkarsa hep exit 1 olur). Rocky: Türkçe locale'de sonuç aynı; erişilemeyen
+    bir depo (`skip_if_unavailable=1`) ile exit 1.
 
 Belgeden doğrulananlar: `is-active` birimlerden biri aktifse 0 döner (systemctl(1));
 `update-rc.d disable` S linkini K yapar (update-rc.d(8)); `dnf check-update` güncelleme varsa
@@ -334,7 +338,14 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       çalıştırması `REPORT_DIR/history.jsonl`'a bir satır ekliyor; ölçülemeyen sayı `null`.
       Root'suz, sahte sayılar ve sahte araçlarla denendi; gerçek tarama denenmedi. Arch'ta satır yok.
 - [ ] **`--min-cvss` / CVE için CI eşiği.** `--scan-cve` bugün her şeyi basıyor;
-      "kritik varsa build'i kes" yapılamıyor.
+      "kritik varsa build'i kes" yapılamıyor. **Kod hazır (v1.16.0), VM testi bekliyor:**
+      `--fail-on <critical|high|medium|low>`, `--scan` ve `--scan-cve`'de eşik aşılınca exit 2;
+      tarama eksikse exit 1. CVSS sayısı değil severity, çünkü `dnf updateinfo` yalnız kelime
+      veriyor. Severity'si bilinmeyen CVE sayılmıyor, uyarıda sayısı yazıyor; hiçbirininki
+      bilinmiyorsa exit 1 (Debian feed'i hep böyle). Root'suz, sahte `dnf` çıktısı ve küçük sahte OVAL sonuçlarıyla denendi; gerçeği denenmedi.
+- [ ] **dnf5'te (güncel Fedora) `--scan-cve` 0 CVE gösteriyor olabilir.** dnf5 belgesine göre
+      `updateinfo list cves` içindeki `cves` advisory adı sayılıyor; doğrusu `--with-cve`, kolonlar da
+      farklı. `--fail-on` orada exit 1 veriyor, düz tarama düzeltilmedi. Fedora'da denenmedi.
 - [ ] **`--only-severity high` ile seçici remediation.** Tam apply'ın riskini göze
       alamayan makineler için giriş yolu.
 

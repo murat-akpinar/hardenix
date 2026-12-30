@@ -61,7 +61,7 @@ bunu basar. Tamamı bir komut ötede:
 
 `--scan` üç salt-okunur katmanı tek geçişte çalıştırır ve tek bir duruş kutusuyla
 biter. Eksik bir motor çalıştırmayı hataya düşürmek yerine uyarıyla atlanır;
-`--min-score` yalnızca uyumluluk skorunu kapı olarak kullanır.
+`--min-score` uyumluluk skorunu, `--fail-on` bilinen CVE'leri kapı olarak kullanır.
 
 ### Sıkılaştırma — `--apply` / `--unapply`
 
@@ -243,6 +243,9 @@ sudo ./linuxharden.sh --apply --level 2 --yes
 
 # Skor eşiğin altındaysa pipeline'ı kır
 sudo ./linuxharden.sh --scan --min-score 90 || echo "baseline altında — deploy durdu"
+
+# Bekleyen high ya da critical CVE varsa pipeline'ı kır
+sudo ./linuxharden.sh --scan-cve --fail-on high
 ```
 
 ---
@@ -290,6 +293,7 @@ istediğinde bunlara başvur.
 |-----------|----------|
 | `--format <tip>` | `html` \| `json` \| `both` (varsayılan: html) |
 | `--min-score <N>` | Uyumluluk skoru N'in altındaysa `2` ile çık (CI barajı) |
+| `--fail-on <severity>` | Bekleyen bir CVE en az `critical` \| `high` \| `medium` \| `low` ise `2` ile çık (CI barajı; yalnız `--scan` ve `--scan-cve`, Arch'ta yok) |
 | `--full` | Listeyi ekrana kırpmak yerine tüm bulguları yazdır |
 | `--version` | Yalnız sürümü yazdır — tek satır, root gerekmez |
 
@@ -360,8 +364,8 @@ Tek katmanlı modlar (`--scan-compliance`, `--scan-lynis`, `--scan-cve`) kendi
 | Kod | Anlamı |
 |-----|--------|
 | `0` | Başarılı (`--help` dahil) |
-| `1` | Hata: kullanım hatası, bilinmeyen/çakışan bayrak, eksik bağımlılık, kullanılabilir yedek yok, yedek alınamadı, geri alma eksik kaldı, yamalama başarısız |
-| `2` | `--min-score N` barajı: uyumluluk skoru eşiğin altında |
+| `1` | Hata: kullanım hatası, bilinmeyen/çakışan bayrak, eksik bağımlılık, kullanılabilir yedek yok, yedek alınamadı, geri alma eksik kaldı, yamalama başarısız, `--fail-on` verildi ama CVE taraması tamamlanmadı |
+| `2` | `--min-score N` barajı: uyumluluk skoru eşiğin altında; ya da `--fail-on`: bekleyen bir CVE verilen severity'de veya üstünde |
 
 Kullanım hatası her zaman sıfırdan farklı döner; yanlış yazılmış bir bayrak
 temiz koşu gibi görünmek yerine pipeline'ı kırar. `--apply`, `--deadman`
@@ -536,9 +540,20 @@ yenilenmediyse uyarır (o durumda kuracak bir şey bulamaz ve yine "başarılı"
   sürdürür. Bu bayat sonuç değil, doğru sonuçtur.
 - Feed 24 saat önbelleklenir; yeniden indirmek için **`--refresh-feed`** ver.
   Satıcılar her gün advisory yayımladığı için cache'li feed bir gün geride kalabilir.
+- **`--fail-on <critical|high|medium|low>`**, bekleyen bir CVE en az bu severity'deyse
+  `--scan-cve` ya da `--scan`'i `2` ile bitirir. CVSS sayısı değil severity alır, çünkü
+  `dnf` yalnız bir kelime yayımlar (Important = high, Moderate = medium). Ubuntu
+  CVE'leri, listedeki gibi, feed'de varsa CVSS severity'siyle sayılır, Ubuntu'nun kendi
+  önceliğiyle değil; Negligible `low`'un altındadır.
+  - **Severity'si bilinmeyen CVE sayılmaz**; kaç tane olduğu uyarıda yazar. Hiçbirininki
+    bilinmiyorsa sonuç verilemez ve `1` döner. Debian'ın feed'inde severity yoktur, orada
+    bekleyen her CVE bu sonuca götürür.
+  - Başarısız ya da eksik CVE taraması `--scan` içinde de `1` döner. dnf5 (güncel
+    Fedora) da `1` döner: hardenix onun CVE listesini henüz okuyamıyor.
+  - `dnf`'te CVE numarası taşımayan güvenlik advisory'leri listelenmez, sayılmaz.
 
 > Bunu zamanlı çalıştırmalarla eşleştirerek sürekli çıkan yeni CVE'leri yakala;
-> `--min-score` / çıkış kodlarıyla CI'da deploy'ları kapıda durdur.
+> `--fail-on` / `--min-score` ile CI'da deploy'ları kapıda durdur.
 
 ---
 

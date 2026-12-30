@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.15.0"
+readonly SCRIPT_VERSION="1.16.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -35,6 +35,7 @@ MODE="" REPORT_FORMAT="html" LOCAL_CONF="" CONF_FILE=""
 DRY_RUN=false
 ASSUME_YES=false        # --yes / --non-interactive: skip confirmation prompts
 MIN_SCORE=""            # --min-score N: exit non-zero if scan score < N
+FAIL_ON=""              # --fail-on SEV: exit 2 if a pending CVE is at least this severe
 DEADMAN_MIN=""          # --deadman N: auto-revert N min after apply unless --confirm
 BACKUP_KEEP=5           # --keep N: backups to retain after an apply; 0 = keep all
 REPORT_KEEP=30          # --keep N also sets this: runs kept per report kind
@@ -267,6 +268,8 @@ usage_full() {
     echo -e "${BOLD}Reporting and CI${NC}"
     echo "  --format <type>      Report format: html | json | both (default: html)"
     echo "  --min-score <N>      Exit 2 if the compliance score is below N (CI gate)"
+    echo "  --fail-on <severity> Exit 2 if a pending CVE is at least this severe (CI gate):"
+    echo "                       critical | high | medium | low; with --scan or --scan-cve"
     echo "  --full               Print every finding instead of trimming to the screen"
     echo "  --version            Print the version, nothing else (one line, no root)"
     echo ""
@@ -295,7 +298,7 @@ usage_full() {
     echo "  sudo ${me} --scan --min-score 90 --yes    # CI gate"
     echo ""
     echo -e "${BOLD}Exit codes${NC}"
-    echo "  0  success        1  error or usage        2  --min-score gate not met"
+    echo "  0  success        1  error or usage        2  --min-score / --fail-on gate not met"
     exit 0
 }
 
@@ -385,6 +388,7 @@ parse_args() {
             --timeout)   require_val "$1" "${2:-}"; OSCAP_TIMEOUT="$2"; shift ;;
             --from)      require_val "$1" "${2:-}"; UNAPPLY_FROM="$2"; shift ;;
             --min-score) require_val "$1" "${2:-}"; MIN_SCORE="$2"; shift ;;
+            --fail-on)   require_val "$1" "${2:-}"; FAIL_ON="$2"; shift ;;
             --level)     require_val "$1" "${2:-}"; SEC_LEVEL="$2"; shift ;;
             --format)    require_val "$1" "${2:-}"; REPORT_FORMAT="$2"; shift ;;
             --conf)      require_val "$1" "${2:-}"; LOCAL_CONF="$2"; shift ;;
@@ -414,6 +418,16 @@ parse_args() {
     if [[ -n "$MIN_SCORE" && "$MODE" == "scan_lynis" ]]; then
         log_warn "--min-score has no effect with --scan-lynis (no compliance score) — ignoring."
         MIN_SCORE=""
+    fi
+
+    if [[ -n "$FAIL_ON" ]]; then
+        case "$FAIL_ON" in
+            critical|high|medium|low) ;;
+            *) log_error "Invalid --fail-on: $FAIL_ON (use: critical | high | medium | low)"; exit 1 ;;
+        esac
+        if [[ "$MODE" != "scan" && "$MODE" != "scan_cve" ]]; then
+            log_error "--fail-on only applies to --scan and --scan-cve."; exit 1
+        fi
     fi
 
     if [[ ! "$BACKUP_KEEP" =~ ^[0-9]+$ ]]; then
@@ -1058,6 +1072,38 @@ enforce_min_score() {
         exit 2
     fi
     log_info "Score ${score}% meets --min-score ${MIN_SCORE}%."
+}
+
+# --fail-on gate: exit 2 when a pending CVE is at least that severe. The CVE
+# summaries write cve_gate last and only after a complete scan, so a missing line
+# means "no verdict" and exits 1. All output on stderr.
+enforce_fail_on() {
+    [[ -n "$FAIL_ON" ]] || return 0
+    local line=""
+    line=$(grep -m1 '^cve_gate=' "$POSTURE_STATS" 2>/dev/null) || true
+    if [[ ! "$line" =~ ^cve_gate=([0-9]+)\ ([0-9]+)\ ([0-9]+)\ ([0-9]+)\ ([0-9]+)$ ]]; then
+        log_error "--fail-on ${FAIL_ON}: the CVE scan failed or is incomplete — no verdict."
+        exit 1
+    fi
+    local hits="${BASH_REMATCH[1]}" unrated="${BASH_REMATCH[5]}"
+    # Debian's feed rates nothing: a gate that can never fail must not say "ok".
+    if [[ "$unrated" -gt 0 && "${BASH_REMATCH[*]:1:4}" == "0 0 0 0" ]]; then
+        log_error "--fail-on ${FAIL_ON}: none of the ${unrated} pending CVE(s) has a known severity — no verdict."
+        exit 1
+    fi
+    case "$FAIL_ON" in
+        high)   hits=$(( hits + BASH_REMATCH[2] )) ;;
+        medium) hits=$(( hits + BASH_REMATCH[2] + BASH_REMATCH[3] )) ;;
+        low)    hits=$(( hits + BASH_REMATCH[2] + BASH_REMATCH[3] + BASH_REMATCH[4] )) ;;
+    esac
+    if [[ "$unrated" -gt 0 ]]; then
+        log_warn "${unrated} pending CVE(s) have no known severity — --fail-on does not count them." >&2
+    fi
+    if [[ "$hits" -gt 0 ]]; then
+        log_error "${hits} pending CVE(s) at or above --fail-on ${FAIL_ON}."
+        exit 2
+    fi
+    log_info "No pending CVE rated at or above --fail-on ${FAIL_ON}." >&2
 }
 
 print_improvement() {
@@ -2383,7 +2429,7 @@ print_cve_summary() {
     local results="$1" feed="$2" budget="${3:-0}"
     command -v python3 &>/dev/null || return 0
 
-    python3 - "$results" "$feed" "$budget" "$POSTURE_STATS" "$COMBINED_SCAN" <<'PYEOF'
+    python3 - "$results" "$feed" "$budget" "$POSTURE_STATS" "$COMBINED_SCAN" "$FAIL_ON" <<'PYEOF'
 import sys, re
 import xml.etree.ElementTree as ET
 
@@ -2391,6 +2437,7 @@ results_f, feed_f = sys.argv[1], sys.argv[2]
 budget    = int(sys.argv[3]) if len(sys.argv) > 3 else 0
 stats_f   = sys.argv[4] if len(sys.argv) > 4 else ''
 combined  = (len(sys.argv) > 5 and sys.argv[5] == 'true')
+gate      = len(sys.argv) > 6 and sys.argv[6] != ''
 G='\033[0;32m'; R='\033[0;31m'; Y='\033[1;33m'; C='\033[0;36m'; B='\033[1m'; NC='\033[0m'
 
 def lname(t): return t.rsplit('}', 1)[-1]
@@ -2399,9 +2446,14 @@ def clean(s): return CTL.sub('', s)
 
 # 1) definition_ids that evaluated TRUE (i.e. system is vulnerable)
 vuln = set()
+evaluated, unsure = 0, set()   # unsure: oscap could not decide (--fail-on only)
 for ev, el in ET.iterparse(results_f, ('end',)):
     if lname(el.tag) == 'definition' and el.get('result') == 'true':
         vuln.add(el.get('definition_id') or el.get('id'))
+    if lname(el.tag) == 'definition' and el.get('result'):
+        evaluated += 1
+        if el.get('result') in ('error', 'unknown', 'not evaluated'):
+            unsure.add(el.get('definition_id') or el.get('id'))
     if lname(el.tag) == 'definition':
         el.clear()
 
@@ -2415,9 +2467,14 @@ cve_map = {}     # CVE-id -> [severity, fixing USN title]
 adv_rows = []    # (worst severity, CVE count, title) per advisory (class="patch")
 pkg_of = {}      # definition title -> affected (source) package
 adv_count = 0
+no_cve = []      # severity of each advisory that names no CVE
+prio_of = {}     # vendor priority of the CVEs whose CVSS severity is "none" (0.0)
+undecided = 0
 for ev, el in ET.iterparse(feed_f, ('end',)):
     if lname(el.tag) != 'definition':
         continue
+    if el.get('id') in unsure and el.get('class') in ('patch', 'vulnerability'):
+        undecided += 1
     # Ubuntu/Debian DSA defs are class="patch", Debian/SUSE per-CVE defs are
     # class="vulnerability"; skip the 'inventory' (is-OS-installed) def.
     if el.get('id') in vuln and el.get('class') in ('patch', 'vulnerability'):
@@ -2440,6 +2497,7 @@ for ev, el in ET.iterparse(feed_f, ('end',)):
                 m = re.search(r'CVE-\d{4}-\d+', sub.text)
                 if m:
                     sev = clean(sub.get('cvss_severity') or sub.get('priority') or '').title()
+                    if sev == 'None': prio_of[m.group()] = clean(sub.get('priority') or '').title()
                     found.append((m.group(), sev))
             elif ln == 'reference' and sub.get('source') == 'CVE':
                 m = re.search(r'CVE-\d{4}-\d+', sub.get('ref_id') or '')
@@ -2454,6 +2512,8 @@ for ev, el in ET.iterparse(feed_f, ('end',)):
             # keep the most severe rating + first USN seen for each CVE
             if cid not in cve_map or rk(s) < rk(cve_map[cid][0]):
                 cve_map[cid] = [s, title]
+        if not ids:
+            no_cve.append({'Important': 'High', 'Moderate': 'Medium'}.get(adv_sev, adv_sev))
         if el.get('class') == 'patch':
             adv_rows.append((worst or adv_sev, len(ids), title))
     el.clear()
@@ -2473,6 +2533,14 @@ if stats_f:
         for key, label in (('cve_critical','Critical'), ('cve_high','High'),
                            ('cve_medium','Medium'), ('cve_low','Low')):
             sf.write(f"{key}={sev_count.get(label, 0)}\n")
+        if gate and evaluated and not undecided:
+            sevs = [prio_of.get(c, s) if s == 'None' else s for c, (s, _t) in cve_map.items()] + no_cve
+            n = [sevs.count(s) for s in ('Critical', 'High', 'Medium', 'Low')]
+            # Negligible is a rating, just below every threshold.
+            n.append(len(sevs) - sum(n) - sevs.count('Negligible'))
+            sf.write('cve_gate=' + ' '.join(map(str, n)) + '\n')
+if gate and undecided:
+    print(f"  oscap could not evaluate {undecided} advisory definition(s).", file=sys.stderr)
 
 LIMIT = budget if budget else len(items)
 
@@ -2524,12 +2592,13 @@ PYEOF
 print_cve_summary_dnf() {
     local f="$1" budget="${2:-0}"
     command -v python3 &>/dev/null || { strip_ctl <"$f"; return 0; }
-    python3 - "$f" "$budget" "$POSTURE_STATS" "$COMBINED_SCAN" <<'PYEOF'
+    python3 - "$f" "$budget" "$POSTURE_STATS" "$COMBINED_SCAN" "$FAIL_ON" <<'PYEOF'
 import sys, re
 f = sys.argv[1]
 budget   = int(sys.argv[2]) if len(sys.argv) > 2 else 0
 stats_f  = sys.argv[3] if len(sys.argv) > 3 else ''
 combined = (len(sys.argv) > 4 and sys.argv[4] == 'true')
+gate     = len(sys.argv) > 5 and sys.argv[5] != ''
 R='\033[0;31m'; Y='\033[1;33m'; NC='\033[0m'; B='\033[1m'
 rank = {'Critical':0,'Important':1,'Moderate':2,'Low':3,'':4}
 cve_map = {}; advs = set()
@@ -2555,6 +2624,9 @@ if stats_f:
         for key, label in (('cve_critical','Critical'), ('cve_high','Important'),
                            ('cve_medium','Moderate'), ('cve_low','Low')):
             sf.write(f"{key}={sev_count.get(label, 0)}\n")
+        if gate:
+            n = [sev_count.get(s, 0) for s in ('Critical', 'Important', 'Moderate', 'Low')]
+            sf.write('cve_gate=' + ' '.join(map(str, n + [len(cve_map) - sum(n)])) + '\n')
 
 LIMIT = budget if budget else len(items)
 if items and not combined:
@@ -2593,8 +2665,17 @@ scan_cve_dnf() {
 
     log_detail "Source : ${pm} updateinfo (vendor errata)"
     log_gap
-    local pid rc=0
-    "$pm" -q updateinfo list cves --security >"$report" 2>/dev/null &
+    local pid rc=0 cmd=("$pm")
+    if [[ -n "$FAIL_ON" ]]; then
+        # dnf5 reads "cves" as an advisory name and lists nothing: a false pass.
+        if [[ "$(readlink -f "$(command -v "$pm")")" == */dnf5 ]]; then
+            log_error "--fail-on is not supported with dnf5: its CVE list cannot be read yet."
+            exit 1
+        fi
+        # dnf translates the severity words, and skips a broken repo in silence.
+        cmd=(env LC_ALL=C "$pm" '--setopt=*.skip_if_unavailable=False')
+    fi
+    "${cmd[@]}" -q updateinfo list cves --security >"$report" 2>/dev/null &
     pid=$!
     _spin "$pid" "Querying security advisories..."
     wait "$pid" 2>/dev/null || rc=$?
@@ -2873,7 +2954,7 @@ run_scan_lynis() {
 # ── Combined Posture Scan (--scan) ──────────────────────────────────────────────
 # All read-only layers in one run: compliance (OpenSCAP) → Lynis audit → CVE scan.
 # Compliance is required (core); Lynis and CVE layers are skipped with a warning
-# when their tooling/feed is missing. --min-score is enforced last.
+# when their tooling/feed is missing. --min-score and --fail-on are enforced last.
 run_scan_full() {
     DEFER_MIN_SCORE=true
     COMBINED_SCAN=true
@@ -2935,7 +3016,11 @@ run_scan_full() {
     DEFER_MIN_SCORE=false
     COMBINED_SCAN=false
     COMPACT=false
-    [[ -n "$LAST_SCAN_ARF" ]] && enforce_min_score "$LAST_SCAN_ARF" || true
+    # Both gates report before either exits; "no CVE verdict" (1) outranks 2.
+    local rc=0
+    if [[ -n "$LAST_SCAN_ARF" ]]; then ( enforce_min_score "$LAST_SCAN_ARF" ) || rc=$?; fi
+    enforce_fail_on
+    [[ $rc -eq 0 ]] || exit "$rc"
 }
 
 # ── Security Patching (--fix-cve) ───────────────────────────────────────────────
@@ -4142,6 +4227,11 @@ main() {
     check_pyyaml
     parse_conf
 
+    if [[ -n "$FAIL_ON" && "$ARCH_FALLBACK" == "true" ]]; then
+        log_error "--fail-on is not supported on Arch (no CVE severity data)."
+        exit 1
+    fi
+
     # CVE scan needs only oscap + the OVAL feed — skip the XCCDF/profile prep.
     # Arch fallback modes skip it entirely: they have no SCAP datastream, and
     # check_dependencies would abort on the profile's empty xml_path.
@@ -4175,7 +4265,7 @@ main() {
         scan)                 run_scan_full ;;
         scan_compliance)      run_scan ;;
         scan_lynis)           run_scan_lynis ;;
-        scan_cve)             run_scan_cve ;;
+        scan_cve)             run_scan_cve; enforce_fail_on ;;
         fix_cve)              run_fix_cve ;;
         apply)                run_apply ;;
         unapply)              run_unapply ;;

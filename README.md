@@ -61,7 +61,7 @@ Five modes and five options cover almost every run, and that is exactly what
 
 `--scan` runs all three read-only layers in one pass and ends with a single
 posture box. A missing engine is skipped with a warning instead of failing the
-run; `--min-score` gates the compliance score only.
+run; `--min-score` gates the compliance score, `--fail-on` the known CVEs.
 
 ### Hardening — `--apply` / `--unapply`
 
@@ -245,6 +245,9 @@ sudo ./linuxharden.sh --apply --level 2 --yes
 
 # Fail the pipeline if compliance drops below a threshold
 sudo ./linuxharden.sh --scan --min-score 90 || echo "below baseline — blocking deploy"
+
+# Fail the pipeline if a high or critical CVE is pending
+sudo ./linuxharden.sh --scan-cve --fail-on high
 ```
 
 ---
@@ -293,6 +296,7 @@ want one of them on its own.
 |-----------|-------------|
 | `--format <type>` | `html` \| `json` \| `both` (default: html) |
 | `--min-score <N>` | Exit `2` if the compliance score is below N (CI gate) |
+| `--fail-on <severity>` | Exit `2` if a pending CVE is at least `critical` \| `high` \| `medium` \| `low` (CI gate; `--scan` and `--scan-cve` only, not on Arch) |
 | `--full` | Print every finding instead of trimming the listing to the screen |
 | `--version` | Print the version and nothing else — one line, no root needed |
 
@@ -365,8 +369,8 @@ and their original grouped-by-severity listing.
 | Code | Meaning |
 |------|---------|
 | `0` | Success (including `--help`) |
-| `1` | Error: usage error, unknown/conflicting flag, missing dependency, no usable backup, failed backup, incomplete revert, failed patching |
-| `2` | `--min-score N` gate: the compliance score is below the threshold |
+| `1` | Error: usage error, unknown/conflicting flag, missing dependency, no usable backup, failed backup, incomplete revert, failed patching, `--fail-on` without a complete CVE scan |
+| `2` | `--min-score N` gate: the compliance score is below the threshold; or `--fail-on`: a pending CVE is at or above the severity |
 
 A usage error always exits non-zero, so a typo'd flag fails a pipeline instead of
 looking like a clean run. `--apply` exits `0` on success whether or not
@@ -545,9 +549,20 @@ for more than 7 days (it then has nothing to install and still "succeeds").
   reporting those CVEs. That is accurate, not a stale result.
 - The feed is cached for 24 h; pass **`--refresh-feed`** to re-download it. A
   vendor publishes advisories daily, so a cached feed can be a day behind.
+- **`--fail-on <critical|high|medium|low>`** makes `--scan-cve` or `--scan` exit
+  `2` when a pending CVE is at least that severe. It takes a severity, not a CVSS
+  number, because `dnf` publishes only a word (Important = high, Moderate =
+  medium). Ubuntu CVEs count by their CVSS severity where the feed has one, as in
+  the listing, not by Ubuntu's own priority; Negligible is below `low`.
+  - A CVE **without a known severity is not counted**; a warning says how many
+    there were. If none has one, the run exits `1`: no verdict. Debian's feed
+    carries no severities, so any pending CVE does that there.
+  - A failed or incomplete CVE scan exits `1`, in `--scan` too. So does dnf5
+    (current Fedora), whose CVE list hardenix cannot read yet.
+  - On `dnf`, security advisories that name no CVE are not listed, so not counted.
 
 > Pair this with scheduled runs to catch the steady stream of new CVEs, and use
-> `--min-score` / exit codes to gate deployments in CI.
+> `--fail-on` / `--min-score` to gate deployments in CI.
 
 ---
 
