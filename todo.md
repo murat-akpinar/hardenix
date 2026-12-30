@@ -59,9 +59,11 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
       apply → unapply → apply → apply → unapply: Ubuntu L1 67.8 → 98.0 → 67.7 → 98.0 → 98.0 → 67.7; Debian L2 46.9 →
       93.5 → 60.3 → 93.5 → 93.5 → 60.3; Rocky L1 57.3 → 98.1 → 59.5 → 98.1 → 98.1 → 59.5. Rocky'de `sudo` çalışıyor.
       Kapsam dışı: paketin kurulumda ürettiği, kaydı olmayan dosya (Debian `/etc/default/exim4`) yine siliniyor.
-- [ ] **Debian: `--unapply`, `/etc/audit` altındaki sıkılaştırma kurallarını bırakıyor.** Debian profili bu dizini
-      yedeklemiyor. L2'de `rules.d/*.rules` (`immutable.rules` dahil) kaldı; auditd kapalı ve devre dışı, çekirdekteki
-      kurallar reboot'a kadar duruyor. auditd sonra elle açılırsa hepsi yüklenir. Diğer profillere de bakılmalı.
+- [ ] **`--unapply`, yedek anında hiç olmayan dizindeki sıkılaştırma dosyalarını bırakıyor.** `revert_hardening()`
+      yedekte olmayan yolda yalnız tek dosyayı siliyor, dizini atlıyor (`-f "$path" || -L "$path"`). Debian L2'de
+      auditd'yi apply kurduğu için `/etc/audit/rules.d/*.rules` (`immutable.rules` dahil) kaldı. auditd kapalı ve devre
+      dışı, çekirdekteki kurallar reboot'a kadar duruyor; sonra elle açılırsa hepsi yüklenir. Çözüm adayı: dizin
+      döngüsünü orada da çalıştırmak, `pkg_pristine()` paketin kendi dosyalarını korur.
 - [x] **KRİTİK: Rocky'de `--unapply` PAM'i bozuyor, giriş kapanıyor.** ✅ v1.11.3
       (`cp -a --remove-destination` + authselect profillerine `/etc/nsswitch.conf`). VM'de
       doğrulandı (2026-12-29, Rocky 9.9): L1 apply 58.4 → 97.7, `system-auth` ve
