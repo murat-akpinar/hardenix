@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.11.22"
+readonly SCRIPT_VERSION="1.11.23"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -3296,10 +3296,13 @@ revert_hardening() {
             for path in $BACKUP_DIRS; do
                 [[ -d "$path" ]] || continue
                 [[ -d "$tmp$path" ]] || grep -qxF "$path" "${backup_dir}/absent_paths.txt" 2>/dev/null || continue
+                # rc?.d: disabling renames S01x to K01x, a valid link — so all.
+                local stray=(\( -lname /dev/null -o -xtype l \))
+                [[ "$path" != /etc/rc?.d ]] || stray=()
                 while IFS= read -r -d '' f; do
                     [[ -L "$tmp$f" || -e "$tmp$f" ]] \
                         || ! apply_created "$backup_dir" "$f" || rm -f "$f" 2>>"$err" || true
-                done < <(find "$path" -type l \( -lname /dev/null -o -xtype l \) -print0)
+                done < <(find "$path" -type l "${stray[@]}" -print0)
             done
             if [[ -s "$err" ]]; then
                 log_error "Some config files could not be restored:"

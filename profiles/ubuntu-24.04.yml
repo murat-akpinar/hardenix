@@ -43,6 +43,15 @@ backup:
     - /etc/systemd
     # Boot/kernel & service defaults (grub cmdline etc.)
     - /etc/default
+    # SysV links: disabling a service renames S01x to K01x
+    - /etc/rc0.d
+    - /etc/rc1.d
+    - /etc/rc2.d
+    - /etc/rc3.d
+    - /etc/rc4.d
+    - /etc/rc5.d
+    - /etc/rc6.d
+    - /etc/rcS.d
     # Legal warning banners
     - /etc/issue
     - /etc/issue.net

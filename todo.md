@@ -93,6 +93,7 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
       verilir. Eski yedeklerde dosya yok, davranış değişmez. Rotasyonla adı değişen log dönmez.
 - [ ] **Ubuntu `apport` rc linkleri** (`/etc/rc[2-5].d` S01 → K01) yedek kapsamı dışında; systemd
       durumu birebir döndüğü için etkisi görülmedi.
+      **Kod hazır (v1.11.23), VM testi bekliyor** (apport kurulu Ubuntu'da `ls /etc/rc[2-5].d`).
 - [x] **Dead-man yalnız apply'ın en sonunda kuruluyordu; sayaç reboot'ta kayboluyor, elle unapply'da
       iptal edilmiyor, kilit yoktu** (v1.11.7): `/etc/systemd/system` birimleri (yedek kapsamı dışında),
       remediation'dan önce kurulum (kurulamazsa apply yok), bitişte sayaç sıfırlanır; `RefuseManualStop`
