@@ -99,6 +99,8 @@ The switch was armed only after a finished apply, as a transient timer: an SSH d
 dnf5 takes "cves" for an advisory name, and Fedora tags no reference as a CVE, so --with-cve is empty too. Collect the ids from the advisory JSON, fail on unrecognised output, and let --fail-on work on dnf5.
 - *(scan-cve)* List pending security updates on dnf5 in --fix-cve ([6e9327c](https://github.com/murat-akpinar/hardenix/commit/6e9327c3854ecbcd931badf3aad69fde03196355))
 dnf5 reads "security" as an advisory name, so --fix-cve listed nothing and reported the system as up to date. Read the JSON advisory list instead and fail on an empty or unknown one. A repository dnf5 would skip now counts as a failed refresh.
+- *(apply)* Keep a way to become root after level 2, count debian cves ([ced7afa](https://github.com/murat-akpinar/hardenix/commit/ced7afa758929d30d7526cd9216d567f9c50c238))
+- level 2 comments out NOPASSWD sudoers entries; when nobody could become   root afterwards the rule is excluded, otherwise the accounts are named - debian: exclude the rules that make sudo unusable (mode 4110, noexec) - debian: match the feed by source package version instead of oscap, which   reported 0 cves with security updates pending - unapply also disables timers and sockets the hardening enabled - lynis no longer makes a scan write to /etc/lvm - say that a killed oscap may have run out of memory - dnf4: no false reboot notice when the kernel package is absent
 
 ### 📚 Documentation
 
@@ -140,6 +142,7 @@ check-docs.py verifies that every relative Markdown link and anchor in the repo 
 - Mark linuxharden.sh executable ([e3bae2b](https://github.com/murat-akpinar/hardenix/commit/e3bae2b1ab282a596f0527e32c261e9769907b9c))
 - Add vscode settings for todo.md formatting ([7319c62](https://github.com/murat-akpinar/hardenix/commit/7319c62dc4c0cedbe136e467ce9c5192f58111f0))
 - Run bash -n, shellcheck and doc-link gates on push and pr ([b8c671f](https://github.com/murat-akpinar/hardenix/commit/b8c671f4696a901e2d5648f87e03d039f0cf1442))
+- Keep CLAUDE.md local ([310e2c1](https://github.com/murat-akpinar/hardenix/commit/310e2c1b93ab21c922ebdaf8a626e39492f20743))
 ## [1.2.0] - 2026-07-06
 
 ### 🚀 Features
