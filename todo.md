@@ -156,7 +156,7 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
 - [ ] **`--unapply` `sugroup` grubunu ve kernel argümanlarını bırakıyordu; apply etkin ufw'yi
       kaldırıyordu** (2026-12-30, kod ve SSG 0.1.83 script'i okuması). **Kod hazır (v1.12.2), VM testi
       bekliyor.** Yarıda öldürülen apply bu kayıtları yazmaz. 22.04'te `check_ufw_active` kimliği
-      doğrulanmadı.
+      SSG 0.1.83 datastream'inde var (`check-profiles.py`).
 - [ ] **Rocky'de `service_firewalld_enabled` hariç değil:** apply kapalı firewalld'u açarsa korunan
       servisler ağdan erişilemeyebilir (varsayım). Karar (2026-12-30, bakımcı devretti): onaydan
       önce uyar, portu otomatik açma. **Kod hazır (v1.13.0), VM testi bekliyor.**
@@ -341,6 +341,12 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       `validate_profile()` (`oscap info --profiles`) yanlış ID'yi yakalayıp exit 1
       veriyor — ama yine ancak hedef makinede. Eksik olan: SSG sürüm yükseltmesinde
       (bkz. `34566d1`) 9 profilin ID'lerini makinesiz kontrol eden bir script/CI adımı.
+      **Script hazır:** `python3 -I scripts/check-profiles.py <ssg-*-ds.xml dizini>`; dizin, release
+      zip'i `.sha512` ile doğrulanıp açılarak elde edilir. Eksik profil ID'si ya da datastream → exit 1,
+      bilinmeyen hariç kural → uyarı. SSG 0.1.83 (2026-12-30): Alma 9, RHEL 9, Debian 12, Fedora,
+      Ubuntu 22.04/24.04 temiz; Leap 15 hatalı (aşağıda); Arch'ta datastream yok. **Kalan:** Rocky 9
+      (`ssg-rl9-ds.xml` yalnız Rocky paketinde; dosya dizine konursa o da denetlenir). CI'a bağlanmadı:
+      her push'ta büyük indirme ister ve Leap 15 yüzünden kırmızı olur.
 - [ ] **STIG profili desteği** (`--level stig`). SSG'de zaten var; `--level` case'ine
       üçüncü dal + profil anahtarı yeter. SSG 0.1.83'te RHEL/Alma 9, Ubuntu
       22.04/24.04 ve SLE 15'te var; Debian ve Fedora'da yok. README "STIG" diyor ama bugün seçilemiyor.
