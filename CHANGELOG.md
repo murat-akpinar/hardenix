@@ -87,6 +87,7 @@ The switch was armed only after a finished apply, as a transient timer: an SSH d
 - *(scan-cve)* Stop listing installed updates as pending in --fix-cve ([4d671ca](https://github.com/murat-akpinar/hardenix/commit/4d671caef3402d1a442f28d43634d3c4240ebc47))
 - *(scan)* Strip control characters from outside text before printing ([f69df67](https://github.com/murat-akpinar/hardenix/commit/f69df67f7c6e4f6042f6f2e380c27ce4d3e7b18e))
 - *(profiles)* One fedora profile for every release ([4356aa6](https://github.com/murat-akpinar/hardenix/commit/4356aa68e54c26767fd7a94311aa811c4584606b))
+- *(unapply)* Restore grub arguments and sugroup, keep an enabled ufw ([d8e68c7](https://github.com/murat-akpinar/hardenix/commit/d8e68c7d96f3c3325243ae89e42c20f786ce3852))
 
 ### 📚 Documentation
 
