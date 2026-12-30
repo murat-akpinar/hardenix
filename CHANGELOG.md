@@ -40,6 +40,7 @@ Compares the before and after scans stored in the latest backup, regressions fir
 One JSON line per --scan, --scan-compliance, --scan-cve and --scan-lynis run, in the report directory. A number that was not measured is null, never 0. A failed append warns and keeps the exit code of the scan.
 - *(scan-cve)* Add --fail-on to exit 2 on severe pending cves ([a3b660f](https://github.com/murat-akpinar/hardenix/commit/a3b660f4baad414b89a46f47358287cc2cf63d85))
 A severity word instead of a CVSS number, because dnf updateinfo gives nothing else. A failed or incomplete CVE scan exits 1, also inside --scan. CVEs without a known severity are reported in a warning and not counted.
+- *(scan)* Add --schedule and --unschedule for a recurring systemd scan ([7a2dd48](https://github.com/murat-akpinar/hardenix/commit/7a2dd48ad8db08c7d7cfb4724d60e2d86619832c))
 
 ### 🐛 Bug Fixes
 
