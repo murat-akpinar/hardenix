@@ -181,6 +181,9 @@ Belgeden doğrulananlar: `is-active` birimlerden biri aktifse 0 döner (systemct
 `update-rc.d disable` S linkini K yapar (update-rc.d(8)); `dnf check-update` güncelleme varsa
 100 döner ve `--security` filtresini uygular (dnf 4.14.0 `CheckUpdateCommand`).
 
+5. (v1.11.26–1.12.x) `--scan` iki kez `--keep 1` ile koş: tek rapor kalmalı, `--last` çalışmalı;
+   `--scan-cve` çıktısı eskisiyle aynı görünmeli.
+
 ### P0 — Güvenlik ağı
 
 Eski FAZ 2'nin artığı; hepsi bitti. Açık güvenlik maddeleri aşağıda, "Açık hatalar"da.
@@ -288,7 +291,8 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       yapılandırmasını yeniden üretmiyor (kod okuması). L2 turunda bakılacak.
 - [ ] **`--unapply` güncel ayarları ezebilir:** öncesinde yedek almıyor; sistem sertleştirilmemişken
       de eski yedeği geri yüklüyor.
-- [ ] **Rapor saklama sınırı:** `reports/` hiç budanmıyor. Zamanlı taramanın ön şartı.
+- [x] **Rapor saklama sınırı** ✅ v1.12.0 — `prune_reports()`: her türden en yeni 30 çalıştırma, `--keep N`
+      ile N (`0` = hepsi). Root'suz sahte dizinde denendi, VM'de denenmedi.
 - [x] **Dış metindeki kontrol karakterleri** (feed, paket adı) terminale temizlenmeden gidiyordu ✅ v1.11.26 —
       `strip_ctl()` + Python listelerinde aynı süzgeç, run log dahil. Sahte feed/dnf çıktısıyla root'suz denendi,
       VM'de denenmedi. Kapsam dışı: paket yöneticisinin kendi doğrudan çıktısı (`apt-get`/`dnf` install).

@@ -395,6 +395,11 @@ returns non-zero and `run_apply()` aborts while the system is still untouched.
 directory `latest` resolves to, whatever its age — that is the one `--unapply`
 would use.
 
+`prune_reports()` does the same for `REPORT_DIR`, per report kind, after a run
+wrote its report: newest `--keep N` runs (default 30), matched by the exact
+`<kind>_<date>_<time>.<ext>` names. `--scan*` stays read-only towards the system;
+it only removes hardenix's own old reports.
+
 **Rule for contributors:** any new mutation must be captured here *and* reverted
 in `revert_hardening()` — extend both sides, additively. The profile's
 `backup.config_dirs` is the other half: a path the remediation writes but the

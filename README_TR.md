@@ -294,7 +294,7 @@ istediğinde bunlara başvur.
 
 | Parametre | Açıklama |
 |-----------|----------|
-| `--keep <N>` | `--apply` ile: yalnız en yeni N yedeği tut (varsayılan 5, `0` = hepsi) |
+| `--keep <N>` | En yeni N yedeği (varsayılan 5) ve tarama/dry-run sırasında her rapor türünden en yeni N çalıştırmayı (varsayılan 30) tut; `0` = hepsi |
 | `--timeout <dk>` | N dakikayı aşan oscap çalışmasını öldür ve `1` ile çık (varsayılan 60, `0` = kapalı) |
 | `--refresh-feed` | OVAL feed'ini 24 saatlik cache yerine yeniden indir |
 | `--conf <dosya>` | Gömülü profil yerine yerel bir .yml profili kullan |
@@ -462,6 +462,10 @@ değiştirilebilir). Yol çalışma dizinine göre değil sabit; böylece cron/s
 | `scan_<tarih>.arf` | Ham ARF/XML çıktısı |
 | `scan_<tarih>.json` | Özet: pass/fail sayıları, skor, failed rule listesi |
 | `cve_<tarih>.html` | `--scan-cve`'den CVE/OVAL raporu |
+
+Eski raporlar budanır: her türden (uyum taraması, dry-run, CVE, Lynis) en yeni 30
+çalıştırma, ya da `--keep N` kadarı tutulur (`--keep 0` hepsini tutar). `--report-dir`
+altında da yalnız hardenix'in bu biçimde adlandırdığı dosyalar silinir.
 
 Root olarak her çalıştırma ayrıca `/var/lib/linuxharden/logs/run-<tarih>-<pid>.log`'a düz metin
 bir iz bırakır (yalnız root okur, en yeni 100 tutulur): sürüm, argümanlar, zaman

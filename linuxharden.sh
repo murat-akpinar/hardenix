@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.11.26"
+readonly SCRIPT_VERSION="1.12.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -37,6 +37,7 @@ ASSUME_YES=false        # --yes / --non-interactive: skip confirmation prompts
 MIN_SCORE=""            # --min-score N: exit non-zero if scan score < N
 DEADMAN_MIN=""          # --deadman N: auto-revert N min after apply unless --confirm
 BACKUP_KEEP=5           # --keep N: backups to retain after an apply; 0 = keep all
+REPORT_KEEP=30          # --keep N also sets this: runs kept per report kind
 OSCAP_TIMEOUT=60        # --timeout N: minutes per oscap run before it is killed; 0 = none
 REVERT_FAILED=false     # set by revert_hardening(): some step did not restore
 UNAPPLY_FROM=""         # --from TS: --unapply this backup instead of `latest`
@@ -268,7 +269,8 @@ usage_full() {
     echo "  --version            Print the version, nothing else (one line, no root)"
     echo ""
     echo -e "${BOLD}Tuning${NC}"
-    echo "  --keep <N>           Keep only the newest N backups (default: 5, 0 = all)"
+    echo "  --keep <N>           Keep the newest N backups (default: 5) and, on scans and"
+    echo "                       dry runs, N reports of each kind (default: 30); 0 = all"
     echo "  --timeout <min>      Kill an oscap run after N minutes, exit 1 (default: 60, 0 = none)"
     echo "  --refresh-feed       Re-download the OVAL feed instead of using the 24h cache"
     echo "  --conf <file>        Use a local .yml profile instead of the bundled one"
@@ -376,7 +378,7 @@ parse_args() {
             --with-epel) WITH_EPEL=true ;;
             --report-dir) require_val "$1" "${2:-}"; REPORT_DIR="$2"; shift ;;
             --last)      set_mode "show_last" ;;
-            --keep)      require_val "$1" "${2:-}"; BACKUP_KEEP="$2"; shift ;;
+            --keep)      require_val "$1" "${2:-}"; BACKUP_KEEP="$2"; REPORT_KEEP="$2"; shift ;;
             --timeout)   require_val "$1" "${2:-}"; OSCAP_TIMEOUT="$2"; shift ;;
             --from)      require_val "$1" "${2:-}"; UNAPPLY_FROM="$2"; shift ;;
             --min-score) require_val "$1" "${2:-}"; MIN_SCORE="$2"; shift ;;
@@ -1274,6 +1276,24 @@ preflight_apply() {
     return "$bad"
 }
 
+# ── Report retention ──────────────────────────────────────────────────────────
+
+# Keep the newest runs of one report kind (scan|dryrun|cve|lynis); a run is every
+# file sharing a timestamp. Newest by mtime, as --last picks it. Only names
+# hardenix writes are touched: --report-dir may hold other files.
+prune_reports() {
+    local kind="$1" ts old=()
+    [[ "$REPORT_KEEP" -gt 0 ]] || return 0
+    mapfile -t old < <(find "$REPORT_DIR" -maxdepth 1 -type f -name "${kind}_*" -printf '%T@ %f\n' 2>/dev/null \
+        | sort -rn \
+        | sed -nE "s/^[^ ]+ ${kind}_([0-9]{8}_[0-9]{6})\.(arf|html|json|stats|err|txt|xml|dat)$/\1/p" \
+        | awk '!seen[$0]++' \
+        | tail -n "+$(( 10#$REPORT_KEEP + 1 ))")
+    for ts in "${old[@]}"; do
+        rm -f "${REPORT_DIR}/${kind}_${ts}".{arf,html,json,stats,err,txt,xml,dat} || true
+    done
+}
+
 # ── Backup ────────────────────────────────────────────────────────────────────
 
 # Keep only the newest $BACKUP_KEEP backups. Every apply writes a full tarball of
@@ -2088,6 +2108,7 @@ run_scan() {
         *)    stat_put compliance_report "${REPORT_DIR}/scan_${ts}.html" ;;
     esac
     LAST_SCAN_ARF="$arf_file"
+    prune_reports scan
     # --min-score gate — deferred during the combined --scan so the Lynis and
     # CVE layers still run; run_scan_full enforces it at the very end.
     [[ "$DEFER_MIN_SCORE" == true ]] || enforce_min_score "$arf_file"
@@ -2372,6 +2393,7 @@ scan_cve_dnf() {
     fi
     log_detail "Report : $report"
     stat_put cve_report "$report"
+    prune_reports cve
     print_cve_summary_dnf "$report" "$(cve_list_budget)"
 }
 
@@ -2409,6 +2431,7 @@ scan_cve_oval() {
 
     [[ -f "$results" ]] || { log_error "CVE scan produced no output."; exit 1; }
     log_detail "HTML report: $report"
+    prune_reports cve
 
     print_cve_summary "$results" "$feed" "$(cve_list_budget)"
 
@@ -2630,6 +2653,7 @@ run_scan_lynis() {
     local report_copy="${REPORT_DIR}/lynis_${ts}.dat"
     cp "$LYNIS_REPORT_DAT" "$report_copy"
     log_detail "Report : $report_copy"
+    prune_reports lynis
     print_lynis_summary "$LYNIS_REPORT_DAT"
 }
 
@@ -2922,6 +2946,7 @@ run_apply() {
         local rc=0
         wait "$scan_pid" 2>/dev/null || rc=$?
         oscap_check "$rc" "Dry-run scan" "Nothing was changed."
+        prune_reports dryrun
 
         if [[ -f "$arf" ]]; then
             print_failing_rules "$arf"

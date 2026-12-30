@@ -296,7 +296,7 @@ want one of them on its own.
 
 | Parameter | Description |
 |-----------|-------------|
-| `--keep <N>` | With `--apply`: keep only the newest N backups (default 5, `0` keeps all) |
+| `--keep <N>` | Keep the newest N backups (default 5) and, on scans and dry runs, the newest N reports of each kind (default 30); `0` keeps all |
 | `--timeout <min>` | Kill an oscap run that exceeds N minutes and exit `1` (default 60, `0` disables) |
 | `--refresh-feed` | Re-download the OVAL feed instead of using the 24 h cache |
 | `--conf <file>` | Use a local .yml profile instead of the bundled one |
@@ -468,6 +468,10 @@ or systemd run writes where you expect and `--last` can find yesterday's scan:
 | `scan_<date>.arf` | Raw ARF/XML output |
 | `scan_<date>.json` | Summary: pass/fail counts, score, failed rule list |
 | `cve_<date>.html` | CVE/OVAL report from `--scan-cve` |
+
+Old reports are pruned: the newest 30 runs of each kind (compliance scan, dry run,
+CVE, Lynis) are kept, or `--keep N` of them (`--keep 0` keeps all). Only the files
+hardenix names this way are removed, also under `--report-dir`.
 
 Every root run also leaves a plain-text trace in `/var/lib/linuxharden/logs/run-<date>-<pid>.log`
 (root-only, newest 100 kept): version, arguments, each status line with a
