@@ -140,6 +140,8 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
 - [ ] **dnf: reboot bekleyen kernel "güncelleme var" görünüyor:** `updateinfo` çalışan kernel'den yeni
       advisory'leri listeliyor; ikinci `--fix-cve` "Nothing to do" sonrası "Security updates applied"
       diyor (Rocky 9.9; reboot sonrası "up to date"). v1.11.7'de de aynıydı.
+      **Kod hazır (v1.11.25), VM testi bekliyor:** `check-update --security` boşsa liste boş
+      sayılır ve reboot gerektiği söylenir. Rocky'de kernel güncellemesi sonrası iki kez koş.
 - [x] **oscap hatası (exit 1) apply'da "Fixes applied" olarak geçiyordu** ✅ v1.11.9 —
       `oscap_check()` yalnız 0 ve 2'yi başarı sayıyor (tarama, dry-run, CVE, apply'ın üç aşaması);
       sahte `oscap` ile iki VM'de hata yeniden üretildi ve düzeltme görüldü.

@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.11.24"
+readonly SCRIPT_VERSION="1.11.25"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -2710,6 +2710,12 @@ security_updates() {
                 | awk '/^Inst/ && /[Ss]ecurity/ {print $2}'
             ;;
         dnf|yum)
+            # updateinfo compares with the *running* kernel, so it keeps listing
+            # an installed one until the reboot. check-update: 0 none, 100 some.
+            local rc=0
+            "$PKG_MANAGER" -q check-update --security >/dev/null || rc=$?
+            [[ $rc -ne 0 ]] || return 0
+            [[ $rc -eq 100 ]] || return 1
             "$PKG_MANAGER" -q updateinfo list security \
                 | awk 'NF>=3 {print $NF}' | sort -u
             ;;
@@ -2784,7 +2790,11 @@ run_fix_cve() {
             log_error "Cannot tell whether the system is up to date — fix the repositories and retry."
             exit 1
         fi
-        log_info "No pending security updates — system is up to date."
+        if [[ "$(reboot_pending_reason || true)" == "kernel" ]]; then
+            log_warn "No security updates left to install, but the newer kernel is not running yet — reboot."
+        else
+            log_info "No pending security updates — system is up to date."
+        fi
         return
     fi
 
