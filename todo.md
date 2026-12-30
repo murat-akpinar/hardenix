@@ -89,6 +89,8 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
 - [ ] **`/var/log` ve kullanıcı init dosyası izinleri geri dönmüyor:** unapply sonrası
       `permissions_local_var_log` (Ubuntu) ve `file_permission_user_init_files` (iki VM) hâlâ geçiyor
       (2026-12-29 tarama farkı).
+      **Kod hazır (v1.11.22), VM testi bekliyor:** `perms.jsonl`; yalnız sıkılaştırılan izinler geri
+      verilir. Eski yedeklerde dosya yok, davranış değişmez. Rotasyonla adı değişen log dönmez.
 - [ ] **Ubuntu `apport` rc linkleri** (`/etc/rc[2-5].d` S01 → K01) yedek kapsamı dışında; systemd
       durumu birebir döndüğü için etkisi görülmedi.
 - [x] **Dead-man yalnız apply'ın en sonunda kuruluyordu; sayaç reboot'ta kayboluyor, elle unapply'da

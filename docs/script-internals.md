@@ -243,6 +243,9 @@ the dead-man unit are left alone, and a miss lists the backups that exist
    dangling links are removed, under the same list; other new links stay, they may enable a later app.
    **Password aging** (min/max/warn/inactive) is put back with `chage`, only for
    accounts whose values differ; hashes and expiry dates are never recorded.
+   **Log and init file permissions** (`/var/log`, home directories and their dot
+   files) come from `perms.jsonl`: only modes made stricter since the backup are
+   given back, owner and group must still match, and no symlink is followed.
 2. **SELinux contexts.** On enforcing systems (RHEL family) a tar/cp restore
    mislabels files, which can freeze boot; `restorecon -RF` is run over every
    restored path.
@@ -360,6 +363,7 @@ Written by `create_backup()` before any mutation; consumed by `revert_hardening(
 ├── configs.tar.gz          # profile's backup.config_dirs (minus exclusions.paths)
 ├── absent_paths.txt        # config_dirs entries that did not exist
 ├── password_aging.txt      # name:min:max:warn:inactive (0600, no hashes)
+├── perms.jsonl             # modes under /var/log and home dot files (0600)
 ├── services_enabled.txt    # enabled units (minus exclusions.services)
 ├── services_enabled_after.txt  # same, right after remediation
 ├── files_before.txt        # files and links under config_dirs

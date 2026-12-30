@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.11.21"
+readonly SCRIPT_VERSION="1.11.22"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1078,6 +1078,80 @@ password_aging() {
     awk -F: -v OFS=: '{print $1,$4,$5,$6,$7}' /etc/shadow
 }
 
+# Remediation also chmods logs and user init files, which no config path holds.
+log_and_home_paths() {
+    echo /var/log
+    awk -F: '($3==0 || ($3>=1000 && $3<65534)) && $6!="/" {print $6}' /etc/passwd
+}
+
+# perms <record|restore> <file> <logdir> [home...] — the log tree, each home and
+# its dot files. restore only gives back bits that were taken away, and runs as
+# root inside user-writable directories: no symlink is followed at any depth and
+# the owner must still match.
+perms() {
+    python3 - "$@" <<'PYEOF'
+import json, os, stat, sys
+
+mode, listing, logdir, *homes = sys.argv[1:]
+
+def record():
+    paths = [logdir]
+    for root, dirs, files in os.walk(logdir):
+        paths += [os.path.join(root, n) for n in dirs + files]
+    for h in homes:
+        if os.path.isdir(h):
+            paths += [h] + [os.path.join(h, n) for n in os.listdir(h) if n.startswith('.')]
+    with open(listing, 'w') as out:
+        for p in paths:
+            try:
+                s = os.lstat(p)
+            except FileNotFoundError:
+                continue
+            if stat.S_ISREG(s.st_mode) or stat.S_ISDIR(s.st_mode):
+                out.write(json.dumps([stat.S_IMODE(s.st_mode), s.st_uid, s.st_gid, p]) + '\n')
+
+def open_nofollow(path):
+    fd = os.open('/', os.O_RDONLY)
+    for part in path.strip('/').split('/'):
+        try:
+            nxt = os.open(part, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
+        finally:
+            os.close(fd)
+        fd = nxt
+    return fd
+
+def restore():
+    done, failed = 0, False
+    for line in open(listing):
+        old, uid, gid, path = json.loads(line)
+        try:
+            s = os.lstat(path)
+            cur = stat.S_IMODE(s.st_mode)
+            if cur == old or cur & ~old:
+                continue
+            fd = open_nofollow(path)
+            try:
+                s = os.fstat(fd)
+                if (s.st_uid, s.st_gid) == (uid, gid) and (stat.S_ISREG(s.st_mode) or stat.S_ISDIR(s.st_mode)) \
+                        and stat.S_IMODE(s.st_mode) == cur:
+                    os.fchmod(fd, old)
+                    done += 1
+            finally:
+                os.close(fd)
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        except OSError as e:
+            if e.errno == 40:   # ELOOP: replaced by a link since the backup
+                continue
+            print(f'    {path}: {e.strerror}', file=sys.stderr)
+            failed = True
+    print(done)
+    sys.exit(1 if failed else 0)
+
+record() if mode == 'record' else restore()
+PYEOF
+}
+
 # backed_files — every file and link under the backed-up paths.
 backed_files() {
     local p
@@ -1276,6 +1350,12 @@ create_backup() {
     enabled_services > "${backup_dir}/services_enabled.txt"
     log_info "Service states saved" >&2
     backed_files > "${backup_dir}/files_before.txt" || return 1
+
+    local roots; mapfile -t roots < <(log_and_home_paths)
+    if ! (umask 077; perms record "${backup_dir}/perms.jsonl" "${roots[@]}"); then
+        log_error "Could not record log and init file permissions." >&2
+        return 1
+    fi
 
     if ! (umask 077; password_aging > "${backup_dir}/password_aging.txt"); then
         log_error "Could not read password aging from /etc/shadow." >&2
@@ -3265,6 +3345,16 @@ revert_hardening() {
             fi
         done < <(grep -vxFf <(password_aging) "${backup_dir}/password_aging.txt")
         log_info "Password aging restored (${aged} account(s) changed)"
+    fi
+
+    if [[ -f "${backup_dir}/perms.jsonl" ]]; then
+        local roots changed; mapfile -t roots < <(log_and_home_paths)
+        if changed=$(perms restore "${backup_dir}/perms.jsonl" "${roots[@]}"); then
+            log_info "Log and init file permissions restored (${changed} changed)"
+        else
+            log_error "Some log or init file permissions could not be restored."
+            REVERT_FAILED=true
+        fi
     fi
 
     # Reinstall packages the hardening removed. Packages the hardening *added*

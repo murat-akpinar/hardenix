@@ -427,6 +427,7 @@ Backup directories are root-only (0700): they hold the SSH host private keys and
 │   ├── configs.tar.gz          # All backed-up config directories
 │   ├── absent_paths.txt        # Config paths that did not exist yet
 │   ├── password_aging.txt      # Password aging per account (no hashes)
+│   ├── perms.jsonl             # Log and home dot file permissions
 │   ├── services_enabled.txt    # Enabled services at backup time
 │   ├── services_enabled_after.txt  # …and right after the remediation
 │   ├── packages.txt            # Installed packages at backup time
