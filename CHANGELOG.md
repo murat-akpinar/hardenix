@@ -36,6 +36,8 @@ Every root run appends its status lines, confirm() answers, result counts and ex
 - *(apply)* Warn before the baseline turns firewalld on ([b172434](https://github.com/murat-akpinar/hardenix/commit/b1724344e7d6dfa937c258ef61cce23f0d067629))
 - *(scan)* Add --diff to list the rules an apply fixed or broke ([1b61a94](https://github.com/murat-akpinar/hardenix/commit/1b61a94bc1e3f6fe59cacc49b9ca485b3f31d79c))
 Compares the before and after scans stored in the latest backup, regressions first. Read-only; a missing, empty or unparsable result exits 1.
+- *(scan)* Append score, cve count and lynis index to history.jsonl ([796c59f](https://github.com/murat-akpinar/hardenix/commit/796c59fc5ca79addfe3e2461ad670d674e693310))
+One JSON line per --scan, --scan-compliance, --scan-cve and --scan-lynis run, in the report directory. A number that was not measured is null, never 0. A failed append warns and keeps the exit code of the scan.
 
 ### 🐛 Bug Fixes
 
