@@ -131,6 +131,7 @@ The exit-code contract shipped in v1.2.1 — both READMEs and script-internals c
 - Add the pending vm test checklist ([3a38d90](https://github.com/murat-akpinar/hardenix/commit/3a38d90d41003c173755f75b5cfb0ce98cf9086c))
 - Add a posture box screenshot and refresh stale notes ([2314a95](https://github.com/murat-akpinar/hardenix/commit/2314a9569ce037c45bde90a948a2b277ba5018f0))
 - Show the hardenix banner in the screenshot ([350a8fc](https://github.com/murat-akpinar/hardenix/commit/350a8fc7d3fbc7a4fc13247711ce79868a0fa881))
+- Shorten the readme and move the reference to docs/usage.md ([a14dfe0](https://github.com/murat-akpinar/hardenix/commit/a14dfe022656289f9737703a606b2289753829d1))
 
 ### 🎨 Styling
 
