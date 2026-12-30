@@ -86,14 +86,15 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
       eklenen `sudoers.d` de korunuyor. Rocky + Ubuntu L1, iki apply arasında ve sonrasında eklenen
       dosyalar + nginx unapply'da kaldı; listesiz eski yedek eski davranışta (uyarıyla). VM'ler temiz
       snapshot'tan değil, önceki oturumun unapply'ları üstünden başladı.
-- [ ] **`/var/log` ve kullanıcı init dosyası izinleri geri dönmüyor:** unapply sonrası
+- [x] **`/var/log` ve kullanıcı init dosyası izinleri geri dönmüyor:** unapply sonrası
       `permissions_local_var_log` (Ubuntu) ve `file_permission_user_init_files` (iki VM) hâlâ geçiyor
       (2026-12-29 tarama farkı).
-      **Kod hazır (v1.11.22), VM testi bekliyor:** `perms.jsonl`; yalnız sıkılaştırılan izinler geri
+      ✅ v1.11.22 (VM turu 2026-12-30): iki kural da unapply sonrası eski hâline döndü. Rocky bulut imajında `/var/log/messages` vb.
+      600 → 640 (root:root) kalıyor, çünkü `perms.jsonl`; yalnız sıkılaştırılan izinler geri
       verilir. Eski yedeklerde dosya yok, davranış değişmez. Rotasyonla adı değişen log dönmez.
-- [ ] **Ubuntu `apport` rc linkleri** (`/etc/rc[2-5].d` S01 → K01) yedek kapsamı dışında; systemd
+- [x] **Ubuntu `apport` rc linkleri** (`/etc/rc[2-5].d` S01 → K01) yedek kapsamı dışında; systemd
       durumu birebir döndüğü için etkisi görülmedi.
-      **Kod hazır (v1.11.23), VM testi bekliyor** (apport kurulu Ubuntu'da `ls /etc/rc[2-5].d`).
+      ✅ v1.11.23 (VM turu 2026-12-30): rc link farkı 0 (kurulu kalan paketlerinkiler hariç).
 - [x] **Dead-man yalnız apply'ın en sonunda kuruluyordu; sayaç reboot'ta kayboluyor, elle unapply'da
       iptal edilmiyor, kilit yoktu** (v1.11.7): `/etc/systemd/system` birimleri (yedek kapsamı dışında),
       remediation'dan önce kurulum (kurulamazsa apply yok), bitişte sayaç sıfırlanır; `RefuseManualStop`
@@ -137,72 +138,62 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
       exit 1. Rocky 9.9 + Ubuntu 24.04: erişilemeyen proxy, tek bozuk depo, sağlıklı `--yes`.
       Ubuntu'da bozuk depoyla diğer yamalar listeleniyor; Rocky'de `dnf` sorgusu da düştüğü için
       exit 1. Denenmedi: zypper.
-- [ ] **dnf: reboot bekleyen kernel "güncelleme var" görünüyor:** `updateinfo` çalışan kernel'den yeni
+- [x] **dnf: reboot bekleyen kernel "güncelleme var" görünüyor:** `updateinfo` çalışan kernel'den yeni
       advisory'leri listeliyor; ikinci `--fix-cve` "Nothing to do" sonrası "Security updates applied"
       diyor (Rocky 9.9; reboot sonrası "up to date"). v1.11.7'de de aynıydı.
-      **Kod hazır (v1.11.25), VM testi bekliyor:** `check-update --security` boşsa liste boş
-      sayılır ve reboot gerektiği söylenir. Rocky'de kernel güncellemesi sonrası iki kez koş.
+      ✅ v1.11.25 (VM turu 2026-12-30, Rocky 9.9): ikinci `--fix-cve` reboot istedi, reboot sonrası "up to date".
 - [x] **oscap hatası (exit 1) apply'da "Fixes applied" olarak geçiyordu** ✅ v1.11.9 —
       `oscap_check()` yalnız 0 ve 2'yi başarı sayıyor (tarama, dry-run, CVE, apply'ın üç aşaması);
       sahte `oscap` ile iki VM'de hata yeniden üretildi ve düzeltme görüldü.
-- [ ] **`--unapply`, başkasının kaldırdığı paketleri de geri kuruyor:** yedekten sonra
+- [x] **`--unapply`, başkasının kaldırdığı paketleri de geri kuruyor:** yedekten sonra
       `unattended-upgrades` eski kernel'leri kaldırınca unapply onları yeniden kurdu (908 MB,
       Ubuntu 24.04). Kilit meşgulse de "Revert INCOMPLETE" veriyor.
-      **Kod hazır (v1.11.24), VM testi bekliyor:** `packages_removed.txt`; kurulacak paket
+      ✅ v1.11.24 (VM turu 2026-12-30: apply sonrası elle kaldırılan `tmux` geri gelmedi): `packages_removed.txt`; kurulacak paket
       kalmazsa kilit de sorun çıkarmaz. Eski yedekler eskisi gibi hepsini kurar.
-- [ ] **Rocky 9.9 L1: `--unapply` sonrası iki kural baseline'a dönmüyor** (paket kaynaklı olanlar
+- [x] **Rocky 9.9 L1: `--unapply` sonrası iki kural baseline'a dönmüyor** (paket kaynaklı olanlar
       hariç): `ensure_pam_wheel_group_empty`, `file_permission_user_init_files` fail → pass kalıyor
-      (58.4 → 60.3). Neden incelenmedi.
-- [ ] **`--unapply` `sugroup` grubunu ve kernel argümanlarını bırakıyordu; apply etkin ufw'yi
-      kaldırıyordu** (2026-12-30, kod ve SSG 0.1.83 script'i okuması). **Kod hazır (v1.12.2), VM testi
-      bekliyor.** Yarıda öldürülen apply bu kayıtları yazmaz. 22.04'te `check_ufw_active` kimliği
+      (58.4 → 60.3). ✅ v1.11.22 + v1.12.2 (VM turu 2026-12-30): ikisi de `fail`e döndü.
+- [x] **`--unapply` `sugroup` grubunu ve kernel argümanlarını bırakıyordu; apply etkin ufw'yi
+      kaldırıyordu** (2026-12-30, kod ve SSG 0.1.83 script'i okuması). ✅ v1.12.2 (VM turu 2026-12-30): `sugroup` silindi;
+      L2 → reboot → unapply → reboot sonrası `/proc/cmdline` ve `grubby` ilk hâlinde; etkin ufw kuralları durdu. Yarıda öldürülen apply bu kayıtları yazmaz. 22.04'te `check_ufw_active` kimliği
       SSG 0.1.83 datastream'inde var (`check-profiles.py`).
-- [ ] **Rocky'de `service_firewalld_enabled` hariç değil:** apply kapalı firewalld'u açarsa korunan
+- [x] **Rocky'de `service_firewalld_enabled` hariç değil:** apply kapalı firewalld'u açarsa korunan
       servisler ağdan erişilemeyebilir (varsayım). Karar (2026-12-30, bakımcı devretti): onaydan
-      önce uyar, portu otomatik açma. **Kod hazır (v1.13.0), VM testi bekliyor.**
+      önce uyar, portu otomatik açma. ✅ v1.13.0 (VM turu 2026-12-30): varsayım doğru, apply
+      sonrası nginx `active` ama 80 dışarıdan kapalı; uyarı tam bu portları listeledi.
 - [x] **İkinci `--apply` değişiklik yapıyordu** ✅ v1.11.10 — oscap tüm kuralları düzeltmeden önce
       değerlendiriyor; ilk geçişin kurduğu paketlerle (aide → postfix, `pam_pwquality`, journal-remote
       soketi) uygulanabilir olan kurallar kalıyordu. Apply artık iki geçiş yapıyor. VM L1: ikinci
       apply'da `/etc`, paket ve servis farkı 0; Ubuntu 68.2 → 98.0 → unapply 69.2, Rocky 58.4 → 98.1
       → 60.3. Denenmedi: ikinci geçişte oscap hatası, `--deadman` ile, SUSE, Debian, Fedora.
-- [ ] **Çalışan servis koruması dar:** yalnız NFS, autofs, Samba, Apache, nginx. Ubuntu 24.04 L1
+- [x] **Çalışan servis koruması dar:** yalnız NFS, autofs, Samba, Apache, nginx. Ubuntu 24.04 L1
       BIND, Dovecot, vsftpd, Squid, OpenLDAP, SNMP, CUPS, dnsmasq için de paket silme kuralı
       içeriyor (SSG 0.1.83). Samba'da da yalnız servis kuralı hariç, `package_samba_removed` değil.
-      **Kod hazır (v1.11.21), VM testi bekliyor.** Rocky L1 (11 servis korundu): 54.0 → 93.9 →
-      unapply 55.9, servis durumu ve paket farkı 0. Ubuntu turu yarıda kaldı (temiz snapshot'ta
-      önce `--install`). DHCP sunucusu denenmedi.
+      ✅ v1.11.21 (VM turu 2026-12-30, Ubuntu L1): 11 servis `active` kaldı, 8 port
+      dışarıdan açık. Rocky L1 (11 servis korundu): 54.0 → 93.9 →
+      unapply 55.9, servis durumu ve paket farkı 0. DHCP sunucusu denenmedi.
 
-**Evde VM testi (v1.11.21–25), iki VM de snapshot'tan:**
+- [x] **L2 `sudo`'yu tamamen kapatabiliyordu** ✅ v1.18.0 — kural `NOPASSWD` satırını tümden yoruma alıyor;
+      yetkisi yalnız o satırdan gelen hesap (bulut imajları) parolası olsa da root olamıyor, `--unapply` bile
+      çalıştırılamıyor. `protect_sudo()`: kimse kalmıyorsa kural hariç, yoksa onaydan önce uyarı. Debian L2'de
+      `file_permissions_sudo` (4110) ve `sudo_add_noexec` profilde hariç; unapply bu izni geri almazdı.
+      Daha eski sürümle L2 uygulanmış Debian'da konsoldan `chmod 4755 /usr/bin/sudo` gerekir.
+- [x] **Debian'da `--scan-cve` 0 CVE gösteriyordu** ✅ v1.18.0 — feed kaynak paket adı veriyor (`expat`), oscap
+      kurulu paket adıyla (`libexpat1`) arıyordu. `eval_debian_oval()` kaynak sürümleri `dpkg` ile
+      karşılaştırıyor: 0 → 11 CVE, bekleyen `expat` güncellemesiyle aynı; 14 sn. oscap 2 GB RAM'de OOM oluyordu.
+      Henüz düzeltmesi olmayan CVE'ler sayılmıyor.
+- [x] **Küçükler** ✅ v1.18.0 — `--scan` Lynis üzerinden `/etc/lvm`'ye yedek yazıyordu (LVM geçici kopyaya
+      yönlendirildi); unapply apply'ın açtığı timer/socket'leri kapatmıyordu; OOM ile ölen oscap yalnız
+      "süre aşımı" deniyordu.
+- [ ] **Bilinen küçük artıklar:** Rocky'de `grubby`'nin yarattığı `/etc/kernel/cmdline` unapply'da kalıyor
+      (içeriği ilk argümanlarla aynı). ufw açık Ubuntu'da ikinci apply `/etc/inet-filter.rules`'taki paket
+      sayaçlarını yeniliyor. Debian L2 `requiretty` ekliyor: `ssh host sudo …` reddediliyor, `ssh -t` çalışıyor
+      (Web UI ve Ansible için engel; hariç tutulsun mu, W4'te karara bağlanacak).
 
-1. Ubuntu'da önce `--install`; sonra servisleri kurup L1 apply → ikinci apply → unapply.
-2. Apply sonrası servislere **başka bir makineden** bağlan ve `ufw status`, `nft list ruleset`
-   bak. Rocky turu yalnız birimin `active` kaldığını gösterdi. Şüphe: `check_ufw_active`
-   profilde hariç değil ve `ufw --force enable` çalıştırıyor (ufw varsayılanı gelen trafiği
-   reddeder). `package_ufw_removed` önce koşarsa devreye girmez; SSG 0.1.83 script'inden
-   okundu, VM'de doğrulanmadı.
-3. Apply öncesi/unapply sonrası: `find /var/log ~ -maxdepth 3 -printf '%m %p\n'` ve
-   `ls /etc/rc?.d` farkı; unapply öncesi bir paketi elle kaldır, geri gelmemeli.
-4. Rocky: kernel güncellemesi varken `--fix-cve` iki kez; ikincisi reboot istemeli.
-5. (v1.11.26–1.12.x) `--scan` iki kez `--keep 1` ile koş: tek rapor kalmalı, `--last` çalışmalı;
-   `--scan-cve` çıktısı eskisiyle aynı görünmeli.
-6. (v1.12.2) `sugroup`: apply öncesi ve unapply sonrası `getent group sugroup` boş olmalı.
-   GRUB, Ubuntu: apply ile unapply arasında elle `update-grub`; unapply + reboot sonrası
-   `cat /proc/cmdline` içinde `apparmor=1 security=apparmor` kalmamalı. Rocky: L2 apply öncesi ve
-   unapply + reboot sonrası `grubby --info=ALL`, `cat /proc/cmdline /etc/kernel/cmdline`.
-7. (v1.12.2) Ubuntu: ufw açıkken (`ufw allow ssh`) apply; `ufw status` kuralları duruyor ve
-   "ufw firewall" algılanıyor olmalı. ufw kapalıyken apply sonrası dışarıdan `ssh` ve `curl`.
-8. (v1.13.0) Rocky: `systemctl disable --now firewalld` + nginx; `--dry-run` ve `--apply` 80/tcp'yi
-   uyarmalı. Apply sonrası dışarıdan `curl`, `firewall-cmd --list-all`. firewalld açıkken uyarı yok.
-9. (v1.14.0) Apply sonrası `--diff`: sayılar iki ARF'nin pass/fail farkıyla tutmalı, `pass → fail`
-   listesi elle doğrulanmalı. Unapply sonrası da çalışmalı; hiç apply yapılmamış makinede exit 1.
-10. (v1.15.0) `--scan`, `--scan-compliance`, `--scan-cve`, `--scan-lynis` birer kez: `history.jsonl`
-    dört satır artmalı, sayılar kutudakilerle aynı, çalışmayan katman `null` olmalı.
-    `--scan --min-score 100` exit 2 verip satır yazmalı; `--dry-run` ve `--apply` yazmamalı.
-    `--keep 1` sonrası dosya durmalı.
-11. (v1.16.0) Yamasız snapshot'ta `--scan-cve --fail-on low` exit 2, sayı listeyle aynı olmalı; `--scan
-    --fail-on critical --min-score 100` iki mesajı da yazmalı. Ubuntu: gerçek feed'de "could not
-    evaluate" çıkmamalı (çıkarsa hep exit 1 olur). Rocky: Türkçe locale'de sonuç aynı; erişilemeyen
-    bir depo (`skip_if_unavailable=1`) ile exit 1.
+**VM turu 2026-12-30** (v1.17.1 L1: Ubuntu 24.04 + Rocky 9.9; v1.18.0 L2: Ubuntu, Debian 12, Rocky; hepsi
+reboot'lu, `--deadman 1` geri alması ve `--fix-cve` dahil). L2 skorları: Ubuntu 65.1 → 97.3 → 70.5,
+Rocky 45.8 → 97.3 → 47.8, Debian 46.9 → 93.5 → 60.0. `--diff`, `--keep 1`, `--last`, `history.jsonl` ve `--fail-on` da geçti.
+Denenmedi: DHCP sunucusu, Türkçe locale'de `--fail-on`, `--min-score` ile Debian, Fedora/Alma/SUSE VM.
 
 Belgeden doğrulananlar: `is-active` birimlerden biri aktifse 0 döner (systemctl(1));
 `update-rc.d disable` S linkini K yapar (update-rc.d(8)); `dnf check-update` güncelleme varsa
@@ -309,9 +300,9 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
 
 ### P1 — Doğrulama ve dayanıklılık
 
-- [ ] **L2 apply + reboot turu.** Varsayılan seviye 2, ama ayrıntılı apply kayıtlarının hepsi L1.
-      Tur: L2 apply → reboot → unapply → reboot → karşılaştır.
-- [ ] **GRUB geri dönmeyebilir.** **Kod hazır (v1.12.2), VM testi bekliyor** (L2 turunda bakılacak).
+- [x] **L2 apply + reboot turu.** Varsayılan seviye 2, ama ayrıntılı apply kayıtlarının hepsi L1.
+      Tur: ✅ VM turu 2026-12-30. L2 apply → reboot → unapply → reboot → karşılaştır.
+- [x] **GRUB geri dönmeyebilir.** ✅ v1.12.2, VM turu 2026-12-30.
 - [ ] **`--unapply` güncel ayarları ezebilir:** öncesinde yedek almıyor; sistem sertleştirilmemişken
       de eski yedeği geri yüklüyor.
 - [x] **Rapor saklama sınırı** ✅ v1.12.0 — `prune_reports()`: her türden en yeni 30 çalıştırma, `--keep N`
@@ -324,25 +315,24 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
 
 ### P1 — Yeni yetenekler
 
-- [ ] **Before/after diff raporu.** Hangi kural `fail→pass`, hangisi `pass→fail`. Skorun
+- [x] **Before/after diff raporu.** Hangi kural `fail→pass`, hangisi `pass→fail`. Skorun
       65→93 çıkması *neyin* değiştiğini söylemiyor; "bu makinede ne değişti" sorusunun
-      tek cevabı bu. **Kod hazır (v1.14.0), VM testi bekliyor:** `--diff`, `latest` yedeğindeki
-      önceki/sonraki ARF'leri karşılaştırıyor. Root'suz, küçük sahte ARF'lerle denendi; gerçek ARF
-      denenmedi. İki `--scan` raporunu karşılaştırmak yok: ayrı bir seçenek isterdi.
+      tek cevabı bu. ✅ v1.14.0, VM'de sayılar ARF'lerle aynı: `--diff`, `latest` yedeğindeki
+      önceki/sonraki ARF'leri karşılaştırıyor. Root'suz, küçük sahte ARF'lerle denendi; gerçek ARF ile VM'de doğrulandı. İki `--scan` raporunu karşılaştırmak yok: ayrı bir seçenek isterdi.
 - [ ] **Zamanlı tarama** (systemd timer + `--scan --yes --format json`). CVE'ler günlük
       çıkıyor; tek seferlik tarama bir hafta sonra yalan. Bildirim için önce exit-code +
       log yeter, e-posta/webhook sonra.
-- [ ] **Trend saklama** — çalıştırma başına `score`, `cve_count`, `lynis_index` tek satır
+- [x] **Trend saklama** — çalıştırma başına `score`, `cve_count`, `lynis_index` tek satır
       JSONL. Web UI'ın zaman çizelgesi zaten bunu istiyor; script tarafında ~10 satır ve
-      UI'ı beklemeden değer üretir. **Kod hazır (v1.15.0), VM testi bekliyor:** her `--scan*`
+      UI'ı beklemeden değer üretir. ✅ v1.15.0, VM'de doğrulandı: her `--scan*`
       çalıştırması `REPORT_DIR/history.jsonl`'a bir satır ekliyor; ölçülemeyen sayı `null`.
-      Root'suz, sahte sayılar ve sahte araçlarla denendi; gerçek tarama denenmedi. Arch'ta satır yok.
-- [ ] **`--min-cvss` / CVE için CI eşiği.** `--scan-cve` bugün her şeyi basıyor;
-      "kritik varsa build'i kes" yapılamıyor. **Kod hazır (v1.16.0), VM testi bekliyor:**
+      Root'suz, sahte sayılar ve sahte araçlarla denendi; gerçek tarama VM'de doğrulandı. Arch'ta satır yok.
+- [x] **`--min-cvss` / CVE için CI eşiği.** `--scan-cve` bugün her şeyi basıyor;
+      "kritik varsa build'i kes" yapılamıyor. ✅ v1.16.0, VM'de doğrulandı:
       `--fail-on <critical|high|medium|low>`, `--scan` ve `--scan-cve`'de eşik aşılınca exit 2;
       tarama eksikse exit 1. CVSS sayısı değil severity, çünkü `dnf updateinfo` yalnız kelime
       veriyor. Severity'si bilinmeyen CVE sayılmıyor, uyarıda sayısı yazıyor; hiçbirininki
-      bilinmiyorsa exit 1 (Debian feed'i hep böyle). Root'suz, sahte `dnf` çıktısı ve küçük sahte OVAL sonuçlarıyla denendi; gerçeği denenmedi.
+      bilinmiyorsa exit 1 (Debian feed'i hep böyle). Root'suz, sahte `dnf` çıktısı ve küçük sahte OVAL sonuçlarıyla, sonra VM'de denendi.
 - [x] **dnf5'te (güncel Fedora) `--scan-cve` 0 CVE gösteriyordu** ✅ v1.17.0 — `cves` advisory adı
       sayılıyor; Fedora referansları CVE diye etiketlemediği için `--with-cve` de boş dönüyor. CVE'ler
       artık `updateinfo info --security --json` metninden okunuyor, tanınmayan çıktı exit 1, `--fail-on`
@@ -356,16 +346,15 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       listelendi, `--yes` ile kuruldu, ikinci koşu "up to date"; Rocky 9.9'da (dnf4) komutlar ve çıktı aynı.
       Otomatik güncelleme raporu da dnf5'in timer'ını ve config sırasını okuyor. Denenmedi: Fedora VM,
       gerçek reboot, `services` uyarısı (yalnız sahte exit 1), çalışmış bir timer'ın tarihi.
-- [ ] **dnf4: `kernel` paketi yoksa `--fix-cve` hep reboot istiyor.** `rpm -q kernel` "not installed"
-      yazısını stdout'a basıyor, sürüm sanılıyor (Rocky 9.9 konteynerinde görüldü). dnf5'te düzeltildi;
-      dnf4 yolu v1.11.25'in VM testi beklendiği için değiştirilmedi.
+- [x] **dnf4: `kernel` paketi yoksa `--fix-cve` hep reboot istiyor.** `rpm -q kernel` "not installed"
+      yazısını stdout'a basıyor, sürüm sanılıyor (Rocky 9.9 konteynerinde görüldü). ✅ v1.18.0: dnf4 de `kernel-core`'a bakıyor (yalnız kod; konteynerde yeniden denenmedi).
 - [ ] **`--only-severity high` ile seçici remediation.** Tam apply'ın riskini göze
       alamayan makineler için giriş yolu.
 
 ### P1 — Distro & profil kapsamı
 
-- [ ] **9 profilin gerçek doğrulaması.** Yalnız Ubuntu 24.04 + Rocky 9.x VM'de koşturuldu;
-      kalan 7 profil "yazıldı, denenmedi". En azından Debian 12 + AlmaLinux 9 +
+- [ ] **9 profilin gerçek doğrulaması.** Ubuntu 24.04, Rocky 9.x ve Debian 12 VM'de koşturuldu;
+      kalan 6 profil "yazıldı, denenmedi". En azından AlmaLinux 9 +
       openSUSE Leap 15 → `--scan`.
 - [ ] **Profil ID'lerini datastream'e karşı önceden doğrula.** Çalışma anında
       `validate_profile()` (`oscap info --profiles`) yanlış ID'yi yakalayıp exit 1
@@ -398,7 +387,7 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
 - [ ] **dnf-automatic yolunu gerçek kutuda doğrula.** `report_auto_updates()`'in dnf
       dalı yalnız stub'la test edildi; Rocky 9.9 VM'de (temiz: "off") doğrulandı,
       "enabled"/"bayat" dalları denenmedi.
-- [ ] **Debian 12 / Leap 15.6'da gerçek `--scan-cve`.** Sentetik results ile doğrulandı
+- [ ] **Leap 15.6'da gerçek `--scan-cve`** (Debian 12: v1.18.0'da yapıldı). Sentetik results ile doğrulandı
       (v1.5.1), gerçek kutuda değil — VM yok.
 
 ### P2 — Kalite / CI
@@ -630,7 +619,7 @@ python3 scripts/check-docs.py # doküman linkleri
 ### Test ortamı
 
 - **Yerel VM'ler (2026-12-30):** Ubuntu 24.04, Debian 12, Rocky 9; adresler, açma ve sıfırlama komutları
-  yerelde, `CLAUDE.md` § Test VMs (repoda değil). Baseline skorları henüz ölçülmedi; aşağıdaki sayılar eski VM'lere ait.
+  yerelde, `CLAUDE.md` § Test VMs (repoda değil). L2 baseline: Ubuntu 65.1, Debian 46.9, Rocky 45.8. Eski VM'ler kapalı; aşağıdaki sayılar onlara ait.
 - Ubuntu 24.04 VM (`192.168.1.151`). **Pristine baseline: %65.2** (L2, 242 pass / 129 fail);
   2026-12-04 snapshot'ında %64.7 (240 / 131).
 - Rocky 9.9 VM (`192.168.1.190`). 2026-12-04 snapshot'ında L2 **%46.9** (172 / 195);

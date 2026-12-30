@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.17.1"
+readonly SCRIPT_VERSION="1.18.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -844,6 +844,70 @@ warn_firewalld() {
     echo -e "  or add ${BOLD}${rule}${NC} to the profile exclusions."
 }
 
+# Does the selected profile turn on one of these rules (short names)?
+profile_selects() {
+    python3 - "$XML_PATH" "$PROFILE_ID" "$@" <<'PYEOF'
+import sys
+import xml.etree.ElementTree as ET
+NS = '{http://checklists.nist.gov/xccdf/1.2}'
+want = {'xccdf_org.ssgproject.content_rule_' + r for r in sys.argv[3:]}
+for _, el in ET.iterparse(sys.argv[1]):
+    if el.tag == NS + 'Profile' and el.get('id') == sys.argv[2]:
+        sys.exit(not any(s.get('idref') in want and s.get('selected') == 'true'
+                         for s in el.iter(NS + 'select')))
+sys.exit(1)
+PYEOF
+}
+
+# The strict baselines comment out every sudoers entry with NOPASSWD, the whole
+# entry and not just the tag. An account with no other entry loses sudo even if it
+# has a password; on a cloud image that is everyone, and then neither --confirm nor
+# --unapply can be run. Measured 2026-12-30: L2 took root from both test boxes.
+# Nobody left (root has no password either): exclude the rule. Otherwise warn.
+protect_sudo() {
+    local rules=(sudo_remove_nopasswd sudo_require_authentication) r active=()
+    for r in "${rules[@]}"; do
+        [[ "$EXCLUSION_RULES" == *"content_rule_${r}"* ]] || active+=("$r")
+    done
+    [[ ${#active[@]} -gt 0 && -f "$XML_PATH" ]] || return 0
+    command -v sudo &>/dev/null && profile_selects "${active[@]}" || return 0
+
+    local u entries full lost=() keep=()
+    while IFS=: read -r u _; do
+        [[ "$u" != root ]] || continue
+        entries=$(LC_ALL=C COLUMNS=4096 sudo -n -l -U "$u" 2>/dev/null | grep -E '^ +\(' || true)
+        [[ -n "$entries" ]] || continue
+        # A full entry without NOPASSWD, and a password to use it with.
+        full=$(grep -v NOPASSWD <<< "$entries" | grep -E '^ +\((ALL|root)[ :)].* ALL$' || true)
+        if [[ -n "$full" ]] && has_password "$u"; then
+            keep+=("$u")
+        elif grep -q NOPASSWD <<< "$entries"; then
+            lost+=("$u")
+        fi
+    done < <(getent passwd)
+    [[ ${#lost[@]} -gt 0 || ${#keep[@]} -gt 0 ]] || return 0
+    [[ ${#lost[@]} -gt 0 ]] || grep -rqsE '^[^#]*NOPASSWD' /etc/sudoers /etc/sudoers.d || return 0
+
+    echo ""
+    log_warn "The baseline removes every sudo entry that works without a password (NOPASSWD)."
+    if [[ ${#lost[@]} -gt 0 ]]; then
+        echo -e "  Loses this sudo access: ${BOLD}${lost[*]}${NC}"
+    fi
+    if [[ ${#keep[@]} -gt 0 ]]; then
+        echo -e "  Keeps sudo, but has to type a password: ${BOLD}${keep[*]}${NC}"
+    elif has_password root; then
+        log_error "No account keeps full sudo access. Root can only log in with its password."
+    else
+        for r in "${active[@]}"; do
+            EXCLUSION_RULES="${EXCLUSION_RULES:+$EXCLUSION_RULES }xccdf_org.ssgproject.content_rule_${r}"
+        done
+        log_warn "Nobody could become root afterwards, not even to run --unapply — rule excluded."
+        echo -e "  To apply it: give an admin a password and a sudo entry without NOPASSWD, then re-run."
+    fi
+}
+
+has_password() { [[ "$(LC_ALL=C passwd -S "$1" 2>/dev/null | awk '{print $2}')" =~ ^(P|PS)$ ]]; }
+
 # Applying a CIS baseline over SSH closes the door you came in through: the
 # baseline sets PermitRootLogin to no. Nothing here blocks that — disabling
 # direct root login is the point of the tool, not a defect — but the operator
@@ -999,7 +1063,9 @@ oscap_failed() { [[ "$1" -ne 0 && "$1" -ne 2 ]]; }
 oscap_check() {
     local rc=$1 what=$2 note=${3:-} errlog=${4:-}
     oscap_failed "$rc" || return 0
-    if oscap_wd_hit "$rc"; then
+    if [[ "$rc" -eq 137 ]]; then
+        log_error "${what}: oscap was killed — out of memory (see dmesg), or stuck for more than ${OSCAP_TIMEOUT} min (--timeout)."
+    elif oscap_wd_hit "$rc"; then
         log_error "${what}: oscap did not finish within ${OSCAP_TIMEOUT} min and was killed (--timeout)."
     else
         log_error "${what}: oscap failed (exit ${rc})."
@@ -1148,15 +1214,16 @@ pkg_install() {
     esac
 }
 
-# Enabled service unit files, minus exclusions.services, sorted. NOT
+# Enabled services, timers and sockets, minus exclusions.services and our own
+# dead-man timer, sorted. NOT
 # `list-units --state=enabled`: that matches the *active* state and returns
 # nothing, so every backup before v1.10.1 recorded an empty list and --unapply
 # never restored service state.
 enabled_services() {
     local ex=""
     [[ -n "$EXCLUSION_SERVICES" ]] && ex=$(echo "$EXCLUSION_SERVICES" | tr ' ' '|')
-    systemctl list-unit-files --type=service --state=enabled --no-legend --plain 2>/dev/null \
-        | awk '{print $1}' \
+    systemctl list-unit-files --type=service,timer,socket --state=enabled --no-legend --plain 2>/dev/null \
+        | awk -v own="$DEADMAN_UNIT" 'index($1, own) != 1 {print $1}' \
         | { if [[ -n "$ex" ]]; then grep -vE "($ex)" || true; else cat; fi; } \
         | sort -u
 }
@@ -2567,7 +2634,7 @@ if items and not combined:
         # the web often lands on another vendor's page.
         print(f"    {col}{(s or 'Unknown'):<9}{NC} {cid:<18} {(u.group() if u else ''):<12} {pkg_of.get(t, '')}")
     if len(items) > LIMIT:
-        print(f"    … (+{len(items) - LIMIT} more — full list in the HTML report)")
+        print(f"    … (+{len(items) - LIMIT} more — full list in the report)")
 
 if combined:
     sys.exit(0)
@@ -2759,6 +2826,57 @@ scan_cve_dnf() {
 }
 
 # Debian/Ubuntu (and SUSE): evaluate the vendor OVAL feed with oscap.
+# eval_debian_oval <results> <feed> — Debian's feed names source packages ("expat"),
+# oscap looks for an installed package of that name ("libexpat1") and calls the rest
+# not vulnerable: 0 CVEs with updates pending (measured 2026-12-30). So compare source
+# versions here and write the verdicts in the shape print_cve_summary() reads.
+eval_debian_oval() {
+    python3 - "$1" "$2" <<'PYEOF'
+import os, re, subprocess, sys
+import xml.etree.ElementTree as ET
+from functools import lru_cache
+from xml.sax.saxutils import quoteattr
+
+fmt = '${db:Status-Status}\t${source:Package}\t${source:Version}\t${Package}\t${Version}\n'
+out = subprocess.run(['dpkg-query', '-W', '-f', fmt], capture_output=True, text=True, check=True).stdout
+have = {}
+for line in out.splitlines():
+    status, src, sver, pkg, ver = line.split('\t')
+    if status in ('not-installed', 'config-files'):
+        continue
+    if src.startswith('linux-signed-'):    # kernel images: what counts is the running one
+        if pkg != 'linux-image-' + os.uname().release:
+            continue
+        src, sver = 'linux', ver
+    have.setdefault(src, set()).add(sver)
+
+@lru_cache(None)
+def older(a, b):
+    rc = subprocess.run(['dpkg', '--compare-versions', a, 'lt', b], stderr=subprocess.DEVNULL).returncode
+    if rc not in (0, 1):
+        sys.exit(f'  dpkg cannot compare {a!r} with {b!r}')
+    return rc == 0
+
+known = 0
+with open(sys.argv[1], 'w') as res:
+    res.write('<results>\n')
+    for _, el in ET.iterparse(sys.argv[2]):
+        if el.tag.rsplit('}', 1)[-1] != 'definition':
+            continue
+        verdict = 'unknown'
+        for c in el.iter():
+            m = re.fullmatch(r'(\S+) DPKG is earlier than (\S+)', c.get('comment') or '')
+            if m:
+                known += 1
+                verdict = 'true' if any(older(v, m[2]) for v in have.get(m[1], ())) else 'false'
+        res.write(f'<definition definition_id={quoteattr(el.get("id"))} result="{verdict}"/>\n')
+        el.clear()
+    res.write('</results>\n')
+if not known or not have:
+    sys.exit('  unrecognised Debian feed or package list')
+PYEOF
+}
+
 scan_cve_oval() {
     if [[ -z "$OVAL_URL" ]]; then
         log_error "CVE scan unavailable: no OVAL feed configured for ${DISTRO_PRETTY}."
@@ -2783,15 +2901,24 @@ scan_cve_oval() {
     log_gap
 
     local pid
-    oscap_wd oval eval --results "$results" --report "$report" "$feed" >/dev/null 2>&1 &
+    if [[ "$DISTRO_ID" == debian ]]; then
+        report=""
+        eval_debian_oval "$results" "$feed" &
+    else
+        oscap_wd oval eval --results "$results" --report "$report" "$feed" >/dev/null 2>&1 &
+    fi
     pid=$!
     _spin "$pid" "Evaluating CVEs against installed packages..."
     local rc=0
     wait "$pid" 2>/dev/null || rc=$?
+    if [[ -z "$report" && "$rc" -ne 0 ]]; then
+        rm -f "$results"
+        log_error "CVE scan: the Debian feed could not be evaluated (exit ${rc})."; exit 1
+    fi
     oscap_check "$rc" "CVE scan"
 
     [[ -f "$results" ]] || { log_error "CVE scan produced no output."; exit 1; }
-    log_detail "HTML report: $report"
+    log_detail "Report : ${report:-$results}"
     prune_reports cve
 
     print_cve_summary "$results" "$feed" "$(cve_list_budget)"
@@ -3000,8 +3127,15 @@ run_scan_lynis() {
     local prev_mtime=0
     [[ -f "$LYNIS_REPORT_DAT" ]] && prev_mtime=$(stat -c %Y "$LYNIS_REPORT_DAT" 2>/dev/null || echo 0)
 
+    # Lynis runs LVM tools, and those write a metadata backup to /etc/lvm if there is
+    # none yet. A scan must not: point them at a throwaway copy.
+    local lvm=()
+    if [[ -d /etc/lvm ]] && ensure_tmpdir && cp -a /etc/lvm "${TMP_DIR}/lvm"; then
+        lvm=(env "LVM_SYSTEM_DIR=${TMP_DIR}/lvm")
+    fi
+
     local pid rc=0
-    lynis audit system --quiet --no-colors >"$err_log" 2>&1 &
+    "${lvm[@]}" lynis audit system --quiet --no-colors >"$err_log" 2>&1 &
     pid=$!
     _spin "$pid" "Auditing system with Lynis..."
     wait "$pid" 2>/dev/null || rc=$?
@@ -3153,9 +3287,9 @@ reboot_pending_reason() {
                   | sed 's/^vmlinuz-//' | sort -V | tail -1)
 
     case "$PKG_MANAGER" in
-        dnf|yum) if is_dnf5 "$PKG_MANAGER"; then
-                     # Fedora cloud images carry kernel-core without "kernel", and
-                     # rpm prints "not installed" on stdout.
+        dnf|yum) if is_dnf5 "$PKG_MANAGER" || ! rpm -q kernel &>/dev/null; then
+                     # Cloud images carry kernel-core without "kernel", and rpm
+                     # prints "not installed" on stdout.
                      newest=$(rpm -q kernel-core --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' 2>/dev/null \
                               | sed '/not installed/d' | sort -V | tail -1)
                  else
@@ -4348,6 +4482,7 @@ main() {
         fi
         check_dependencies
         validate_profile
+        if [[ "$MODE" == "apply" ]]; then protect_sudo; fi
         setup_tailoring
     fi
 

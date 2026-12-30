@@ -105,6 +105,9 @@ biter. Eksik bir motor çalıştırmayı hataya düşürmek yerine uyarıyla atl
   proxy**, LDAP, SNMP, DHCP, TFTP, rsync, CUPS, NFS/SMB, autofs) tespit edip onları kaldıracak veya durduracak kuralları hariç tutmayı önerir; açık bir ufw güvenlik duvarı da aynı şekilde korunur
 - **Güvenlik duvarı uyarısı** — firewalld kapalıysa ve baseline onu açabilecekse
   `--apply` ve `--dry-run`, erişilemez hale gelecek dinleyen portları listeler
+- **sudo kilitlenme koruması** — seviye 2, `NOPASSWD` içeren her sudoers satırını yoruma
+  alır. Sonrasında root olabilecek kimse kalmıyorsa (bulut imajlarında olağan) kural hariç
+  tutulur; kalıyorsa `--apply` ve `--dry-run` etkilenen hesapları adıyla yazar
 - **Salt-okunur gerçekten salt-okunurdur** — tüm tarama modları ve `--dry-run`
   sisteme hiçbir şey yazmaz
 - Gözetimsiz çalıştırma için `--yes`, pipeline'ı kapıda durdurmak için `--min-score <N>`

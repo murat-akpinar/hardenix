@@ -105,6 +105,9 @@ run; `--min-score` gates the compliance score, `--fail-on` the known CVEs.
   firewall is kept the same way
 - **Firewall warning** — if firewalld is off and the baseline may turn it on,
   `--apply` and `--dry-run` list the listening ports that would become unreachable
+- **sudo lockout protection** — level 2 comments out every `NOPASSWD` sudoers entry.
+  If nobody could become root afterwards (typical on cloud images), the rule is
+  excluded; otherwise `--apply` and `--dry-run` name the accounts that are affected
 - **Read-only means read-only** — every scan mode and `--dry-run` write nothing
   to the system
 - `--yes` for unattended runs, `--min-score <N>` to gate a pipeline
@@ -547,6 +550,8 @@ for more than 7 days (it then has nothing to install and still "succeeds").
   when the machine is still running an older kernel than the one it just
   installed — until the reboot the box remains exposed and `--scan-cve` keeps
   reporting those CVEs. That is accurate, not a stale result.
+- Debian CVEs are matched by source package version; CVEs without a fix yet are not
+  listed.
 - The feed is cached for 24 h; pass **`--refresh-feed`** to re-download it. A
   vendor publishes advisories daily, so a cached feed can be a day behind.
 - **`--fail-on <critical|high|medium|low>`** makes `--scan-cve` or `--scan` exit

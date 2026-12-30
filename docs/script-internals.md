@@ -299,7 +299,8 @@ Two engines, chosen by package manager:
 | Family | Engine | Why |
 |--------|--------|-----|
 | `dnf`/`yum` (RHEL, Rocky, Alma, Fedora) | `dnf updateinfo list cves --security`; dnf5: `updateinfo info --security --json` | Red Hat's OVAL feed over-reports on rebuilds; native errata are authoritative |
-| `apt-get` / `zypper` (Ubuntu, Debian, openSUSE) | `oscap oval eval` against `scap.oval_url` | Vendor OVAL (e.g. Canonical USN) is the authoritative source |
+| Debian | `eval_debian_oval()`: the OVAL feed against `dpkg` source versions | The feed names source packages; oscap looks for a binary of that name and reports 0 |
+| `apt-get` / `zypper` (Ubuntu, openSUSE) | `oscap oval eval` against `scap.oval_url` | Vendor OVAL (e.g. Canonical USN) is the authoritative source |
 
 **Downloads** that run as root afterwards go over HTTPS on every redirect hop.
 `https_get()` (python3) enforces it for the SSG zip, which must also match the
@@ -324,7 +325,7 @@ zero. Advisories that name no CVE end in `no-CVE` and are announced in a warning
 
 Results are summarized
 **CVE-centric** (severity-grouped; the advisory/USN shown as the fix reference),
-full detail in `cve_<ts>.html`. `class="patch"` advisories (USN/DSA) are listed
+full detail in `cve_<ts>.html` (Debian: only the `.xml` verdicts). `class="patch"` advisories (USN/DSA) are listed
 first, one row each (worst severity, CVE count), capped at 10 rows on a terminal:
 a kernel USN alone can fill the whole CVE budget. On apt, `third_party_packages()`
 then names installed packages that no `Origin: Ubuntu|Debian` list in
@@ -516,6 +517,11 @@ so hardening never kills a serving workload. Rule IDs absent from the datastream
 are dropped. A new service is one `label|units|rules` line in that table. An
 enabled ufw (`ufw status`) is protected the same way: ufw is not removed and
 `nftables.service`, which would flush its rules, is not enabled.
+
+`protect_sudo()` runs after profile validation, before the tailoring is written. If
+the profile selects `sudo_remove_nopasswd` or `sudo_require_authentication`, it asks
+`sudo -l -U` which accounts keep a full entry without `NOPASSWD` and have a password.
+None, and root has no password either: the rule is excluded. Otherwise it warns.
 
 `warn_firewalld()` covers the opposite case on dnf/zypper systems: firewalld is
 off and `service_firewalld_enabled` is not excluded, so the apply may turn it on.
