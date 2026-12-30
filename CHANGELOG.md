@@ -38,6 +38,8 @@ Every root run appends its status lines, confirm() answers, result counts and ex
 Compares the before and after scans stored in the latest backup, regressions first. Read-only; a missing, empty or unparsable result exits 1.
 - *(scan)* Append score, cve count and lynis index to history.jsonl ([796c59f](https://github.com/murat-akpinar/hardenix/commit/796c59fc5ca79addfe3e2461ad670d674e693310))
 One JSON line per --scan, --scan-compliance, --scan-cve and --scan-lynis run, in the report directory. A number that was not measured is null, never 0. A failed append warns and keeps the exit code of the scan.
+- *(scan-cve)* Add --fail-on to exit 2 on severe pending cves ([a3b660f](https://github.com/murat-akpinar/hardenix/commit/a3b660f4baad414b89a46f47358287cc2cf63d85))
+A severity word instead of a CVSS number, because dnf updateinfo gives nothing else. A failed or incomplete CVE scan exits 1, also inside --scan. CVEs without a known severity are reported in a warning and not counted.
 
 ### 🐛 Bug Fixes
 
