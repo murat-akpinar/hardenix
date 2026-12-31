@@ -396,6 +396,9 @@ hooks:
   on_rollback:    ""  # Runs during --unapply
 ```
 
+Do not list `/etc/selinux` in `config_dirs`: a policy store restored from an archive can
+freeze the next boot. hardenix backs up only `/etc/selinux/config` then.
+
 ---
 
 ## Backup & rollback

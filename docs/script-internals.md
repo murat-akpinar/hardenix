@@ -313,7 +313,10 @@ that fails it asks; `--yes`, so also the dead-man revert, goes on without the co
    `/etc/default/exim4`) stays too (`pkg_generated()`): `dpkg` does not list it, but it belongs to the package.
 2. **SELinux contexts.** On enforcing systems (RHEL family) a tar/cp restore
    mislabels files, which can freeze boot; `restorecon -RF` is run over every
-   restored path.
+   restored path. If it fails, the revert ends as INCOMPLETE and says not to reboot.
+   The policy store is never backed up: a profile that lists `/etc/selinux` gets
+   `/etc/selinux/config` only. Restored from an archive by the dead-man service, the
+   store had labels `restorecon` could not read, and Fedora froze at boot (before v1.28.3).
 3. **Packages.** `only_in backup_pkgs current_pkgs` (locale-independent `comm`) → reinstall what hardening
    removed, limited to `packages_removed.txt` (written when the apply finishes),
    so what something else removed later (old kernels) stays removed. Without
@@ -649,7 +652,11 @@ fix that writes one line to a missing `/etc/login.defs` or `/etc/chrony.conf` wo
 drop all other defaults, time servers included. So the packaged file is copied first;
 `--unapply` removes the copy.
 
-`protect_ssh_keys()` follows it, on systems with `update-crypto-policies`. If the profile
+`ensure_audit_rules()` (dnf) runs there too. Since audit 4 (EL10) `augenrules` is in the
+package `audit-rules`, which `audit` only recommends, and the AlmaLinux 10 cloud image
+lacks it. No SSG rule installs it, so every audit rule would fail to apply.
+
+`protect_ssh_keys()` follows `protect_sudo()`, on systems with `update-crypto-policies`. If the profile
 selects `configure_crypto_policy` (STIG: the FIPS policy, which refuses ed25519 and `sk-`
 keys), it reads each `~/.ssh/authorized_keys`. No account with sudo has an RSA or ECDSA
 key: the rule is excluded. Otherwise it warns if any account has an ed25519 or `sk-` key. It does not see `AuthorizedKeysCommand`.

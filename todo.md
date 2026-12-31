@@ -411,8 +411,23 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
 
 ### P1 — Distro & profil kapsamı
 
-- [ ] **18 profilin gerçek doğrulaması.** Ubuntu 24.04, Rocky 8, 9 ve 10, AlmaLinux 9, Debian 12 ve 13, Amazon Linux 2023, Leap 16.1 VM'de
-      koşturuldu; kalan 9 profil "yazıldı, denenmedi" (Alma 8 ve 10 konteynerde yalnız tarandı).
+- [ ] **18 profilin gerçek doğrulaması.** Ubuntu 24.04, Rocky 8, 9 ve 10, AlmaLinux 8, 9 ve 10, Debian 12 ve 13, Amazon Linux 2023,
+      Leap 16.1 ve Fedora VM'de koşturuldu; kalan 6: RHEL 8, 9, 10, Leap 16.0, Arch ("yazıldı, denenmedi") ve Ubuntu 22.04 (yalnız L2, v1.28.1).
+- [x] **AlmaLinux 8, AlmaLinux 10 ve Fedora 45 gerçek VM'de** ✅ v1.28.3 (2026-12-31) — önce → sonra → geri alınca:
+      Alma 8.10 L2 %49.9 → %97.0 → %49.8, L1 %60.0 → %97.7 → %59.8, STIG %31.7 → %95.3 → %34.6; Alma 10.3 L2 %47.1 → %97.3 → %48.4,
+      L1 %58.3 → %98.0 → %59.4, STIG %37.9 → %95.4 → %44.6; Fedora 45 L2 (OSPP) %9.6 → %87.7 → %11.2, L1 %38.0 → %94.4 → %39.4.
+      Tarama, dry-run ve ikinci apply `/etc`'de bir şey değiştirmedi; sıkılaştırılmış hâlde reboot sonrası SSH ve sudo çalıştı; L1'lerde
+      dead-man geri aldı; geri alma + reboot sonrası eklenen paketlerin izi kaldı (STIG'de `$tuned_params` da düşüyor, bilinen).
+      Alma 8 L2 ve STIG, son iki düzeltmeden önceki kodla koştu. Denenmedi: Fedora 43/44, GDM'li masaüstü.
+- [x] **Fedora'da `--unapply` makineyi açılmaz hâle getiriyordu** ✅ v1.28.3 — profil bütün `/etc/selinux`'u yedekliyordu (ötekiler yalnız
+      `config`): policy deposu yanlış etiketle dönüyor, `restorecon` onu okuyamıyor, hatası gizleniyor, Fedora 45 reboot'ta donuyordu
+      (servisten çalışan geri almada, dead-man de böyle çalışır; elle çalıştırınca denenmedi). Artık yalnız `config`; özel profilde
+      `/etc/selinux` yazsa da depo yedeklenmiyor, `restorecon` hatası geri almayı INCOMPLETE yapıyor. Bütün profiller tarandı, tek örnek buydu.
+- [x] **Alma 10'da audit kurallarının hiçbiri uygulanmıyordu** ✅ v1.28.3 — audit 4'te `augenrules` ayrı `audit-rules` paketinde, bulut imajında
+      yok, SSG kurmuyor → `ensure_audit_rules()`. L2 %80.5 → %97.3. Rocky 10 ve Fedora imajında paket var; RHEL 10 denenmedi (aynı kod).
+- [x] **`--fix-cve` 40'tan fazla paket varken sessizce ölebiliyordu** ✅ v1.28.3 — `printf | head -40`, `pipefail` ile exit 141, hiçbir şey
+      kurulmuyordu. Alma 8'de 123 pakette yaşandı. Düzeltmeyle aynı VM: 123 paket kuruldu, reboot sonrası 276 → 0 CVE. Bütün `| head`, `| grep -q` ve `awk exit`
+      kalıpları tarandı: ötekiler korumalı ya da tek satırlık; Arch denetimindeki (`_chk`) birkaçı duruyor.
 - [x] **AlmaLinux 9 gerçek VM'de** ✅ v1.25.1 — Alma 9.9, önce → sonra → geri alınca: L2 %46.6 → %97.0 → %47.8,
       L1 %58.1 → %98.1 → %59.2, STIG %37.7 → %95.8 → %44.3. Tarama, dry-run ve ikinci apply bir şey değiştirmedi; reboot sonrası
       SSH, sudo, auditd ve chrony çalıştı; dead-man L2'de ve fapolicyd açıkken STIG'de geri aldı. Eski paketlerle 21 CVE →

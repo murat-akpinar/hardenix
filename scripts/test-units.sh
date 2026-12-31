@@ -39,6 +39,14 @@ conf() { # <file> <mode> <level>
     parse_args "--$2" --level "$3"; CONF_FILE=$1; parse_conf
     echo "mode=$MODE id=$PROFILE_ID rules=[$EXCLUSION_RULES] label=[$SEC_LEVEL_LABEL] hook=[$HOOK_PRE]"
 }
+dirs() { CONF_FILE=$1; parse_conf; echo "dirs=[$BACKUP_DIRS]"; }
+audit_rules() { # <installed packages> <install exit code>
+    PKG_MANAGER=dnf
+    rpm() { [[ " $INSTALLED " == *" $2 "* ]]; }; profile_selects() { :; }
+    command() { [[ "$2" != augenrules || " $INSTALLED " == *" audit-rules "* ]]; }
+    pkg_install() { return "$RC"; }
+    INSTALLED=$1 RC=$2; echo "[$(ensure_audit_rules 2>&1)]"
+}
 R=xccdf_org.ssgproject.content_rule_
 tailor() { # <exclusions> [only-severity]
     XML_PATH="$WORK/ds.xml" PROFILE_ID=child EXCLUSION_RULES=$1 ONLY_SEVERITY=${2:-}
@@ -55,6 +63,12 @@ print(p.get('extends'), 'off:', ' '.join(x.get('idref').split('_rule_')[1] for x
 PY
 }
 tailor_unwritable() { mkdir "$TMP_DIR/tailoring.xml"; tailor "${R}low1"; }
+fix_cve_list() { # <number of pending packages>
+    PKG_MANAGER=stub; require_native_profile() { :; }; pkg_lock_check() { :; }
+    eval "security_updates() { seq -f 'package-with-a-long-name-%g.x86_64' $1; }"
+    confirm() { echo "asked"; exit 0; }
+    run_fix_cve
+}
 min_score() { parse_args --scan --min-score "$1"; enforce_min_score "$WORK/arf.xml"; }
 gate() { # <severity> <cve_gate line>
     FAIL_ON=$1 POSTURE_STATS="$TMP_DIR/stats"; echo "$2" > "$POSTURE_STATS"; enforce_fail_on
@@ -176,6 +190,11 @@ check "one baseline"           0 "has only one baseline" conf "$WORK/p.yml" scan
 check "stig never falls back"  1 "no STIG baseline" conf "$WORK/p.yml" scan stig
 check "no package manager"     1 "missing packages.manager" conf "$WORK/no-manager.yml" scan 2
 check "broken YAML"            1 "Failed to parse profile YAML" conf "$WORK/broken.yml" scan 2
+printf 'packages: {manager: dnf}\nscap: {xml_path: /x, profiles: {production: x}}\nbackup: {config_dirs: [/etc/ssh, /etc/selinux/, /etc/selinux/targeted, /etc/selinux.d]}\n' > "$WORK/selinux.yml"
+check "SELinux store not backed up" 0 "dirs=[/etc/ssh /etc/selinux/config /etc/selinux.d]" dirs "$WORK/selinux.yml"
+check "audit-rules missing"    0 "Installed audit-rules" audit_rules "audit" 0
+check "audit-rules: no repo"   0 "will not be applied" audit_rules "audit" 1
+check "audit-rules present"    0 "[]" audit_rules "audit audit-rules" 0
 check "arch fallback"          0 "mode=apply_arch" conf "$ROOT/profiles/arch.yml" apply 2
 for f in "$ROOT"/profiles/*.yml; do
     for level in 1 2; do check "${f##*/} level $level" 0 "mode=scan" conf "$f" scan "$level"; done
@@ -199,6 +218,11 @@ check "OVAL undecided"         0 "could not evaluate 1 advisory" cve_oval "$WORK
 check "OVAL undecided: no gate" 0 $'cve_low=0\n.' cve_oval "$WORK/res-error.xml"
 check "dnf counts"             0 $'cve_total=3\ncve_advisories=2\ncve_critical=0\ncve_high=1\ncve_medium=1\ncve_low=0\ncve_gate=0 1 1 0 1' cve_dnf
 check "dnf unknown severity"   0 "Invented" cve_dnf
+
+# 5000 names overflow the pipe buffer: `| head` killed the run before the prompt.
+check "fix-cve: long list"     0 $'… (+4960 more)' fix_cve_list 5000
+check "fix-cve: long list asks" 0 "asked" fix_cve_list 5000
+check "fix-cve: short list"    0 "asked" fix_cve_list 3
 
 check "generated: postfix"     0 "keep."   generated "/etc/postfix" /etc/postfix/main.cf
 check "generated: ufw"         0 "keep."   generated "/etc/ufw" /etc/ufw/user.rules

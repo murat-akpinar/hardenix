@@ -662,7 +662,10 @@ print(f'PROFILE_ID={q(profile_id)}')
 print(f'ARCH_FALLBACK={q(str(meta.get("arch_fallback", False)).lower())}')
 print(f'META_DISTRO={q(meta.get("distro",""))}')
 print(f'META_VERSION={q(str(meta.get("version","")))}')
-print(f'BACKUP_DIRS={qlist(bkup.get("config_dirs", []))}')
+# Restoring the SELinux policy store from an archive leaves a box that freezes at boot.
+dirs = [str(p) for p in bkup.get('config_dirs') or [] if p]
+dirs = ['/etc/selinux/config' if (p + '/').startswith('/etc/selinux/') else p for p in dirs]
+print(f'BACKUP_DIRS={qlist(list(dict.fromkeys(dirs)))}')
 print(f'EXCLUSION_RULES={qlist(excl.get("rules", []))}')
 print(f'EXCLUSION_SERVICES={qlist(excl.get("services", []))}')
 print(f'EXCLUSION_PATHS={qlist(excl.get("paths", []))}')
@@ -4723,7 +4726,12 @@ revert_hardening() {
                 log_info "Restoring SELinux contexts..."
                 local rp
                 for rp in $BACKUP_DIRS; do
-                    [[ -e "$rp" ]] && restorecon -RF "$rp" 2>/dev/null || true
+                    [[ -e "$rp" ]] || continue
+                    if ! restorecon -RF "$rp" 2>"$err"; then
+                        log_error "Wrong SELinux labels may be left on ${rp} — do NOT reboot before 'restorecon -RF ${rp}' works:"
+                        sed 's/^/    /' "$err" >&2
+                        REVERT_FAILED=true
+                    fi
                 done
             fi
         else

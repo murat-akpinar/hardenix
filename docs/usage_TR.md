@@ -393,6 +393,9 @@ hooks:
   on_rollback:    ""  # --unapply sırasında çalışır
 ```
 
+`config_dirs`'e `/etc/selinux` yazma: arşivden dönen policy deposu makineyi bir sonraki
+açılışta dondurabilir. Yazılırsa hardenix yalnız `/etc/selinux/config`'i yedekler.
+
 ---
 
 ## Yedekleme & geri alma
