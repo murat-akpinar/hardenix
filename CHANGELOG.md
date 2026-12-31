@@ -130,6 +130,8 @@ rpm keeps an edited config file of a removed package as <file>.rpmsave and the r
 dnf4's CVE list prints the references of an advisory instead of its name, so the summary showed 0 advisories on Amazon Linux and twice the number on Rocky. Count them from updateinfo list --security; a failure of that query fails the scan.
 - *(install)* Stop before the SSG download when only the distro package has the file ([3a6625e](https://github.com/murat-akpinar/hardenix/commit/3a6625ed9efb1998105ddec63a41744323afa322))
 Rocky 8/9/10 and AlmaLinux 8/10 datastreams are not in the upstream release. Name the reinstall command instead, also in the missing-content hint of a scan.
+- *(scan-cve)* Warn when the last dnf-automatic run failed or its timer is stopped ([9d3c458](https://github.com/murat-akpinar/hardenix/commit/9d3c458d8e56bafd0af706dcb8cb9cd377142661))
+LastTriggerUSec is when the run started, so a run that failed every night was reported as on. apply_updates = on was also read as off on dnf4.
 
 ### 📚 Documentation
 
