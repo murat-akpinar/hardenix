@@ -107,6 +107,7 @@ dnf5 reads "security" as an advisory name, so --fix-cve listed nothing and repor
 Restoring /etc/pam.d alone left /var/lib/pam and the cac_* profiles behind. pam-auth-update then took the missing lines for a local edit, and a second apply on Ubuntu stayed at 93.2 % without faillock and pwquality.
 - *(unapply)* Keep unchanged config files of packages that stay installed ([0dcb1e6](https://github.com/murat-akpinar/hardenix/commit/0dcb1e6886d6199c17457dcbd2dfbff80bf1612e))
 - *(unapply)* Remove hardening files from directories the apply created ([5ac43e3](https://github.com/murat-akpinar/hardenix/commit/5ac43e33a878bcdb3cde81db3c415f038516dae1))
+- *(unapply)* Restore packaged config files of packages the apply added ([1009d93](https://github.com/murat-akpinar/hardenix/commit/1009d936bd84171f22eb4323d39bc545eed8c189))
 
 ### 📚 Documentation
 
