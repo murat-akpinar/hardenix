@@ -153,6 +153,7 @@ Compare each profile's SSG fixes with its backup list and add what was missing, 
 - *(unapply)* Restore the mode and owner of /etc/shadow on openSUSE Leap ([3eac063](https://github.com/murat-akpinar/hardenix/commit/3eac0638690cd582875cf7f197dabb5e585954ab))
 - *(scan-cve)* Count only real advisories on Debian and openSUSE Leap ([872ed06](https://github.com/murat-akpinar/hardenix/commit/872ed06e6a685749137f2f9a0ff9ae46581fe7e6))
 - *(scan-cve)* Show the affected package of each CVE on openSUSE Leap ([8711657](https://github.com/murat-akpinar/hardenix/commit/8711657fd5bf164c730134c5b6a45c50b6604ff9))
+- *(scan-cve)* Show the affected package of each CVE on dnf systems ([0f64cf5](https://github.com/murat-akpinar/hardenix/commit/0f64cf5276b27062041b0fb319179a3ca09e0ae7))
 
 ### 📚 Documentation
 
