@@ -112,8 +112,11 @@ paketleri birebir geri getirdi.
 | AlmaLinux 9 | 21 | **0** | |
 | AlmaLinux 10 | 251 | 207 | reboot'tan önce sayıldı, sonrasında tekrarlanmadı |
 | Fedora 45 | 120 | **0** | reboot'tan önce sayıldı |
+| Amazon Linux 2023 | 109 | **0** | `openssl`, `curl` ve `libxml2` bilerek eskitildi (v1.28.6) |
 | openSUSE Leap 16.0, 16.1 | 252, 109 | **0** | 17 ve 14 paket bilerek eskitildi (v1.28.5); CVE'ler ve her birinin paketleri zypper yamalarıyla aynı |
 | Ubuntu 24.04 | 27 | **0** | tespiti denemek için `curl` bilerek eskitildi |
+
+AlmaLinux 8, Fedora 45 ve Amazon Linux 2023'te her CVE'nin yanında yazan paket dnf'in kendi listesiyle aynı çıktı (v1.28.6).
 
 CVE sayıları taramanın yapıldığı güne bağlıdır, birebir tekrarlanmaz.
 

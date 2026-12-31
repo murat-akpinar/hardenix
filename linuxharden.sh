@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.28.5"
+readonly SCRIPT_VERSION="1.28.6"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -3102,7 +3102,7 @@ combined = (len(sys.argv) > 4 and sys.argv[4] == 'true')
 gate     = len(sys.argv) > 5 and sys.argv[5] != ''
 R='\033[0;31m'; Y='\033[1;33m'; NC='\033[0m'; B='\033[1m'
 rank = {'Critical':0,'Important':1,'Moderate':2,'Low':3,'':4}
-cve_map = {}; no_cve = {}
+cve_map = {}; no_cve = {}; pkgs_of = {}
 with open(sys.argv[6], encoding='utf-8', errors='replace') as fh:
     rows = [line.split() for line in fh]
 advs = {p[0] for p in rows if len(p) > 1 and not p[0].startswith('CVE-')}
@@ -3114,6 +3114,8 @@ for line in open(f, encoding='utf-8', errors='replace'):
     if ident.startswith('CVE-'):
         if ident not in cve_map or rank.get(sev,9) < rank.get(cve_map[ident],9):
             cve_map[ident] = sev
+        if len(p) > 2:         # name-[epoch:]version-release.arch
+            pkgs_of.setdefault(ident, set()).add(p[2].rsplit('-', 2)[0])
     if p[-1] == 'no-CVE':      # written by dnf5_advisory_rows only
         no_cve[ident] = sev
 sev_count = {}
@@ -3139,7 +3141,9 @@ if items and not combined:
     print(f"\n  {B}Vulnerable CVEs:{NC}")
     for c, s in items[:LIMIT]:
         col = R if s in ('Critical','Important') else (Y if s == 'Moderate' else NC)
-        print(f"    {col}{(s or 'Unknown'):<10}{NC} {c}")
+        names = sorted(pkgs_of.get(c, []), key=lambda n: (len(n), n))
+        more = f' (+{len(names) - 1})' if len(names) > 1 else ''
+        print(f"    {col}{(s or 'Unknown'):<10}{NC} {c:<18} {names[0] if names else '?'}{more}")
     if len(items) > LIMIT:
         print(f"    … (+{len(items)-LIMIT} more — see the report file)")
 
@@ -3162,25 +3166,34 @@ PYEOF
 
 is_dnf5() { [[ "$(readlink -f "$(command -v "$1")")" == */dnf5 ]]; }
 
-# dnf5_advisory_rows <json> — turn `dnf5 updateinfo info --security --json` into
-# dnf4-style rows "<id> <severity>/Sec. <advisory> <title>", one per CVE, plus one
-# per advisory; that one ends in "no-CVE" when the advisory names none.
+# dnf5_advisory_rows <info json> <list json> — turn `dnf5 updateinfo info|list --security
+# --json` into dnf4-style rows "<cve> <severity>/Sec. <package> <advisory> <title>", one per
+# CVE and package to update, plus one "<advisory> <severity>/Sec. <title>" per advisory;
+# that one ends in "no-CVE" when the advisory names none.
+# "info" lists every package of an advisory, "list" only those this machine has.
 # Fedora tags no reference as a CVE (--with-cve lists nothing): the ids are only in
 # the text. Fails on anything but the known shape, so it never reads as "0 CVEs".
 dnf5_advisory_rows() {
-    python3 - "$1" <<'PYEOF'
+    python3 - "$1" "$2" <<'PYEOF'
 import json, re, sys
 def die(why): sys.exit(f"  unrecognised dnf5 output: {why}")
 def clean(s): return ' '.join(re.sub(r'[\x00-\x1f\x7f-\x9f]', ' ', s).split())
 try:
     with open(sys.argv[1], encoding='utf-8') as fh:
         data = json.load(fh)
+    with open(sys.argv[2], encoding='utf-8') as fh:
+        listed = json.load(fh)
 except ValueError as e:
     die(e)
 if isinstance(data, dict):     # 5.2: {name: advisory}; 5.4: [advisory]
     data = list(data.values())
 if not isinstance(data, list):
     die('not a list of advisories')
+pkgs = {}
+for u in listed:
+    if not isinstance(u, dict) or not all(isinstance(u.get(k), str) and u[k] for k in ('name', 'nevra')):
+        die('package fields missing')
+    pkgs.setdefault(u['name'], set()).add(''.join(clean(u['nevra']).split()))
 rows = []
 for a in data:
     if not isinstance(a, dict) or not isinstance(a.get('references'), list) \
@@ -3191,7 +3204,7 @@ for a in data:
     text = ' '.join([a['Title'], a['Description'], json.dumps(a['references'])])
     cves = sorted(set(re.findall(r'CVE-\d{4}-\d{4,}', text)))
     title = clean(a['Title'])
-    rows += [f"{c} {sev}/Sec. {a['Name']} {title}" for c in cves]
+    rows += [f"{c} {sev}/Sec. {n} {a['Name']} {title}" for c in cves for n in sorted(pkgs.get(a['Name'], ['?']))]
     rows.append(f"{a['Name']} {sev}/Sec. {title}" + ('' if cves else ' no-CVE'))
 for r in rows: print(r)
 PYEOF
@@ -3227,16 +3240,15 @@ scan_cve_dnf() {
     # Linux) it drops an unreachable repo in silence: that would read as "0 CVEs".
     local cmd=(env LC_ALL=C "$pm" '--setopt=*.skip_if_unavailable=False')
     local pid rc=0 query=(list cves --security) out="$report" dnf5=false
-    local advs="${TMP_DIR}/advisories.txt"
+    local advs="${TMP_DIR}/advisories.txt" list=(list --security)
     if is_dnf5 "$pm"; then
         # dnf5 reads "cves" as an advisory name and lists no CVE.
         dnf5=true; query=(info --security --json)
-        out="${TMP_DIR}/updateinfo.json"; advs="$report"
+        out="${TMP_DIR}/updateinfo.json"; advs="${TMP_DIR}/updatelist.json"; list+=(--json)
     fi
     cmd+=("${DNF_SEC_OPTS[@]}" -q updateinfo)
     {
-        "${cmd[@]}" "${query[@]}" >"$out" \
-            && { [[ "$dnf5" == true ]] || "${cmd[@]}" list --security >"$advs"; }
+        "${cmd[@]}" "${query[@]}" >"$out" && "${cmd[@]}" "${list[@]}" >"$advs"
     } 2>/dev/null &
     pid=$!
     _spin "$pid" "Querying security advisories..."
@@ -3248,11 +3260,12 @@ scan_cve_dnf() {
         exit 1
     fi
     if [[ "$dnf5" == true ]]; then
-        if ! dnf5_advisory_rows "$out" >"$report"; then
+        if ! dnf5_advisory_rows "$out" "$advs" >"$report"; then
             rm -f "$report"
             log_error "Cannot read the advisory list of dnf5 — no CVE result."
             exit 1
         fi
+        advs="$report"
         local bare; bare=$(grep -c ' no-CVE$' "$report" || true)
         if [[ "$bare" -gt 0 ]]; then
             log_warn "Pending security advisories that name no CVE: ${bare} — not in the CVE count, listed in the report."

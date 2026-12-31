@@ -365,7 +365,7 @@ Two engines, chosen by package manager:
 
 | Family | Engine | Why |
 |--------|--------|-----|
-| `dnf`/`yum` (RHEL, Rocky, Alma, Fedora, Amazon) | `dnf updateinfo list cves --security`; dnf5: `updateinfo info --security --json` | Red Hat's OVAL feed over-reports on rebuilds; native errata are authoritative |
+| `dnf`/`yum` (RHEL, Rocky, Alma, Fedora, Amazon) | `dnf updateinfo list cves --security`; dnf5: `updateinfo info` and `list`, `--security --json` | Red Hat's OVAL feed over-reports on rebuilds; native errata are authoritative |
 | Debian | `eval_debian_oval()`: the OVAL feed against `dpkg` source versions | The feed names source packages; oscap looks for a binary of that name and reports 0 |
 | `apt-get` (Ubuntu) | `oscap oval eval` against `scap.oval_url` | Vendor OVAL (e.g. Canonical USN) is the authoritative source |
 | `zypper` (openSUSE) | `eval_suse_oval()` against `scap.oval_url` | oscap needs over 2 GB for the feed, and the feed rejects the Leap 16 signing keys |
@@ -399,7 +399,8 @@ dnf5 takes `cves` for an advisory name, and Fedora tags no reference as a CVE, s
 `--with-cve` lists nothing either. `dnf5_advisory_rows()` therefore collects the CVE
 ids from each advisory's title, description and references (a CVE that is only
 mentioned counts too), gives them the advisory's severity, and writes dnf4-style rows
-to the report. JSON of any other shape is an error; `{}` (5.2) or `[]` (5.4) is a true
+to the report, one per CVE and package to update. The packages come from
+`updateinfo list --security --json`, because `info` also names those that are not installed. JSON of any other shape is an error; `{}` (5.2) or `[]` (5.4) is a true
 zero. Advisories that name no CVE end in `no-CVE` and are announced in a warning.
 
 dnf4's `list cves` prints an advisory's references, not its name: RLSA and RHSA on
@@ -420,7 +421,8 @@ enabled (packages left from a disabled EPEL are not flagged). Each CVE row carri
 `<criterion comment="glib2.0 source package in noble …">` (`kernel` /
 `livepatch` for those USN/LSN kinds), Debian's `<product>`. On openSUSE it is the installed
 package that matched, which `eval_suse_oval()` writes to the `packages` attribute of each verdict;
-when several match, the row shows the shortest name and `(+N)`.
+when several match, the row shows the shortest name and `(+N)`. dnf rows do the same with the packages
+to update; `?` means that dnf named none.
 
 `report_auto_updates()` closes every `--scan-cve`: apt checks that
 `unattended-upgrades` is installed, `APT::Periodic::Unattended-Upgrade` is not

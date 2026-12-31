@@ -113,8 +113,11 @@ Machines with the old packages of their image, then `--fix-cve --yes`:
 | AlmaLinux 9 | 21 | **0** | |
 | AlmaLinux 10 | 251 | 207 | counted before the reboot; not repeated after it |
 | Fedora 45 | 120 | **0** | counted before the reboot |
+| Amazon Linux 2023 | 109 | **0** | `openssl`, `curl` and `libxml2` downgraded on purpose (v1.28.6) |
 | openSUSE Leap 16.0, 16.1 | 252, 109 | **0** | 17 and 14 packages downgraded on purpose (v1.28.5); the same CVEs, each with the same packages, as zypper's patches |
 | Ubuntu 24.04 | 27 | **0** | `curl` downgraded on purpose to check detection |
+
+On AlmaLinux 8, Fedora 45 and Amazon Linux 2023 the package shown for every CVE matched dnf's own list (v1.28.6).
 
 CVE numbers depend on the day of the scan and will not repeat exactly.
 

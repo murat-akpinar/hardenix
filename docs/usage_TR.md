@@ -561,8 +561,9 @@ diğer sistemlerde yalnız timer'ın başlattığı çalışmanın tarihi yazıl
   reboot edilene dek kutu açık kalır ve `--scan-cve` o CVE'leri raporlamayı
   sürdürür. Bu bayat sonuç değil, doğru sonuçtur.
 - openSUSE Leap'te özet advisory sayısı göstermez: SUSE feed'inde her CVE için ayrı kayıt var, kaç
-  güncellemenin bunları düzelttiği yazmıyor. Kurulu birkaç paketi etkileyen CVE'de bunlardan biri ve
-  `(+N)` görünür; hepsi rapor dizinindeki `cve_<ts>.xml` dosyasında.
+  güncellemenin bunları düzelttiği yazmıyor.
+- openSUSE Leap ve `dnf` sistemlerinde, kurulu birkaç paketi etkileyen CVE'de bunlardan biri ve `(+N)`
+  görünür; hepsi rapor dizinindeki `cve_<ts>.xml` (openSUSE) ya da `cve_<ts>.txt` (`dnf`) dosyasında.
 - Feed 24 saat önbelleklenir; yeniden indirmek için **`--refresh-feed`** ver.
   Satıcılar her gün advisory yayımladığı için cache'li feed bir gün geride kalabilir.
 - **`--fail-on <critical|high|medium|low>`**, bekleyen bir CVE en az bu severity'deyse
