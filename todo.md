@@ -25,7 +25,7 @@ Projenin tek planlama dosyası. Eski `todo/plan.md`, `todo/lynis-plan.md`,
 | 3. Yama | `--fix-cve` | ✅ |
 | 4. Birleşik duruş | `--scan` (üç katman) | ✅ |
 | 5. Çalışma-zamanı tespiti (auditd/AIDE/fail2ban) | — | ⬜ P2 |
-| 6. Drift + uyarı (zamanlı tarama ✅, bildirim) | `--schedule` · `--unschedule` | 🟡 bildirim P1 |
+| 6. Drift + uyarı (zamanlı tarama ✅, bildirim) | `--schedule` · `--unschedule` | 🟡 bildirim en sona bırakıldı |
 
 Ayrıca: 9 distro profili, tailoring + exclusions, hooks, dead-man switch
 (`--deadman`/`--confirm`), `--yes`, `--min-score`, backup→apply→verify sözleşmesi,
@@ -370,7 +370,6 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       → exit 2; Ubuntu 98.0, Rocky 98.1 (sertleşmiş kutuda zamanlı tarama); unapply ne siliyor ne geri getiriyor,
       `--uninstall` siliyor; Debian'da kapalıyken kaçan tarama açılışta yapıldı. Denenmedi: L2, `--fail-on` ile
       zamanlama, Arch, Fedora, openSUSE.
-- [ ] **Zamanlı tarama bildirimi** — e-posta/webhook. Bugün yalnız `systemctl --failed`, journal ve `history.jsonl` var.
 - [x] **`--report-dir` boşluk içeremiyordu** ✅ v1.20.7 — `oscap_eval_args()` argümanları düz metne çeviriyor, beş çağıran
       da boşluktan bölüyordu. Yerine oscap'i kendisi çalıştıran `oscap_eval()` geldi; `--schedule` de artık böyle bir
       dizini kabul ediyor. VM 2026-12-31, L1, `"/var/tmp/my * reports"`: Ubuntu 24.04 ve Rocky 9'da `--scan`,
@@ -496,13 +495,20 @@ apply/unapply sözleşmesine uymak zorunda (bu yüzden ucuz değiller):
 - **Lynis'i vendor'lamak** — her zaman paket yöneticisi. `--min-index` (Lynis eşiği) de
   yok; ihtiyaç doğarsa ayrı küçük faz.
 
-### Önerilen sıra (2026-12-29 güncel)
+### En sona bırakılanlar (bakımcı kararı, 2026-12-31)
+
+Bildirim ve benzeri ekler, diğer maddeler bitince ele alınacak.
+
+- [ ] **Zamanlı tarama bildirimi** — e-posta/webhook. Bugün yalnız `systemctl --failed`, journal ve `history.jsonl` var.
+
+### Önerilen sıra (2026-12-31 güncel)
 
 1. **Açık hatalar** (aşağıda) — önce `--unapply` ve dead-man, sonra gerisi.
 2. **Saf fonksiyon + sahte dizin testleri** → bu hataların regresyon testi olarak başlar.
 3. Diff raporu + zamanlı tarama + trend → "tek seferlik araç"tan "sürekli duruş"a.
 4. Profil güncelliği + dnf tarafı açıkları.
 5. Firewall modülü ve Web UI en sona; ikisi de yukarıdaki tabana yaslanıyor.
+6. Bildirim ve benzeri ekler hepsinden sonra.
 
 ---
 
