@@ -368,9 +368,9 @@ Backup directories are root-only (0700): they hold the SSH host private keys and
   backed-up directory are removed (a plain `tar x` would leave them behind).
   Files added there after the apply are kept; backups made before v1.11.6 cannot
   tell them apart and remove them too. Files of packages the hardening added are
-  kept as well. If the hardening changed them, Debian and Ubuntu get the packaged
-  version back (this downloads the package). Elsewhere they are removed or, like
-  Rocky's `/etc/aide.conf`, stay hardened.
+  kept as well. If the hardening changed them, apt and dnf systems get the packaged
+  version back (this downloads the package). On openSUSE and Arch they are removed
+  or stay hardened.
 - Password aging (min/max/warn/inactive days) is restored; passwords are not touched.
 - Packages the hardening **removed** are reinstalled.
 - Service enable/disable state is restored (masked units are unmasked first).

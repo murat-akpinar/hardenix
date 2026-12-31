@@ -73,8 +73,12 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
       unapply → apply → apply → unapply: Ubuntu L2 64.3 → 97.6 → 57.3 → 97.6 → 97.6 → 57.3; Debian L2 46.0 → 93.5 →
       41.4 → 93.5 → 93.5 → 41.4; Rocky L1 57.3 → 98.1 → 58.8 → 98.1 → 98.1 → 58.8. Üç apply kural kural aynı; unapply
       sonrası `dpkg -V` ayar dosyası farkı 0, pass → fail 0. Ağsız durum yalnız fonksiyon düzeyinde denendi.
-- [ ] **Unapply sonrası Rocky'de `/etc/aide.conf` sıkılaştırılmış kalıyor.** Aynı kök neden, rpm tarafı: aide'yi apply
-      kuruyor. Zararı düşük (daha sıkı özet ayarları). `.rpm`'den tek dosya çıkarmak `cpio` ister; önce bağımlılıksız yol bakılmalı.
+- [x] **Unapply sonrası Rocky'de `/etc/aide.conf` sıkılaştırılmış kalıyordu** ✅ v1.20.5 — aynı kök neden, rpm tarafı.
+      `restore_added_conffiles()` artık dnf/yum'da da çalışıyor; `.rpm`'i `rpm2archive` açıyor (`rpm` paketinin parçası,
+      `cpio` gerekmiyor), imzasız paket reddediliyor. VM 2026-12-31, temiz disk, apply → unapply → apply → apply →
+      unapply: Rocky L1 57.3 → 98.1 → 58.4 → 98.1 → 98.1 → 58.4; Rocky L2 46.0 → 97.3 → 47.3 → 97.3 → 97.3 → 47.3;
+      Ubuntu L2 ve Debian L2 v1.20.4 ile aynı. Üç apply kural kural aynı; unapply sonrası değişmiş ayar dosyaları
+      başlangıçtakilerle aynı. İndirme hatası ve imzasız paket yalnız fonksiyon düzeyinde denendi; Fedora denenmedi.
 - [x] **KRİTİK: Rocky'de `--unapply` PAM'i bozuyor, giriş kapanıyor.** ✅ v1.11.3
       (`cp -a --remove-destination` + authselect profillerine `/etc/nsswitch.conf`). VM'de
       doğrulandı (2026-12-29, Rocky 9.9): L1 apply 58.4 → 97.7, `system-auth` ve

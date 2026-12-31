@@ -313,10 +313,11 @@ that fails it asks; `--yes`, so also the dead-man revert, goes on without the co
    so what something else removed later (old kernels) stays removed. Without
    that list every missing package is reinstalled. Packages hardening *added* (and OpenSCAP itself) are kept — unapply
    reverts settings, it does not uninstall applications (`--uninstall` does).
-   Their config files are in no backup, so on apt `restore_added_conffiles()` puts the
+   Their config files are in no backup, so on apt and dnf `restore_added_conffiles()` puts the
    shipped version back where the hardening changed the file or step 1 deleted it
-   (`auditd.conf`, `pwquality.conf`). It downloads the `.deb` and extracts only that
-   file: a reinstall would run maintainer scripts. A failed download is reported and
+   (`auditd.conf`, `pwquality.conf`, Rocky's `aide.conf`). It downloads the package and
+   extracts only that file: a reinstall would run its scripts. An `.rpm` must carry a
+   valid signature, because `dnf` does not check one it only downloads. A failed download is reported and
    makes the revert incomplete. A conffile that was already missing before the apply
    stays missing (its package is in `packages.txt`).
 4. **Boot and group.** apt: `update-grub` when the restore changed `/etc/default/grub`

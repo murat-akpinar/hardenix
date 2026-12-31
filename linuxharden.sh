@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.20.4"
+readonly SCRIPT_VERSION="1.20.5"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1447,16 +1447,53 @@ pkg_pristine() {
     esac
 }
 
-# restore_added_conffiles <backup_dir> — apt: a package the apply installed stays,
+# added_conffiles <backup_dir> — "package<TAB>package at its version<TAB>path" for each
+# config file of a package that was not installed before the apply.
+added_conffiles() {
+    case "$PKG_MANAGER" in
+        apt-get)
+            dpkg-query -W -f='${db:Status-Abbrev}\t${Package}\t${binary:Package}\t${Version}\n${Conffiles}\n' \
+                | awk -F'\t' 'NR==FNR {old[$1]=1; next}
+                              /^[^ ]/ {added = $1 ~ /^ii/ && !($2 in old); id = $3 "\t" $3 "=" $4; next}
+                              added && split($0, c, " ") == 2 {print id "\t" c[1]}' "$1/packages.txt" - ;;
+        dnf|yum)
+            # File flags: 1 = config, 64 = ghost (not in the package's archive).
+            rpm -qa --qf '[%{=NAME}\t%{=NAME}.%{=ARCH}\t%{=NAME}-%{=VERSION}-%{=RELEASE}.%{=ARCH}\t%{FILEFLAGS}\t%{FILENAMES}\n]' \
+                | awk -F'\t' -v OFS='\t' 'NR==FNR {old[$1]=1; next}
+                              !($1 in old) && $4 % 2 && int($4 / 64) % 2 == 0 {print $2, $3, $5}' "$1/packages.txt" - ;;
+    esac
+}
+
+# fetch_pkg_tar <dir> <package> <package at its version> — the package's files as
+# <dir>/pkg.tar. Repos drop superseded versions; the current one is the next best.
+fetch_pkg_tar() {
+    cd "$1" || return 1
+    case "$PKG_MANAGER" in
+        apt-get)
+            apt-get download "$3" || apt-get download "$2" || return 1
+            dpkg-deb --fsys-tarfile ./*.deb > pkg.tar ;;
+        dnf|yum)
+            # reinstall --downloadonly: `download` is a plugin that may be missing.
+            "$PKG_MANAGER" -y download "$3" || "$PKG_MANAGER" -y download "$2" \
+                || "$PKG_MANAGER" -y reinstall --downloadonly --downloaddir=. "$3" || return 1
+            # dnf does not check the signature of a package it only downloads, and
+            # rpm -K also accepts an unsigned one ("digests OK").
+            [[ "$(LC_ALL=C rpm -K ./*.rpm)" == *"signatures OK" ]] || return 1
+            rpm2archive ./*.rpm && mv ./*.rpm.tgz pkg.tar ;;
+    esac
+}
+
+# restore_added_conffiles <backup_dir> — apt, dnf: a package the apply installed stays,
 # but its config files are in no backup: the hardening's version is still there
 # (auditd.conf: halt on a full disk) or was deleted above (pwquality.conf). Put the
-# shipped file back. Taken out of the .deb: a reinstall would run maintainer scripts.
+# shipped file back. Taken out of the package: a reinstall would run its scripts.
 restore_added_conffiles() {
-    [[ "$PKG_MANAGER" == "apt-get" && -s "$1/packages.txt" ]] || return 0
-    local tmp pkg ver path p hit dir failed=0 count=0
+    case "$PKG_MANAGER" in apt-get|dnf|yum) ;; *) return 0 ;; esac
+    [[ -s "$1/packages.txt" ]] || return 0
+    local tmp pkg exact path p hit dir failed=0 count=0
     tmp=$(mktemp -d)
     if ! tar tzf "$1/configs.tar.gz" > "$tmp/held"; then rm -rf "$tmp"; return 1; fi
-    while IFS=$'\t' read -r pkg ver path; do
+    while IFS=$'\t' read -r pkg exact path; do
         hit=false
         for p in $BACKUP_DIRS; do
             if [[ "$path" == "$p" || "$path" == "$p"/* ]]; then hit=true; break; fi
@@ -1466,21 +1503,18 @@ restore_added_conffiles() {
         dir="$tmp/$pkg"
         if [[ ! -d "$dir" ]]; then
             mkdir "$dir"
-            # The archive drops superseded versions; the current one is the next best.
-            (cd "$dir" && { apt-get download "${pkg}=${ver}" || apt-get download "$pkg"; }) \
-                </dev/null &>/dev/null || true
+            (fetch_pkg_tar "$dir" "$pkg" "$exact") </dev/null &>/dev/null || rm -f "$dir/pkg.tar"
         fi
-        if dpkg-deb --fsys-tarfile "$dir"/*.deb 2>/dev/null | tar x -C "$dir" ".$path" 2>/dev/null \
+        if tar xf "$dir/pkg.tar" -C "$dir" ".$path" 2>/dev/null \
            && mkdir -p "${path%/*}" && cp -a --remove-destination "$dir$path" "$path"; then
+            # cp -a brought the temp directory's SELinux label along.
+            if command -v restorecon &>/dev/null; then restorecon -F "$path" 2>/dev/null || true; fi
             count=$((count + 1))
         else
             log_error "Could not restore the packaged ${path} (${pkg}) — check network/repos"
             failed=1
         fi
-    done < <(dpkg-query -W -f='${db:Status-Abbrev}\t${Package}\t${binary:Package}\t${Version}\n${Conffiles}\n' \
-             | awk -F'\t' 'NR==FNR {old[$1]=1; next}
-                           /^[^ ]/ {added = $1 ~ /^ii/ && !($2 in old); id = $3 "\t" $4; next}
-                           added && split($0, c, " ") == 2 {print id "\t" c[1]}' "$1/packages.txt" -)
+    done < <(added_conffiles "$1")
     rm -rf "$tmp"
     if [[ "$count" -gt 0 ]]; then log_info "Packaged config files restored (${count})"; fi
     return "$failed"
