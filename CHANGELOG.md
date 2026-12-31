@@ -49,6 +49,8 @@ Debian 13 uses the CIS benchmark, which SSG now has for it. The EL10 profiles al
 EL8 also supports --level stig. --install now pulls in python3, which EL8 does not ship by default.
 - *(profiles)* Replace openSUSE Leap 15 with Leap 16.0 and 16.1 ([4bae075](https://github.com/murat-akpinar/hardenix/commit/4bae075fed194464758d53e43e926164c7f3dc52))
 Leap 15 is end of life and its profile IDs no longer exist in SSG. Leap 16 has a single SSG baseline, used for both levels; rules whose fix removes sudo, blocks USB keyboards, stops auditd or kills the apply are excluded.
+- *(apply)* Add --only-severity high to apply only the high-severity rules ([9d24c58](https://github.com/murat-akpinar/hardenix/commit/9d24c5839bb9065e9b0532753b8e4ea83d059bbd))
+Every other rule the profile selects goes into the exclusions, so the sudo, SSH and firewalld checks know what will not run.
 
 ### 🐛 Bug Fixes
 
