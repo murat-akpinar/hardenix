@@ -90,6 +90,7 @@ sudo ./linuxharden.sh --install
 - Distro'yu tespit eder (`apt-get` / `dnf` / `zypper` / `pacman`)
 - Ubuntu'da `universe` reposunu etkinleştirir
 - `openscap` ve distro'ya uygun SSG paketini kurar
+  (Ubuntu 22.04'te yalnız OpenSCAP 1.2 var: tarama çalışır, `--apply` 1.3 ister ve çalışmayı reddeder)
 - Ubuntu 24.04 ve Debian 13 gibi repo'su yetersiz sistemlerde SCAP içeriğini GitHub'dan indirir (`/usr/share/xml/scap/ssg/content/` altına koyar)
 - İkinci görüş denetimi için Lynis'i kurar (best-effort; tek başına tekrar: `--install-lynis`)
 

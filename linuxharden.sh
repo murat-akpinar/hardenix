@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.26.1"
+readonly SCRIPT_VERSION="1.26.2"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -737,8 +737,8 @@ check_dependencies() {
         else
             echo -e "  Install: ${BOLD}${PKG_MANAGER} install ${SSG_PKG}${NC}"
             if [[ "$PKG_MANAGER" == "apt-get" ]]; then
-                echo -e "  Hint: packages are in the ${BOLD}universe${NC} repo."
-                echo -e "  Run : ${BOLD}add-apt-repository universe && apt-get update${NC}"
+                echo -e "  Hint: on Ubuntu the packages are in the ${BOLD}universe${NC} repo; this enables it:"
+                echo -e "        ${BOLD}sudo ${SELF_CMD} --install${NC}"
             fi
         fi
         missing=1
@@ -750,22 +750,18 @@ check_dependencies() {
     local major minor
     major=$(echo "$ver" | cut -d. -f1)
     minor=$(echo "$ver" | cut -d. -f2)
-    if [[ "$major" -lt 1 ]] || [[ "$major" -eq 1 && "$minor" -lt 3 ]]; then
-        log_warn "oscap ${ver} is outdated — 1.3+ required for current SSG content."
-        # Reinstall syntax differs per manager, and this used to print apt-get
-        # unconditionally — a command that does not exist on four of nine distros.
-        local reinstall
-        case "$PKG_MANAGER" in
-            apt-get) reinstall="apt-get install --reinstall ${OSCAP_PKG}" ;;
-            dnf|yum) reinstall="${PKG_MANAGER} reinstall ${OSCAP_PKG}" ;;
-            zypper)  reinstall="zypper install --force ${OSCAP_PKG}" ;;
-            pacman)  reinstall="pacman -S ${OSCAP_PKG}" ;;
-            *)       reinstall="reinstall ${OSCAP_PKG} with your package manager" ;;
-        esac
-        echo -e "  Reinstall: ${BOLD}${reinstall}${NC}"
-        echo ""
-        log_error "Incompatible oscap version. Aborting."
+    # 1.2.17 (Ubuntu 22.04) scans current SSG content without an error or unknown result.
+    # Its --remediate was never tried, so --apply stays closed.
+    if [[ "$major" -lt 1 || ( "$major" -eq 1 && "$minor" -lt 2 ) ]]; then
+        log_error "oscap ${ver} is too old: scans need 1.2+, --apply needs 1.3+."
         exit 1
+    elif [[ "$major" -eq 1 && "$minor" -eq 2 ]]; then
+        if [[ "$MODE" == "apply" ]]; then
+            log_error "--apply is not tested with oscap ${ver} and needs 1.3+ — nothing was changed."
+            echo -e "  Scans work: ${BOLD}sudo ${SELF_CMD} --scan${NC}"
+            exit 1
+        fi
+        log_warn "oscap ${ver}: scans work, but --apply needs 1.3+ and will refuse to run."
     fi
     # One pre-flight line for every engine, not just the mandatory one. Lynis
     # stays optional by design — a missing audit engine must never fail a
@@ -2605,6 +2601,14 @@ install_lynis_pkg() {
     log_info "Lynis ready."
 }
 
+# Ask apt: it reads both source formats (one-line and deb822), but only knows a
+# component once its lists are downloaded.
+has_universe() {
+    local components
+    components=$(apt-get indextargets --format '$(COMPONENT)') || return 1
+    grep -qx universe <<<"$components"
+}
+
 run_install_deps() {
     local component="${1:-all}"    # all | openscap | lynis
 
@@ -2631,18 +2635,25 @@ run_install_deps() {
     esac
     pkg_lock_check "$pm" true
 
-    # Ubuntu: enable universe repo first
-    if [[ "$DISTRO_ID" == "ubuntu" ]]; then
-        log_info "Enabling universe repository..."
-        if ! grep -rq "^deb.*universe" /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null; then
-            add-apt-repository -y universe
-        fi
-    fi
-
     # Update package lists for apt systems
     if [[ "$pm" == "apt-get" ]]; then
         log_info "Updating package lists..."
         apt-get update -q
+    fi
+
+    # Ubuntu: openscap is in universe.
+    if [[ "$DISTRO_ID" == "ubuntu" ]] && ! has_universe; then
+        log_info "Enabling universe repository..."
+        # Not on minimal images.
+        command -v add-apt-repository &>/dev/null || apt-get install -y software-properties-common
+        add-apt-repository -y universe
+        apt-get update -q
+        # 24.04 can say "Adding component(s)", exit 0 and leave ubuntu.sources as it was.
+        if ! has_universe; then
+            log_error "The universe repository is still off, and OpenSCAP is in it."
+            echo -e "  Add ${BOLD}universe${NC} to the Components lines in /etc/apt/sources.list.d/ubuntu.sources, then run this again."
+            exit 1
+        fi
     fi
 
     # Install python3-yaml so parse_conf can run
@@ -2675,6 +2686,13 @@ run_install_deps() {
                 zypper)  zypper install -y $OSCAP_PKG ;;
                 pacman)  pacman -S --noconfirm $OSCAP_PKG ;;
             esac
+
+            # At its first scan oscap creates an empty rpm database: Debian 12 in ~/.rpmdb,
+            # the default there, Ubuntu 24.04 in /var/lib/rpm. Do it here: a scan must not write.
+            if [[ "$PKG_MANAGER" == "apt-get" ]] && command -v rpm &>/dev/null; then
+                { rpm --initdb && rpm --dbpath /var/lib/rpm --initdb; } \
+                    || log_warn "No rpm database: the first scan will create an empty one."
+            fi
 
             # Install SSG packages from distro repo (best-effort)
             if [[ -n "$SSG_PKG" ]]; then
@@ -2710,7 +2728,7 @@ run_install_deps() {
     echo ""
     log_info "All requested components installed."
     if [[ "$component" != "lynis" ]]; then
-        echo -e "  Next: ${BOLD}sudo ${SELF_CMD} --apply${NC}"
+        echo -e "  Next: ${BOLD}sudo ${SELF_CMD} --scan${NC}"
     fi
 }
 

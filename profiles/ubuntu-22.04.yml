@@ -6,7 +6,7 @@ meta:
 
 packages:
   manager: apt-get
-  oscap: openscap-utils
+  oscap: libopenscap8   # has the oscap command; 22.04 has no openscap-utils
   ssg: ssg-base ssg-debderived
   lynis: lynis
 

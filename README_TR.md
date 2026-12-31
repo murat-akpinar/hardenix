@@ -89,6 +89,7 @@ Ayrıntılar: [Katmanlar ne yapar](docs/usage_TR.md#katmanlar-ne-yapar) · [Yede
 | openSUSE Leap 16.0, 16.1 | General Purpose OS (STIG tabanlı) | level 2 ile aynı | SSG |
 | Arch Linux | sysctl + SSH hardening + Lynis audit | — | Bash fallback |
 
+> Ubuntu 22.04 yalnız taranabilir: `--apply` OpenSCAP 1.3 ister, depolarında 1.2 var.
 > Debian 12, SSG'de CIS profili yokken seçilen ANSSI BP28'i kullanmayı sürdürüyor; Fedora profili OSPP kullanır.
 > SSG'de openSUSE Leap 16 için tek profil var ([neleri atlıyor](docs/usage_TR.md#opensuse-leap-16)).
 > Burada `--level 2` "sıkı baseline", `--level 1` "hafif baseline" anlamına gelir.

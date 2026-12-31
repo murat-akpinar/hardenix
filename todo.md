@@ -506,9 +506,16 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       yazmaz; mutasyon yolları VM'de kalır. bats yerine düz bash: yeni bağımlılık gerekmedi.
       İlk çalıştırmada bulunan hata: baştaki sıfır sekizlik okunuyordu; `--min-score 08` ya da `090` her skorda geçiyor,
       `--keep 010` 8 yedek tutuyordu. Sayılar artık `parse_args`'ta düzeltiliyor, 100'den büyük `--min-score` reddediliyor.
-- [ ] **Docker tabanlı `--scan` matrisi.** Apply/unapply container'da anlamsız
-      (systemd/kernel), ama `--install` + `--scan-compliance` + `--scan-cve` distro başına
-      container'da koşar → profillerin çoğu insansız doğrulanır.
+- [x] **Docker tabanlı `--scan` matrisi** ✅ v1.26.2 (2026-12-31) — `bash scripts/test-containers.sh [imaj...]`: profil başına temiz
+      konteynerde `--install`, her seviyede `--scan-compliance`, `--scan-cve`; taramaların dosya değiştirmediğini de denetler.
+      14 imaj, üçü aynı anda, yaklaşık 10 dk. RHEL (UBI'de SCAP paketi yok) ve Arch atlanır, adları yazılır. Eski imajlarda CVE
+      görünüyor: Debian 12 55, Debian 13 79, Ubuntu 24.04 96, AL2023 169. Leap'in 0 CVE'si eski imajla denenmedi.
+      Bulunan ve düzeltilen hatalar:
+      Ubuntu'da `universe` denetimi yeni depo biçimini (deb822) tanımıyordu, `add-apt-repository` olmayan küçük kurulumda `--install`
+      duruyordu; 22.04 profilindeki `openscap-utils` paketi 22.04'te yok; oscap ilk taramada boş rpm veritabanı yaratıyordu
+      (Debian 12, Ubuntu 24.04), artık `--install` yaratıyor. Bilinen sınır: aracı `--install`'sız kuran makinede ilk tarama yine yaratır.
+- [ ] **Ubuntu 22.04'te `--apply`.** Depodaki oscap 1.2.17; tarama v1.26.2'de açıldı (`error`/`unknown` yok, düşen 5 kural 24.04'te de
+      düşüyor), `--apply` VM'de denenmediği için kapalı. Açmak için 22.04 VM'de tam döngü gerekir.
 - [x] **`tmp/*.sh` temizliği.** ✅ Repoda `tmp/` dizini artık yok (2026-12-04 kontrol).
 - [x] **Bilinen kozmetik hata:** `revert_hardening()`'de `xargs -I{} log_info` shell
       fonksiyonunu çağıramıyor → "sysctl reloaded" yerine stderr'e xargs hatası düşüyor.
@@ -724,10 +731,12 @@ gerektirir.
 
 ```sh
 bash -n linuxharden.sh        # syntax — zorunlu
-shellcheck --severity=warning linuxharden.sh scripts/test-units.sh  # lint
+shellcheck --severity=warning linuxharden.sh scripts/*.sh  # lint
 python3 scripts/check-docs.py # doküman linkleri
 bash scripts/test-units.sh    # birim testleri (~3 sn, root gerekmez)
 ```
+
+Kurulum, tarama ya da profil değiştiyse ayrıca `bash scripts/test-containers.sh` (docker, yaklaşık 10 dk; imaj adı verilirse yalnız o).
 
 ### Test ortamı
 
