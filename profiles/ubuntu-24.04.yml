@@ -26,6 +26,7 @@ backup:
     - /etc/ssh
     - /etc/sysctl.conf
     - /etc/sysctl.d
+    - /usr/lib/sysctl.d     # the remediation comments out lines in packaged files
     - /etc/security
     - /etc/pam.d
     # pam-auth-update state and profiles: must match /etc/pam.d

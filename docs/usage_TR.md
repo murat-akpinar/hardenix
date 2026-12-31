@@ -361,7 +361,7 @@ altına yedek alır:
 │   ├── configs.tar.gz          # Yedeklenen tüm config dizinleri
 │   ├── absent_paths.txt        # O an var olmayan config yolları
 │   ├── password_aging.txt      # Hesap başına parola yaşı (hash yok)
-│   ├── perms.jsonl             # Log ve ev dizini nokta dosyalarının izinleri
+│   ├── perms.jsonl             # Log, boot ve ev dizini nokta dosyalarının izinleri
 │   ├── services_enabled.txt    # Yedek anındaki enabled servisler
 │   ├── services_enabled_after.txt  # …ve remediation'dan hemen sonra
 │   ├── packages.txt            # Yedek anındaki kurulu paketler

@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.22.1"
+readonly SCRIPT_VERSION="1.22.2"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1317,10 +1317,11 @@ password_aging() {
     awk -F: -v OFS=: '{print $1,$4,$5,$6,$7}' /etc/shadow
 }
 
-# Remediation also chmods logs, user init files and journalctl, which no config
-# path holds.
+# Remediation also chmods logs, user init files, journalctl and the kernel and GRUB
+# files, which no config path holds.
 log_and_home_paths() {
     printf '%s\n' /var/log /usr/bin/journalctl
+    find /boot -xdev -maxdepth 2 -type f 2>/dev/null || true
     awk -F: '($3==0 || ($3>=1000 && $3<65534)) && $6!="/" {print $6}' /etc/passwd
 }
 
@@ -1533,7 +1534,8 @@ fetch_pkg_tar() {
             # dnf does not check the signature of a package it only downloads, and
             # rpm -K also accepts an unsigned one ("digests OK").
             [[ "$(LC_ALL=C rpm -K ./*.rpm)" == *"signatures OK" ]] || return 1
-            rpm2archive ./*.rpm && mv ./*.rpm.tgz pkg.tar ;;
+            # By file name, rpm 4.16 (EL9) writes a .tgz and 4.19 (EL10) writes to stdout.
+            cat ./*.rpm | rpm2archive - > pkg.tar ;;
     esac
 }
 
@@ -1816,7 +1818,7 @@ create_backup() {
 
     local roots; mapfile -t roots < <(log_and_home_paths)
     if ! (umask 077; perms record "${backup_dir}/perms.jsonl" "${roots[@]}"); then
-        log_error "Could not record log and init file permissions." >&2
+        log_error "Could not record log, init and boot file permissions." >&2
         return 1
     fi
 
@@ -4348,9 +4350,9 @@ revert_hardening() {
     if [[ -f "${backup_dir}/perms.jsonl" ]]; then
         local roots changed; mapfile -t roots < <(log_and_home_paths)
         if changed=$(perms restore "${backup_dir}/perms.jsonl" "${roots[@]}"); then
-            log_info "Log and init file permissions restored (${changed} changed)"
+            log_info "Log, init and boot file permissions restored (${changed} changed)"
         else
-            log_error "Some log or init file permissions could not be restored."
+            log_error "Some log, init or boot file permissions could not be restored."
             REVERT_FAILED=true
         fi
     fi
