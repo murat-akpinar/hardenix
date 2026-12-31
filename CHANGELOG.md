@@ -41,6 +41,7 @@ One JSON line per --scan, --scan-compliance, --scan-cve and --scan-lynis run, in
 - *(scan-cve)* Add --fail-on to exit 2 on severe pending cves ([a3b660f](https://github.com/murat-akpinar/hardenix/commit/a3b660f4baad414b89a46f47358287cc2cf63d85))
 A severity word instead of a CVSS number, because dnf updateinfo gives nothing else. A failed or incomplete CVE scan exits 1, also inside --scan. CVEs without a known severity are reported in a warning and not counted.
 - *(scan)* Add --schedule and --unschedule for a recurring systemd scan ([7a2dd48](https://github.com/murat-akpinar/hardenix/commit/7a2dd48ad8db08c7d7cfb4724d60e2d86619832c))
+- *(scan-cve)* Name packages from outside the distro on dnf systems ([a646560](https://github.com/murat-akpinar/hardenix/commit/a646560a888d80ae0a22fdb46ac45cb498b40223))
 
 ### 🐛 Bug Fixes
 
@@ -140,6 +141,7 @@ The exit-code contract shipped in v1.2.1 — both READMEs and script-internals c
 - Shorten the readme and move the reference to docs/usage.md ([a14dfe0](https://github.com/murat-akpinar/hardenix/commit/a14dfe022656289f9737703a606b2289753829d1))
 - Correct the cause of the leftover audit rules in the backlog ([e7f20ca](https://github.com/murat-akpinar/hardenix/commit/e7f20caea1120978a19a3ae8da33fd413a50fcd5))
 - *(unapply)* Explain why /etc/kernel/cmdline stays ([15c4697](https://github.com/murat-akpinar/hardenix/commit/15c4697a813a8d5a01dffc8a0d902ac4dbf58bee))
+- Move scan notifications to the end of the backlog ([881b9ef](https://github.com/murat-akpinar/hardenix/commit/881b9ef23768bb245ec28535535b2aa3c83cb74a))
 
 ### 🎨 Styling
 
