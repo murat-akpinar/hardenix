@@ -96,6 +96,26 @@ Ayrıntılar: [Katmanlar ne yapar](docs/usage_TR.md#katmanlar-ne-yapar) · [Yede
 Level 1 çoğu sunucuya uygundur; level 2 regülasyona tabi ortamlar içindir ve bazı
 işlevleri kısıtlayabilir ([karşılaştırma](docs/usage_TR.md#sıkılaştırma-seviyeleri)).
 
+## Test sonuçları
+
+Gerçek sanal makinelerde, level 2'de `--apply` öncesi ve sonrası uyum puanı:
+
+| Dağıtım | Önce (%) | Sonra (%) |
+|---------|----------|-----------|
+| Ubuntu 22.04 | 64.8 | **96.8** |
+| Ubuntu 24.04 | 64.3 | **97.3** |
+| Debian 12 | 47.1 | **93.4** |
+| Debian 13 | 63.7 | **97.0** |
+| Rocky Linux 8 / 9 / 10 | 49.7 / 46.0 / 46.2 | **97.0 / 97.3 / 96.8** |
+| AlmaLinux 8 / 9 / 10 | 49.9 / 46.6 / 47.1 | **97.0 / 97.0 / 97.3** |
+| Amazon Linux 2023 | 46.8 | **95.6** |
+| Fedora 45 | 9.6 | **87.7** |
+| openSUSE Leap 16.0 / 16.1 | 37.9 / 37.9 | **70.1 / 69.6** |
+
+Tam döngüde makine sıkılaştırılır, yeniden başlatılır, tekrar sıkılaştırılır, geri alınır, bir daha yeniden başlatılır ve
+dosyaları ilk hâliyle karşılaştırılır. RHEL ve Arch Linux gerçek makinede denenmedi.
+Level 1, STIG, CVE ve dead-man sonuçları: **[docs/test-results_TR.md](docs/test-results_TR.md)**
+
 ## Güvenli uzaktan sıkılaştırma (dead-man switch)
 
 SSH ile eriştiğin bir kutuyu sıkılaştırırken, değişiklikler seni kilitlerse kendini
@@ -135,7 +155,7 @@ sudo ./linuxharden.sh --scan-cve --fail-on high
 | Rapor dosyaları, geçmiş, zamanlı tarama | [Raporlar](docs/usage_TR.md#raporlar) |
 | CVE feed'leri, `--fix-cve`, `--fail-on` kuralları | [CVE taraması](docs/usage_TR.md#cve--güvenlik-açığı-taraması) |
 | Profil biçimi, hariç tutmalar, hook'lar | [Profil YAML](docs/usage_TR.md#profil-yaml-formatı) |
-| Gerçek makinelerdeki sonuçlar | [Test sonuçları](docs/usage_TR.md#test-sonuçları) |
+| Gerçek makinelerdeki sonuçlar | [docs/test-results_TR.md](docs/test-results_TR.md) |
 | Betiğin iç yapısı (İngilizce) | [docs/](docs/README.md) |
 
 ## Uyarılar

@@ -417,6 +417,7 @@ Backup directories are root-only (0700): they hold the SSH host private keys and
 │   ├── configs.tar.gz          # All backed-up config directories
 │   ├── absent_paths.txt        # Config paths that did not exist yet
 │   ├── password_aging.txt      # Password aging per account (no hashes)
+│   ├── account_perms.txt      # Mode and owner of /etc/passwd, shadow, group (not their content)
 │   ├── perms.jsonl             # Log, boot, home dot file and some /etc permissions
 │   ├── services_enabled.txt    # Enabled services at backup time
 │   ├── services_enabled_after.txt  # …and right after the remediation
@@ -568,6 +569,8 @@ elsewhere only runs started by the timer are dated.
   reporting those CVEs. That is accurate, not a stale result.
 - Debian CVEs are matched by source package version; CVEs without a fix yet are not
   listed.
+- On openSUSE Leap the summary shows no advisory count: the SUSE feed has one entry per CVE and does
+  not say how many updates fix them.
 - The feed is cached for 24 h; pass **`--refresh-feed`** to re-download it. A
   vendor publishes advisories daily, so a cached feed can be a day behind.
 - **`--fail-on <critical|high|medium|low>`** makes `--scan-cve` or `--scan` exit
@@ -621,38 +624,5 @@ sudo ./linuxharden.sh --auto-updates off     # removes what "on" set up
 
 ## Test Results
 
-End-to-end runs (scan → apply → unapply → CVE scan) on real machines:
-
-### Ubuntu 24.04.4 LTS
-- Kernel `6.8.0-generic` · oscap 1.3.9 · profile `cis_level2_server` / `cis_level1_server`
-- **`--scan` (baseline, Level 2):** 65.2 % — 242 pass / 129 fail
-- **`--apply --level 1`:** 68.5 % → **93.7 %** (+25.2)
-- **`--unapply`:** restores config exactly + reinstalls removed packages
-- **`--scan-cve`** (Canonical USN OVAL): 0 CVEs on a fully-patched box (matches `apt`).
-  Detection verified by downgrading `curl` → **8 advisories / 27 CVEs** caught;
-  **`--fix-cve`** patched them → back to 0.
-- **v1.2.0 (Lynis) validation run:**
-  - **`--install`** set up OpenSCAP + SSG + **Lynis** in one shot
-  - **`--scan` (combined):** compliance 65.5 % + Lynis hardening index **58/100**
-    + 340 known CVEs in a single run; `--min-score 99` exited 2 with all three
-    layers still executed (the gate is enforced last)
-  - **`--apply --level 1 --deadman 15`:** 68.5 % → **93.4 %**; `--confirm`
-    cancelled the timer; `--unapply` → 67.0 %
-  - Stale-report guard: with lynis broken mid-cycle, `--scan-lynis` failed
-    loudly (exit 1) instead of re-printing the previous index
-
-### Rocky Linux 9.8 (Blue Onyx)
-- Kernel `5.14.0-687.10.1.el9_8` · oscap 1.3.13 · profile `cis` / `cis_server_l1`
-- **`--scan` (baseline, Level 2):** 47.4 % — 191 failing rules
-- **`--apply --level 1`:** 58.7 % → **98.1 %** (+39.4)
-- **`--scan-cve`** (native `dnf updateinfo` errata): **39 CVEs / 7 advisories**
-  (34 Important · 5 Moderate) — OVAL is not used on RHEL rebuilds (it over-reports).
-- **v1.2.0 (Lynis) validation run:**
-  - **`--install` without EPEL:** degrades gracefully — warning + EPEL hint,
-    **exit 0** (compliance/CVE features unaffected); after `epel-release`,
-    `--install-lynis` installed Lynis 3.1.7
-  - **`--scan` (combined):** compliance 47.1 % + Lynis hardening index **66/100**
-    + CVEs via native `dnf updateinfo` in a single run
-
-> Numbers vary with how up to date the machine is; CVE counts reflect pending
-> vendor security advisories at scan time.
+Scores before and after `--apply` and `--unapply` for every distribution tested on a real VM,
+CVE and dead-man results, and what has not been tested: [test-results.md](test-results.md).

@@ -1,0 +1,132 @@
+# Test sonuçları
+
+Konteynerde değil, gerçek sanal makinelerde ölçüldü (KVM, resmî bulut imajları).
+İngilizcesi: [test-results.md](test-results.md).
+
+- [Makineler nasıl test ediliyor](#makineler-nasıl-test-ediliyor)
+- [Uyum puanları](#uyum-puanları)
+- [Yalnız yüksek önemdeki kurallar](#yalnız-yüksek-önemdeki-kurallar)
+- [Dead-man switch](#dead-man-switch)
+- [CVE tarama ve düzeltme](#cve-tarama-ve-düzeltme)
+- [`--unapply` sonrası ne kalıyor](#--unapply-sonrası-ne-kalıyor)
+- [Denenmeyenler](#denenmeyenler)
+
+## Makineler nasıl test ediliyor
+
+Her test temiz bir snapshot'tan başlar. Tam döngü şöyle:
+
+1. `--install`, ardından `--scan-compliance` ve `--dry-run`. `/etc` ve `/boot` altındaki dosyaların
+   özeti, izni ve sahibi, paket listesi ve servis durumları öncesi ve sonrasıyla karşılaştırılır:
+   tarama hiçbir şeyi değiştirmemeli.
+2. `--apply --yes`, ardından reboot. Sıkılaştırılmış makinede SSH ve `sudo` çalışmaya devam etmeli.
+3. İkinci bir `--apply`; hiçbir şeyi değiştirmemeli.
+4. `--unapply` (ya da dead-man switch), bir reboot daha ve 1. adımdaki durumla aynı karşılaştırma.
+
+v1.28.3 öncesindeki testlerin hepsi bütün adımları içermiyordu; aşağıda görülen sonuçlar yazılı.
+
+## Uyum puanları
+
+"Önce" imajın ilk hâli, "Geri alınca" `--unapply` sonrası. L1 `--level 1`, L2 `--level 2`
+(varsayılan), STIG `--level stig`. "—" o sayının kaydedilmediğini gösterir.
+
+| Dağıtım | Düzey | Önce | `--apply` sonrası | Geri alınca | Script sürümü |
+|---|---|---|---|---|---|
+| **Ubuntu 22.04** | L1 | %68.0 | **%97.1** | — | 1.28.0 |
+|  | L2 | %64.8 | **%96.8** | %57.6 | 1.28.0 |
+|  | STIG | %46.2 | **%95.4** | %33.5 | 1.28.0 |
+| **Ubuntu 24.04** | L1 | %67.8 | **%98.0** | %67.4 | 1.28.4 |
+|  | L2 | %64.3 | **%97.3** | %57.3 | 1.28.1 |
+|  | STIG | %46.2 | **%95.9** | — | 1.22.0 |
+| **Debian 12** | L1 | %51.4 | **%86.0** | %59.5 | 1.28.0 |
+|  | L2 | %47.1 | **%93.4** | %40.5 | 1.28.2 |
+| **Debian 13** | L1 | %66.9 | **%97.9** | — | 1.23.0 |
+|  | L2 | %63.7 | **%97.0** | %56.4 | 1.28.2 |
+| **Rocky Linux 8.10** | L1 | %59.7 | **%97.7** | %59.8 | 1.24.0 |
+|  | L2 | %49.7 | **%97.0** | %49.8 | 1.24.0 |
+|  | STIG | %31.9 | **%95.0** | %35.6 | 1.24.0 |
+| **Rocky Linux 9.9** | L1 | %57.3 | **%98.1** | %58.4 | 1.20.7 |
+|  | L2 | %46.0 | **%97.3** | %47.3 | 1.28.4 |
+|  | STIG | %38.0 | **%96.3** | — | 1.22.0 |
+| **Rocky Linux 10.3** | L1 | %56.9 | **%97.6** | — | 1.23.0 |
+|  | L2 | %46.2 | **%96.8** | — | 1.23.0 |
+|  | STIG | %37.4 | **%94.5** | — | 1.23.0 |
+| **AlmaLinux 8.10** | L1 | %60.0 | **%97.7** | %59.8 | 1.28.3 |
+|  | L2 | %49.9 | **%97.0** | %49.8 | 1.28.3 ¹ |
+|  | STIG | %31.7 | **%95.3** | %34.6 | 1.28.3 ¹ |
+| **AlmaLinux 9.9** | L1 | %58.1 | **%98.1** | %59.2 | 1.25.1 |
+|  | L2 | %46.6 | **%97.0** | %47.8 | 1.25.1 |
+|  | STIG | %37.7 | **%95.8** | %44.3 | 1.25.1 |
+| **AlmaLinux 10.3** | L1 | %58.3 | **%98.0** | %59.4 | 1.28.3 |
+|  | L2 | %47.1 | **%97.3** | %48.4 | 1.28.3 |
+|  | STIG | %37.9 | **%95.4** | %44.6 | 1.28.3 |
+| **Amazon Linux 2023** | L1 | %58.8 | **%97.5** | %60.9 | 1.24.0 |
+|  | L2 | %46.8 | **%95.6** | %48.7 | 1.24.0 |
+| **Fedora 45** | L1 | %38.0 | **%94.4** | %39.4 | 1.28.3 |
+|  | L2 | %9.6 | **%87.7** | %11.2 | 1.28.3 |
+| **openSUSE Leap 16.0** | L1 = L2 | %37.9 | **%70.1** | %40.6 | 1.28.4 |
+| **openSUSE Leap 16.1** | L1 = L2 | %37.9 | **%69.6** | %40.6 | 1.28.4 |
+
+¹ O sürümün son iki düzeltmesinden (SELinux yedeği, `audit-rules`) önceki kodla koştu.
+
+- **Geri alınca puan her zaman ilk puana eşit olmaz.** `--unapply`, sıkılaştırmanın kurduğu paketleri
+  (auditd, AIDE, pwquality…) kaldırmaz. Bunlar yeni kuralları devreye sokar; ayarlar eski hâline
+  dönse de puan biraz yüksek ya da düşük çıkabilir.
+- **Fedora düşük başlıyor**, çünkü L2'si CIS değil OSPP. **Leap %70 civarında kalıyor**, çünkü birçok
+  kuralın openSUSE düzeltmesi yok ([ayrıntı](usage_TR.md#opensuse-leap-16)).
+- Leap 16'da L1 ve L2 aynı profili kullanır.
+- Puanlar SCAP içeriğinin sürümüne (burada 0.1.82 / 0.1.83) ve imaja göre değişir.
+
+## Yalnız yüksek önemdeki kurallar
+
+Düzey 2'de `--apply --only-severity high`, v1.26.0. Puan yalnız bu kuralları sayar.
+
+| Dağıtım | Önce | Sonra |
+|---|---|---|
+| Ubuntu 24.04 | %71.4 | **%85.7** |
+| Debian 13 | %75.0 | **%87.5** |
+| Rocky Linux 9 | %81.2 | **%87.5** |
+| openSUSE Leap 16.1 | %50.0 | **%66.7** |
+
+Dördünde de dry-run ve ikinci apply bir şey değiştirmedi; `--unapply` `/etc`'yi, servisleri ve
+paketleri birebir geri getirdi.
+
+## Dead-man switch
+
+`--confirm` verilmeden süre doldu ve makine kendini geri aldı:
+
+| Dağıtım | Düzey |
+|---|---|
+| Ubuntu 22.04 | L2, reboot'tan sonra |
+| Ubuntu 24.04, Rocky Linux 9, Debian 12 | L2 |
+| AlmaLinux 8, AlmaLinux 10, Fedora 45 | L1 |
+| AlmaLinux 9 | L2 ve fapolicyd çalışırken STIG |
+| openSUSE Leap 16.0, 16.1 | L1 = L2, sıkılaştırılmış ve yeniden başlatılmış makinede |
+
+## CVE tarama ve düzeltme
+
+İmajın eski paketleri duran makineler, ardından `--fix-cve --yes`:
+
+| Dağıtım | Önce bilinen CVE | Sonra | Not |
+|---|---|---|---|
+| AlmaLinux 8 | 276 | **0** | 123 paket, reboot sonrası sayıldı |
+| AlmaLinux 9 | 21 | **0** | |
+| AlmaLinux 10 | 251 | 207 | reboot'tan önce sayıldı, sonrasında tekrarlanmadı |
+| Fedora 45 | 120 | **0** | reboot'tan önce sayıldı |
+| openSUSE Leap 16.0 | 82 | **0** | `curl`, `libxml2` ve `sudo` bilerek eskitildi; `zypper list-patches --cve` ile aynı 82 CVE |
+| Ubuntu 24.04 | 27 | **0** | tespiti denemek için `curl` bilerek eskitildi |
+
+CVE sayıları taramanın yapıldığı güne bağlıdır, birebir tekrarlanmaz.
+
+## `--unapply` sonrası ne kalıyor
+
+- Sıkılaştırmanın kurduğu paketler ve varsayılan dosyaları. Bu bilerek böyle.
+- RHEL ailesinde STIG: `tuned` silinip yeniden kurulduğu için önyükleme satırından `$tuned_params`
+  düşüyor. Çekirdek ayarı isteyen bir tuned profili seçilince geri geliyor.
+- openSUSE: `grub.cfg` yeniden üretiliyor, sıkılaştırma seçenekleri olmadan.
+- Ubuntu 22.04: `chrony` paketi yeniden kurulana kadar maskeli kalıyor.
+
+## Denenmeyenler
+
+- **RHEL 8, 9 ve 10:** abonelikli imaj yok; profiller Rocky ve AlmaLinux ile aynı kodu kullanıyor.
+- **Arch Linux:** temel sıkılaştırma gerçek makinede çalıştırılmadı.
+- Fedora 43 ve 44 (konteynerdeki CVE taraması dışında), masaüstü kurulumlar (GDM), fiziksel makineler.

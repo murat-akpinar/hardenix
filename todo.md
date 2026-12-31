@@ -411,7 +411,19 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
 ### P1 — Distro & profil kapsamı
 
 - [ ] **18 profilin gerçek doğrulaması.** Ubuntu 24.04, Rocky 8, 9 ve 10, AlmaLinux 8, 9 ve 10, Debian 12 ve 13, Amazon Linux 2023,
-      Leap 16.1, Fedora ve Ubuntu 22.04 (L1, L2, STIG: v1.28.0) VM'de koşturuldu; kalan 5: RHEL 8, 9, 10, Leap 16.0 ve Arch ("yazıldı, denenmedi").
+      Leap 16.0 ve 16.1, Fedora ve Ubuntu 22.04 (L1, L2, STIG: v1.28.0) VM'de koşturuldu; kalan 4: RHEL 8, 9, 10 (abonelikli imaj
+      gerekiyor) ve Arch. Sonuçlar: `docs/test-results.md`; yeni bir VM turu orayı, `_TR`'yi ve README özetlerini günceller.
+- [x] **openSUSE Leap 16.0 gerçek VM'de** ✅ v1.28.4 (2027-01-01) — %37.9 → %70.1 → %40.6; Leap 16.1 aynı kodla %37.9 → %69.6 → %40.6.
+      Tarama, dry-run ve ikinci apply bir şey değiştirmedi; sıkılaştırılmış hâlde reboot sonrası SSH, sudo, auditd ve chrony çalıştı;
+      dead-man ikisinde de geri aldı. Bilerek eskitilen paketlerde 82 CVE, `zypper lp --cve` ile birebir aynı; `--fix-cve` → 0.
+- [x] **Leap'te `--unapply`, `/etc/shadow` iznini geri vermiyordu** ✅ v1.28.4 — SSG 640 `root:shadow`'u 0 `root:root` yapıyor, yedekte
+      kaydı yoktu → `account_perms()` (passwd, shadow, group, gshadow; yalnız izin ve sahiplik). VM: Leap 16.0 ve 16.1'de döndü.
+      Eski kayıtlara bakıldı: Debian/Ubuntu'da izin hiç değişmiyor, RHEL ailesinde baştan 0. Eski sürümün yedeğinde kayıt yok.
+- [x] **CVE özetindeki advisory sayısı yanlıştı** ✅ v1.28.4 — SUSE feed'inde her CVE ayrı tanım (82 CVE → "82 advisory", zypper 13 yama),
+      Debian'da DSA'lar ile CVE kayıtları birlikte sayılıyordu. Artık yalnız `patch` tanımları; hiç yoksa satır basılmıyor. Ubuntu ve dnf
+      etkilenmiyor. VM: Leap 16.0; eski Debian 13 konteyneri: 79 CVE, 9 DSA.
+- [ ] **Leap'te CVE satırında paket adı yok** — SUSE feed'i paketi yalnız ölçütlerde yazıyor; `eval_suse_oval()` eşleşen paketi biliyor,
+      sonuca yazıp özette göstermek yeter.
 - [x] **AlmaLinux 8, AlmaLinux 10 ve Fedora 45 gerçek VM'de** ✅ v1.28.3 (2026-12-31) — önce → sonra → geri alınca:
       Alma 8.10 L2 %49.9 → %97.0 → %49.8, L1 %60.0 → %97.7 → %59.8, STIG %31.7 → %95.3 → %34.6; Alma 10.3 L2 %47.1 → %97.3 → %48.4,
       L1 %58.3 → %98.0 → %59.4, STIG %37.9 → %95.4 → %44.6; Fedora 45 L2 (OSPP) %9.6 → %87.7 → %11.2, L1 %38.0 → %94.4 → %39.4.

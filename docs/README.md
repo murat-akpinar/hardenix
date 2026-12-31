@@ -4,8 +4,9 @@ Architecture and internals documentation for the hardening script.
 
 | Document | Covers | Status of what it describes |
 |----------|--------|------------------------------|
-| [usage.md](usage.md) / [usage_TR.md](usage_TR.md) | User reference: every flag, exit codes, profiles, backups, reports, CVE scanning, test results | **Shipped** |
+| [usage.md](usage.md) / [usage_TR.md](usage_TR.md) | User reference: every flag, exit codes, profiles, backups, reports, CVE scanning | **Shipped** |
 | [architecture.md](architecture.md) | The big picture: components, security layers, data flows, golden-image workflow | **Shipped**; planned parts are marked 🔜 |
+| [test-results.md](test-results.md) / [test-results_TR.md](test-results_TR.md) | Scores, CVE and dead-man results on real VMs, and what is untested | **Shipped** |
 | [script-internals.md](script-internals.md) | How `linuxharden.sh` works inside: pipeline, mode flows, backup/revert contract, profiles | **Shipped** |
 
 Conventions used throughout:

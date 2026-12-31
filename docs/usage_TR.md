@@ -409,6 +409,7 @@ altına yedek alır:
 │   ├── configs.tar.gz          # Yedeklenen tüm config dizinleri
 │   ├── absent_paths.txt        # O an var olmayan config yolları
 │   ├── password_aging.txt      # Hesap başına parola yaşı (hash yok)
+│   ├── account_perms.txt      # /etc/passwd, shadow, group izin ve sahipliği (içeriği değil)
 │   ├── perms.jsonl             # Log, boot, ev dizini nokta dosyaları ve bazı /etc izinleri
 │   ├── services_enabled.txt    # Yedek anındaki enabled servisler
 │   ├── services_enabled_after.txt  # …ve remediation'dan hemen sonra
@@ -559,6 +560,8 @@ diğer sistemlerde yalnız timer'ın başlattığı çalışmanın tarihi yazıl
   çekirdekten eskisiyle çalışmaya devam ediyorsa `--fix-cve` bunu açıkça söyler —
   reboot edilene dek kutu açık kalır ve `--scan-cve` o CVE'leri raporlamayı
   sürdürür. Bu bayat sonuç değil, doğru sonuçtur.
+- openSUSE Leap'te özet advisory sayısı göstermez: SUSE feed'inde her CVE için ayrı kayıt var, kaç
+  güncellemenin bunları düzelttiği yazmıyor.
 - Feed 24 saat önbelleklenir; yeniden indirmek için **`--refresh-feed`** ver.
   Satıcılar her gün advisory yayımladığı için cache'li feed bir gün geride kalabilir.
 - **`--fail-on <critical|high|medium|low>`**, bekleyen bir CVE en az bu severity'deyse
@@ -610,38 +613,5 @@ sudo ./linuxharden.sh --auto-updates off     # "on"un kurduğunu kaldırır
 
 ## Test Sonuçları
 
-Gerçek makinelerde uçtan uca çalıştırmalar (scan → apply → unapply → CVE taraması):
-
-### Ubuntu 24.04.4 LTS
-- Kernel `6.8.0-generic` · oscap 1.3.9 · profil `cis_level2_server` / `cis_level1_server`
-- **`--scan` (baseline, Level 2):** %65.2 — 242 pass / 129 fail
-- **`--apply --level 1`:** %68.5 → **%93.7** (+25.2)
-- **`--unapply`:** config'i tam geri yükler + kaldırılan paketleri yeniden kurar
-- **`--scan-cve`** (Canonical USN OVAL): tam yamalı kutuda 0 CVE (`apt` ile uyumlu).
-  Tespit doğrulaması: `curl` eski sürüme düşürüldü → **8 advisory / 27 CVE** yakalandı;
-  **`--fix-cve`** yamaladı → tekrar 0.
-- **v1.2.0 (Lynis) doğrulama turu:**
-  - **`--install`** tek seferde OpenSCAP + SSG + **Lynis** kurdu
-  - **`--scan` (birleşik):** tek çalıştırmada compliance %65.5 + Lynis sıkılaştırma
-    endeksi **58/100** + 340 bilinen CVE; `--min-score 99` üç katmanı da
-    çalıştırdıktan sonra exit 2 verdi (gate en sonda uygulanır)
-  - **`--apply --level 1 --deadman 15`:** %68.5 → **%93.4**; `--confirm` timer'ı
-    iptal etti; `--unapply` → %67.0
-  - Bayat rapor koruması: lynis bozukken `--scan-lynis` eski endeksi basmak
-    yerine sesli şekilde hata verdi (exit 1)
-
-### Rocky Linux 9.8 (Blue Onyx)
-- Kernel `5.14.0-687.10.1.el9_8` · oscap 1.3.13 · profil `cis` / `cis_server_l1`
-- **`--scan` (baseline, Level 2):** %47.4 — 191 failing kural
-- **`--apply --level 1`:** %58.7 → **%98.1** (+39.4)
-- **`--scan-cve`** (native `dnf updateinfo` errata): **39 CVE / 7 advisory**
-  (34 Important · 5 Moderate) — RHEL klonlarında OVAL kullanılmaz (aşırı raporlar).
-- **v1.2.0 (Lynis) doğrulama turu:**
-  - **EPEL'siz `--install`:** zarif düşüş — uyarı + EPEL ipucu, **exit 0**
-    (compliance/CVE özellikleri etkilenmez); `epel-release` sonrası
-    `--install-lynis` Lynis 3.1.7'yi kurdu
-  - **`--scan` (birleşik):** tek çalıştırmada compliance %47.1 + Lynis
-    sıkılaştırma endeksi **66/100** + native `dnf updateinfo` ile CVE'ler
-
-> Sayılar makinenin ne kadar güncel olduğuna göre değişir; CVE sayıları tarama
-> anındaki bekleyen satıcı güvenlik advisory'lerini yansıtır.
+Gerçek VM'de denenen her dağıtımın `--apply` ve `--unapply` öncesi ve sonrası puanları, CVE ve dead-man
+sonuçları ve denenmeyenler: [test-results_TR.md](test-results_TR.md).

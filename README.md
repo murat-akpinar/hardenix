@@ -96,6 +96,26 @@ Details: [What each layer does](docs/usage.md#what-each-layer-does) · [Backup &
 Level 1 suits most servers; level 2 is for regulated environments and may restrict
 some functionality ([comparison](docs/usage.md#hardening-levels)).
 
+## Test results
+
+Compliance score at level 2, before and after `--apply`, on real virtual machines:
+
+| Distribution | Before (%) | After (%) |
+|--------------|------------|-----------|
+| Ubuntu 22.04 | 64.8 | **96.8** |
+| Ubuntu 24.04 | 64.3 | **97.3** |
+| Debian 12 | 47.1 | **93.4** |
+| Debian 13 | 63.7 | **97.0** |
+| Rocky Linux 8 / 9 / 10 | 49.7 / 46.0 / 46.2 | **97.0 / 97.3 / 96.8** |
+| AlmaLinux 8 / 9 / 10 | 49.9 / 46.6 / 47.1 | **97.0 / 97.0 / 97.3** |
+| Amazon Linux 2023 | 46.8 | **95.6** |
+| Fedora 45 | 9.6 | **87.7** |
+| openSUSE Leap 16.0 / 16.1 | 37.9 / 37.9 | **70.1 / 69.6** |
+
+In a full cycle the machine is hardened, rebooted, hardened again, reverted and rebooted, and its files are
+compared with the original. RHEL and Arch Linux have not been tested on a real machine.
+Level 1, STIG, CVE and dead-man results: **[docs/test-results.md](docs/test-results.md)**
+
 ## Safe remote hardening (dead-man switch)
 
 When hardening a box you reach over SSH, arm the dead-man switch so it reverts
@@ -135,7 +155,7 @@ sudo ./linuxharden.sh --scan-cve --fail-on high
 | Report files, history, scheduled scans | [Reports](docs/usage.md#reports) |
 | CVE feeds, `--fix-cve`, `--fail-on` rules | [CVE scanning](docs/usage.md#cve--vulnerability-scanning) |
 | Profile format, exclusions, hooks | [Profile YAML](docs/usage.md#profile-yaml-format) |
-| Results on real machines | [Test results](docs/usage.md#test-results) |
+| Results on real machines | [docs/test-results.md](docs/test-results.md) |
 | How the script works inside | [docs/](docs/README.md) |
 
 ## Warnings
