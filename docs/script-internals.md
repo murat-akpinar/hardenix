@@ -474,7 +474,9 @@ All three install flags dispatch to `run_install_deps(component)` with
 package manager, enables Ubuntu `universe` if needed, installs `openscap` + the
 distro's SSG package (where repos ship no/old content, e.g. Ubuntu 24.04,
 `install_ssg_from_github()` fetches the SCAP datastream from the ComplianceAsCode
-releases), then installs Lynis. `--install-openscap` runs only the OpenSCAP/SSG
+releases), then installs Lynis. Rocky 8/9/10 and AlmaLinux 8/10 content is only in
+the distro package, so there it stops before the download and names the `dnf`
+command that restores the file. `--install-openscap` runs only the OpenSCAP/SSG
 half; `--install-lynis` runs only the Lynis half.
 
 Lynis installation itself is `install_lynis_pkg(strict)`: `strict=true` (only via

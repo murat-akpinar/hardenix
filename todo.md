@@ -415,16 +415,11 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
 - [x] **`--unapply` silinen paketin değiştirilmiş ayarını kaybediyordu** ✅ v1.25.1 — yedek listesinde olmayan config, rpm'in bıraktığı
       `.rpmsave`'de kalıyordu: STIG `tuned`'u silince seçili tuned profili gidiyordu → `restore_rpmsave()` (dnf, zypper). Alma 9 VM:
       tuned profili (STIG) ve elle değiştirilmiş vsftpd/squid ayarı (L2) birebir döndü. zypper'da denenmedi.
-- [ ] **Profil ID'lerini datastream'e karşı önceden doğrula.** Çalışma anında
-      `validate_profile()` (`oscap info --profiles`) yanlış ID'yi yakalayıp exit 1
-      veriyor — ama yine ancak hedef makinede. Eksik olan: SSG sürüm yükseltmesinde
-      (bkz. `34566d1`) profil ID'lerini makinesiz kontrol eden bir script/CI adımı.
-      **Script hazır:** `python3 -I scripts/check-profiles.py <ssg-*-ds.xml dizini>`; dizin, release
-      zip'i `.sha512` ile doğrulanıp açılarak elde edilir. Eksik profil ID'si ya da datastream → exit 1,
-      bilinmeyen hariç kural → uyarı. SSG 0.1.83 (2026-12-30): Alma 9, RHEL 9, Debian 12, Fedora,
-      Ubuntu 22.04/24.04 ve Leap 16 temiz; Arch'ta datastream yok. **Kalan:** Rocky 9
-      (`ssg-rl9-ds.xml` yalnız Rocky paketinde; dosya dizine konursa o da denetlenir). CI'a bağlanmadı:
-      her push'ta büyük indirme ister.
+- [x] **Profil ID'lerini datastream'e karşı önceden doğrula** ✅ (2026-12-31) — `python3 -I scripts/check-profiles.py <ssg-*-ds.xml dizini>`,
+      yaklaşık 5 sn. Eksik profil ID'si ya da datastream → exit 1, bilinmeyen hariç kural → uyarı. Dizin: release zip'i (`.sha512` ile
+      doğrulanıp açılır) + yalnız dağıtım paketinde olan Rocky 8/9/10 ve Alma 8/10 dosyaları (konteynerde `dnf install scap-security-guide`).
+      SSG 0.1.83 (Alma 10 paketi 0.1.82): 17 profil temiz, 0 uyarı; Arch'ta datastream yok. Bozuk ID'li kopya exit 1 verdi.
+      SSG sürümü yükseltilirken elle çalıştırılır: CI yok, indirme büyük.
 - [x] **STIG profili desteği** ✅ v1.22.0 — `--level stig`: Ubuntu 22.04/24.04, RHEL/Rocky/Alma 9. Diğerlerinde
       başka profile düşmez, exit 1. Leap'e eklenmedi (profili yok). FIPS kripto politikası ed25519
       anahtarını reddediyor, Rocky VM'de SSH kapandı → `protect_ssh_keys()`: RSA/ECDSA anahtarlı yönetici yoksa kural
@@ -472,8 +467,10 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       Denenmedi: Leap 16.0'da apply (konteynerde kurulum ve CVE taraması yapıldı), USB'li fiziksel makine.
 - [ ] **Leap 16 için SSG'ye bildirilecek hatalar:** `require_singleuser_auth` tırnak hatası, `sudoers_validate_passwd`'ın
       `/usr/etc/sudoers`'ı yok sayması, `ssh-keysign` yolu. Düzelince profildeki hariç tutmalar kalkar.
-- [ ] **Rocky'de GitHub'dan SSG indirme yolu çalışamaz:** upstream zip'te `ssg-rl9-ds.xml` yok
-      (0.1.83'te kontrol edildi), o dosya yalnız Rocky paketinde. AlmaLinux'unki var.
+- [x] **Rocky'de GitHub'dan SSG indirme yolu çalışamazdı** ✅ v1.25.3 — Rocky 8/9/10 ve Alma 8/10 dosyası upstream zip'te yok;
+      araç 200 MB indirip "arşivde yok" diyordu. Artık indirmeden duruyor ve `dnf reinstall` komutunu yazıyor; tarama da kurulu pakette
+      işe yaramayan `install` yerine bunu öneriyor (zypper'da `install --force`). Konteyner, dosya silinmişken: Rocky 9 30 sn → 2 sn,
+      Alma 8 aynı hata, Alma 9 hâlâ GitHub'dan kuruyor; Leap 16.0'da önerilen komut dosyayı geri getirdi. Denenmedi: Rocky 8 ve 10, Alma 10 (aynı kod).
 - [x] **dnf: dağıtım dışı paket uyarısı** ✅ v1.21.0 — `third_party_packages_rpm()`, repo ID'si yerine RPM `Vendor`
       alanına bakıyor. EPEL uyarılmıyor: deposunda 288 güvenlik duyurusu var, Docker'ınki boş (2026-12-31).
       VM: Rocky 9'da `--scan-cve` ve `--scan` 3 Docker paketini yazdı, EPEL'den `htop`'u yazmadı, Docker silinince

@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.25.2"
+readonly SCRIPT_VERSION="1.25.3"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -710,6 +710,12 @@ check_dependencies() {
             echo -e "  into ${BOLD}$(dirname "$XML_PATH")/${NC} for you."
             echo ""
             echo -e "  Manual alternative: ${BOLD}https://github.com/ComplianceAsCode/content/releases${NC}"
+        elif [[ "$PKG_MANAGER" == @(dnf|zypper) ]] && rpm -q "$SSG_PKG" &>/dev/null; then
+            # "install" does nothing for a package that is already there.
+            echo -e "  ${SSG_PKG} is installed but the file is missing."
+            local again="reinstall"
+            if [[ "$PKG_MANAGER" == zypper ]]; then again="install --force"; fi
+            echo -e "  Fix it with: ${BOLD}${PKG_MANAGER} ${again} ${SSG_PKG}${NC}"
         else
             echo -e "  Install: ${BOLD}${PKG_MANAGER} install ${SSG_PKG}${NC}"
             if [[ "$PKG_MANAGER" == "apt-get" ]]; then
@@ -2411,6 +2417,13 @@ PY
 
 install_ssg_from_github() {
     local xml_filename; xml_filename=$(basename "$XML_PATH")
+    # Never in the upstream release; same list as DISTRO_ONLY in scripts/check-profiles.py.
+    if [[ "$xml_filename" =~ ^ssg-(rl[0-9]+|almalinux(8|10))-ds\.xml$ ]]; then
+        log_error "${xml_filename} comes only with the distro package, not with the GitHub release."
+        echo -e "  Restore it   : ${BOLD}${PKG_MANAGER} reinstall ${SSG_PKG}${NC}"
+        echo -e "  Or update it : ${BOLD}${PKG_MANAGER} upgrade ${SSG_PKG}${NC}"
+        exit 1
+    fi
     local dest_dir; dest_dir=$(dirname "$XML_PATH")
     local ssg_ver="$SSG_FALLBACK_VER"
 
