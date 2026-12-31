@@ -113,6 +113,23 @@ sudo ./linuxharden.sh --apply --level 2    # strict (default)
 > `--level` is the single way to choose the baseline; when omitted it defaults to level 2 (strict).
 > Running `--apply` with no level defaults to Level 2 (strict).
 
+### Only the high-severity rules
+
+`--only-severity high` is a first step for a machine where the full baseline is too risky:
+
+```bash
+sudo ./linuxharden.sh --dry-run --only-severity high   # what would change?
+sudo ./linuxharden.sh --apply --only-severity high
+sudo ./linuxharden.sh --unapply                        # reverts it like any other apply
+```
+
+- It applies only the rules of the chosen `--level` that SCAP marks `high`: 16 of 510 on Ubuntu 24.04
+  and 19 of 401 on Rocky 9 at level 2. The run prints how many rules it leaves out, by severity.
+- The scores of that run cover only those rules. `--scan` still measures the whole baseline.
+- A `high` rule can need a lower one. On the RHEL family, `no_empty_passwords` stays failed until
+  authselect manages PAM, which a `medium` rule sets up. The run lists such rules as failing.
+- It works with `--apply` and `--dry-run` only, not on Arch.
+
 ### DISA STIG
 
 `--level stig` selects the DISA STIG baseline on Ubuntu 22.04/24.04 and RHEL/Rocky/AlmaLinux 8, 9 and 10.
@@ -222,6 +239,7 @@ the fold.
 | `--last` | Reprints the last scan's box from disk — no scan is run |
 | `--diff` | Lists which rules the apply behind the `latest` backup fixed (fail → pass) and broke (pass → fail), from its before/after scans — no scan is run |
 | `--level <1\|2\|stig>` | Hardening level: `1` = CIS Level 1 (basic), `2` = CIS Level 2 (strict, default), `stig` = [DISA STIG](#disa-stig) |
+| `--only-severity high` | With `--apply` or `--dry-run`: only the [high-severity rules](#only-the-high-severity-rules) of the level |
 | `--dry-run` | Shows what `--apply` would change, grouped by severity — changes nothing. With any other mode it is an error, nothing runs |
 | `--yes` | Assumes yes for every prompt (non-interactive / CI) |
 | `--deadman <min>` | With `--apply`: auto-revert after `<min>` minutes unless `--confirm` |

@@ -111,6 +111,24 @@ sudo ./linuxharden.sh --apply --level 2    # sıkı (varsayılan)
 
 > `--level`, baseline'ı seçmenin tek yoludur; belirtilmezse Level 2 (sıkı) varsayılır.
 
+### Yalnız yüksek severity'li kurallar
+
+`--only-severity high`, tam profilin fazla riskli olduğu makineler için ilk adımdır:
+
+```bash
+sudo ./linuxharden.sh --dry-run --only-severity high   # ne değişecek?
+sudo ./linuxharden.sh --apply --only-severity high
+sudo ./linuxharden.sh --unapply                        # diğer apply'lar gibi geri alır
+```
+
+- Seçilen `--level`'ın yalnız SCAP'in `high` dediği kurallarını uygular: level 2'de Ubuntu 24.04'te
+  510 kuralın 16'sı, Rocky 9'da 401 kuralın 19'u. Dışarıda kalan kural sayısı severity'ye göre yazılır.
+- O çalıştırmanın skorları yalnız bu kuralları kapsar. `--scan` yine profilin tamamını ölçer.
+- `high` bir kural daha düşük bir kurala bağlı olabilir. RHEL ailesinde `no_empty_passwords`, PAM'i
+  authselect yönetene kadar başarısız kalır; onu bir `medium` kural ayarlar. Böyle kurallar listede
+  başarısız görünür.
+- Yalnız `--apply` ve `--dry-run` ile çalışır, Arch'ta yoktur.
+
 ### DISA STIG
 
 `--level stig`, Ubuntu 22.04/24.04 ve RHEL/Rocky/AlmaLinux 8, 9 ve 10'da DISA STIG profilini seçer.
@@ -220,6 +238,7 @@ pipeline için bkz. [Otomasyon / CI](../README_TR.md#otomasyon--ci).
 | `--last` | Son taramanın kutusunu diskten tekrar basar — tarama yapmaz |
 | `--diff` | `latest` yedeğini alan apply'ın hangi kuralları düzelttiğini (fail → pass) ve bozduğunu (pass → fail) önceki/sonraki taramalarından listeler — tarama yapmaz |
 | `--level <1\|2\|stig>` | Sıkılaştırma seviyesi: `1` = CIS Level 1 (temel), `2` = CIS Level 2 (sıkı, varsayılan), `stig` = [DISA STIG](#disa-stig) |
+| `--only-severity high` | `--apply` ya da `--dry-run` ile: seviyenin yalnız [yüksek severity'li kuralları](#yalnız-yüksek-severityli-kurallar) |
 | `--dry-run` | `--apply`'ın neyi değiştireceğini severity'ye göre gösterir — hiçbir şey değiştirmez. Başka bir modla hata verir, hiçbir şey çalışmaz |
 | `--yes` | Her prompta evet varsayar (etkileşimsiz / CI) |
 | `--deadman <dk>` | `--apply` ile: `<dk>` dakika sonra `--confirm` yoksa otomatik geri al |

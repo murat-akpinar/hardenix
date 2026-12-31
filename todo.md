@@ -401,8 +401,13 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       gerçek reboot, `services` uyarısı (yalnız sahte exit 1), çalışmış bir timer'ın tarihi.
 - [x] **dnf4: `kernel` paketi yoksa `--fix-cve` hep reboot istiyor.** `rpm -q kernel` "not installed"
       yazısını stdout'a basıyor, sürüm sanılıyor (Rocky 9.9 konteynerinde görüldü). ✅ v1.18.0: dnf4 de `kernel-core`'a bakıyor (yalnız kod; konteynerde yeniden denenmedi).
-- [ ] **`--only-severity high` ile seçici remediation.** Tam apply'ın riskini göze
-      alamayan makineler için giriş yolu.
+- [x] **`--only-severity high` ile seçici remediation.** Tam apply'ın riskini göze
+      alamayan makineler için giriş yolu. ✅ v1.26.0 — L2'de `high` kurallar, önce → sonra: Ubuntu 24.04 (16/510) %71.4 → %85.7,
+      Debian 13 (18/544) %75.0 → %87.5, Rocky 9 (19/401) %81.2 → %87.5, Leap 16.1 (31/517) %50.0 → %66.7. Dördünde de dry-run ve
+      ikinci apply bir şey değiştirmedi, unapply `/etc`'yi, servisleri ve paketleri birebir geri getirdi.
+      Bilinen sınır: Rocky'de `no_empty_passwords`, `medium` olan authselect kuralı olmadan düzelmiyor.
+- [x] **Tailoring yazılamazsa apply orijinal profille sürüyordu** ✅ v1.26.0 — hariç tutulan kurallar, sudo ve SSH kilitlenmesini
+      önleyenler dahil, uygulanırdı. Artık hata verip duruyor. İki kez yazılmış hariç kuralı da oscap'i durduruyordu; tekrarlar siliniyor.
 
 ### P1 — Distro & profil kapsamı
 

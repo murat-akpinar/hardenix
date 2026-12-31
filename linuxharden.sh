@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.25.5"
+readonly SCRIPT_VERSION="1.26.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -67,6 +67,7 @@ readonly SCAN_STAMP="/var/lib/systemd/timers/stamp-hardenix-scan.timer"
 # Default: level 2 (strict). --level 1 switches to the basic baseline, stig to DISA STIG.
 ENV_PROFILE="production"
 SEC_LEVEL="2" SEC_LEVEL_LABEL="CIS Level 2 (strict)"
+ONLY_SEVERITY=""         # --only-severity: apply only the rules of this severity
 
 # Populated by parse_conf
 # Extra dnf options for every security query and upgrade (see detect_distro).
@@ -256,6 +257,7 @@ usage_full() {
     echo ""
     echo -e "${BOLD}Options${NC}"
     echo "  --level <1|2|stig>   Hardening level: 1 = basic, 2 = strict (default), stig"
+    echo "  --only-severity high With --apply or --dry-run: only the high-severity rules"
     echo "  --dry-run            Show what --apply would change, change nothing"
     echo "  --yes                Assume yes for every prompt (CI / unattended)"
     echo "  --deadman <min>      Auto-revert after <min> minutes unless --confirm arrives"
@@ -404,6 +406,7 @@ parse_args() {
             --min-score) require_val "$1" "${2:-}"; MIN_SCORE="$2"; shift ;;
             --fail-on)   require_val "$1" "${2:-}"; FAIL_ON="$2"; shift ;;
             --level)     require_val "$1" "${2:-}"; SEC_LEVEL="$2"; shift ;;
+            --only-severity) require_val "$1" "${2:-}"; ONLY_SEVERITY="$2"; shift ;;
             --format)    require_val "$1" "${2:-}"; REPORT_FORMAT="$2"; shift ;;
             --conf)      require_val "$1" "${2:-}"; LOCAL_CONF="$2"; shift ;;
             --version)   echo "$SCRIPT_VERSION"; exit 0 ;;
@@ -445,6 +448,15 @@ parse_args() {
         esac
         if [[ "$MODE" != "scan" && "$MODE" != "scan_cve" && "$MODE" != "schedule" ]]; then
             log_error "--fail-on only applies to --scan, --scan-cve and --schedule."; exit 1
+        fi
+    fi
+
+    if [[ -n "$ONLY_SEVERITY" ]]; then
+        if [[ "$ONLY_SEVERITY" != high ]]; then
+            log_error "Invalid --only-severity: $ONLY_SEVERITY (use: high)"; exit 1
+        fi
+        if [[ "$MODE" != "apply" ]]; then
+            log_error "--only-severity only applies to --apply and --dry-run."; exit 1
         fi
     fi
 
@@ -1116,6 +1128,51 @@ validate_profile() {
     fi
 }
 
+# --only-severity: exclude every other rule the profile selects. Goes through
+# EXCLUSION_RULES, so the lockout checks know which rules will not run.
+limit_severity() {
+    [[ -n "$ONLY_SEVERITY" ]] || return 0
+    local out summary rules
+    if ! out=$(python3 - "$XML_PATH" "$PROFILE_ID" "$ONLY_SEVERITY" <<'PYEOF'
+import re, sys
+from collections import Counter
+import xml.etree.ElementTree as ET
+NS = '{http://checklists.nist.gov/xccdf/1.2}'
+xml_path, profile_id, want = sys.argv[1:]
+root = ET.parse(xml_path).getroot()
+profiles = {p.get('id'): p for p in root.iter(NS + 'Profile')}
+chain, pid = [], profile_id
+while pid and pid not in chain:
+    chain.append(pid)
+    pid = profiles[pid].get('extends')
+selected = {}
+for pid in reversed(chain):
+    for s in profiles[pid].iter(NS + 'select'):
+        selected[s.get('idref')] = s.get('selected') in ('true', '1')
+keep, drop = 0, {}
+for rule in root.iter(NS + 'Rule'):
+    rid = rule.get('id')
+    if selected.get(rid, rule.get('selected', 'true') in ('true', '1')):
+        sev = rule.get('severity', 'unknown')
+        if sev == want: keep += 1
+        else: drop[rid] = re.sub(r'[^ -~]', '?', sev)
+if not keep:
+    sys.exit(f'the profile has no rule of severity "{want}"')
+left = ', '.join(f'{n} {sev}' for sev, n in Counter(drop.values()).most_common())
+print(' '.join(drop))
+print(f'{keep} of {keep + len(drop)} rules; left out: {left or "none"}')
+PYEOF
+    ); then
+        log_error "--only-severity ${ONLY_SEVERITY}: could not select the rules — nothing was changed."
+        exit 1
+    fi
+    rules=${out%%$'\n'*} summary=${out#*$'\n'}
+    EXCLUSION_RULES="${EXCLUSION_RULES:+$EXCLUSION_RULES }${rules}"
+    SEC_LEVEL_LABEL="${SEC_LEVEL_LABEL}, ${ONLY_SEVERITY} severity only"
+    log_info "Only ${ONLY_SEVERITY} severity: ${summary}"
+    log_warn "The scores below cover only these rules. --scan still measures the whole baseline."
+}
+
 # ── Tailoring File ────────────────────────────────────────────────────────────
 
 setup_tailoring() {
@@ -1123,13 +1180,17 @@ setup_tailoring() {
     TAILORING_FILE=""
 
     if [[ -z "$EXCLUSION_RULES" ]]; then return; fi
+    # oscap rejects a tailoring file that names a rule twice.
+    EXCLUSION_RULES=$(tr -s ' ' '\n' <<< "$EXCLUSION_RULES" | sort -u | paste -sd' ')
 
     # Validate excluded rule IDs against the datastream — a typo would be
     # silently ignored, so warn the user.
     if [[ -f "$XML_PATH" ]]; then
-        local unknown=()
+        local unknown=() known
+        # One pass: --only-severity excludes hundreds of rules.
+        known=$(grep -oFf <(tr -s ' ' '\n' <<< "$EXCLUSION_RULES" | sed 's/.*/id="&"/') "$XML_PATH" | sort -u || true)
         for rule in $EXCLUSION_RULES; do
-            grep -q "id=\"${rule}\"" "$XML_PATH" 2>/dev/null || unknown+=("$rule")
+            [[ "$known" == *"id=\"${rule}\""* ]] || unknown+=("$rule")
         done
         if [[ ${#unknown[@]} -gt 0 ]]; then
             log_warn "${#unknown[@]} exclusion rule(s) not found in the datastream (will be ignored):"
@@ -1143,7 +1204,7 @@ setup_tailoring() {
     ensure_tmpdir
     local tfile="${TMP_DIR}/tailoring.xml"
 
-    python3 - "$XML_PATH" "$PROFILE_ID" "$EXCLUSION_RULES" "$tfile" "$tailored_id" <<'PYEOF' && {
+    if ! python3 - "$XML_PATH" "$PROFILE_ID" "$EXCLUSION_RULES" "$tfile" "$tailored_id" <<'PYEOF'
 import sys
 from datetime import datetime, timezone
 
@@ -1175,11 +1236,15 @@ xml = f'''<?xml version="1.0" encoding="UTF-8"?>
 with open(out_file, 'w') as f:
     f.write(xml)
 PYEOF
-        TAILORING_FILE="$tfile"
-        ACTIVE_PROFILE_ID="$tailored_id"
-        local count; count=$(echo "$EXCLUSION_RULES" | wc -w)
-        log_info "Tailoring: ${count} rule(s) excluded"
-    } || log_warn "Tailoring generation failed — using original profile"
+    then
+        # The original profile would apply the rules excluded to prevent a lockout.
+        log_error "Could not write the tailoring file, so the excluded rules would run — nothing was changed."
+        exit 1
+    fi
+    TAILORING_FILE="$tfile"
+    ACTIVE_PROFILE_ID="$tailored_id"
+    local count; count=$(echo "$EXCLUSION_RULES" | wc -w)
+    log_info "Tailoring: ${count} rule(s) excluded"
 }
 
 # oscap with a watchdog. OpenSCAP 1.3.9 can deadlock in its probe layer and
@@ -5044,6 +5109,11 @@ main() {
         exit 1
     fi
 
+    if [[ -n "$ONLY_SEVERITY" && "$ARCH_FALLBACK" == "true" ]]; then
+        log_error "--only-severity is not supported on Arch (no SCAP rules)."
+        exit 1
+    fi
+
     # CVE scan needs only oscap + the OVAL feed — skip the XCCDF/profile prep.
     # Arch fallback modes skip it entirely: they have no SCAP datastream, and
     # check_dependencies would abort on the profile's empty xml_path.
@@ -5058,7 +5128,7 @@ main() {
         fi
         check_dependencies
         validate_profile
-        if [[ "$MODE" == "apply" ]]; then protect_sudo; protect_ssh_keys; fi
+        if [[ "$MODE" == "apply" ]]; then limit_severity; protect_sudo; protect_ssh_keys; fi
         setup_tailoring
     fi
 
