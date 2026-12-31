@@ -150,6 +150,8 @@ Compare each profile's SSG fixes with its backup list and add what was missing, 
 - *(scan-cve)* Keep --fix-cve alive when more than 40 packages are pending ([03cd087](https://github.com/murat-akpinar/hardenix/commit/03cd08712fff1778ca6e3c384ebc10a04e52045e))
 - *(apply)* Install audit-rules so the audit rules apply on AlmaLinux 10 ([8d9e5c7](https://github.com/murat-akpinar/hardenix/commit/8d9e5c72c6c84f90f690d1bf61bb27d1187dfeaf))
 - *(unapply)* Never restore the SELinux policy store, which froze Fedora at boot ([7b97be2](https://github.com/murat-akpinar/hardenix/commit/7b97be2fbde5ee39db12c2d9a8f905f622543121))
+- *(unapply)* Restore the mode and owner of /etc/shadow on openSUSE Leap ([3eac063](https://github.com/murat-akpinar/hardenix/commit/3eac0638690cd582875cf7f197dabb5e585954ab))
+- *(scan-cve)* Count only real advisories on Debian and openSUSE Leap ([872ed06](https://github.com/murat-akpinar/hardenix/commit/872ed06e6a685749137f2f9a0ff9ae46581fe7e6))
 
 ### 📚 Documentation
 
@@ -182,6 +184,7 @@ The exit-code contract shipped in v1.2.1 — both READMEs and script-internals c
 - Move scan notifications to the end of the backlog ([881b9ef](https://github.com/murat-akpinar/hardenix/commit/881b9ef23768bb245ec28535535b2aa3c83cb74a))
 - *(profiles)* Record Ubuntu 22.04 as verified at every level ([4b83ac1](https://github.com/murat-akpinar/hardenix/commit/4b83ac130f95d73cc80f328aff811ec80dff7db9))
 - Drop the web UI plan, the script stays on each machine ([274600c](https://github.com/murat-akpinar/hardenix/commit/274600c47b76d81e616d5ae07e29c595f1873a4d))
+- Add a test results page and link it from the READMEs ([42f7120](https://github.com/murat-akpinar/hardenix/commit/42f7120122705237b59f7897117473fad01b223e))
 
 ### 🎨 Styling
 
