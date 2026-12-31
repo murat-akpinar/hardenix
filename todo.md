@@ -476,9 +476,15 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       VM: Rocky 9'da `--scan-cve` ve `--scan` 3 Docker paketini yazdı, EPEL'den `htop`'u yazmadı, Docker silinince
       uyarı yok; Ubuntu 24.04'te yerel `.deb` uyarısı duruyor. Alma 9, Fedora 43, UBI 9 konteynerinde yalnız
       fonksiyon denendi, yanlış uyarı yok. Bilinen sınır: EPEL deposu kapatılırsa ondan kalan paketler uyarılmaz.
-- [ ] **dnf-automatic yolunu gerçek kutuda doğrula.** `report_auto_updates()`'in dnf
-      dalı yalnız stub'la test edildi; Rocky 9.9 VM'de (temiz: "off") doğrulandı,
-      "enabled"/"bayat" dalları denenmedi.
+- [x] **dnf-automatic yolunu gerçek kutuda doğrula** ✅ v1.25.4 — Rocky 8/9/10 VM'de kapalı, yalnız indirme, hiç çalışmamış,
+      çalışmış ve bayat (12 gün) dalları denendi. Üç hata çıktı: çalışma hata verse de "on" yazıyordu (`LastTriggerUSec` başlangıçtır),
+      durdurulmuş timer "on" görünüyordu, dnf4'te `apply_updates = on` kapalı sayılıyordu. dnf5 dalı Fedora 43 konteynerinde
+      sahte `systemctl` ile denendi. Bilinen sınır: "failed" durumu yeniden başlatınca silinir, sonraki çalışmaya kadar görünmez.
+      systemd damgayı timer ilk açılınca oluşturur: ilk çalışmadan önce yeniden başlayan makinede açılış günü "last run" görünür (Rocky 9'da görüldü).
+- [ ] **apt: başarısız unattended-upgrades "on" görünüyor.** `unattended-upgrade` paket kurulumu başarısız olsa da
+      `unattended-upgrades-stamp`'i yazıyor (Ubuntu 24.04 kodu: `success=False`, `update_stamp=True`), `apt.systemd.daily` da hatayı
+      yutuyor, servis "failed" olmuyor. Yalnız başarıda yazılan damga: `/var/lib/apt/periodic/upgrade-stamp`; elle çalıştırma onu
+      güncellemez. Kod okunarak bulundu, VM'de denenmedi.
 
 ### P2 — Kalite / CI
 

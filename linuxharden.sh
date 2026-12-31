@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.25.3"
+readonly SCRIPT_VERSION="1.25.4"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -3402,7 +3402,7 @@ run_scan_cve() {
 # in config is not enough: a box can be set up for unattended-upgrades and not
 # have applied anything for months (seen on a live server: stamp 199 days old).
 report_auto_updates() {
-    local on=false last=0 lists=-1 what=""
+    local on=false last=0 lists=-1 what="" broken=""
     case "$PKG_MANAGER" in
         apt-get)
             what="unattended-upgrades"
@@ -3420,24 +3420,29 @@ report_auto_updates() {
             ;;
         dnf|yum)
             what="dnf-automatic"
-            local t ts timers=(dnf-automatic-install.timer dnf-automatic.timer)
-            # There dnf-automatic.timer is an alias: "is-enabled" is always true.
-            is_dnf5 "$PKG_MANAGER" && timers=(dnf5-automatic.timer) || true
+            local t ts apply timers=(dnf-automatic-install.timer dnf-automatic.timer)
+            local confs=(/etc/dnf/automatic.conf)
+            if is_dnf5 "$PKG_MANAGER"; then
+                # There dnf-automatic.timer is an alias: "is-enabled" is always true.
+                timers=(dnf5-automatic.timer)
+                # dnf5 merges these files, the last setting wins (5.4 adds conf.d).
+                confs=(/etc/dnf/dnf5-plugins/automatic.conf /etc/dnf/automatic.conf /etc/dnf/automatic.conf.d/*.conf)
+            fi
             for t in "${timers[@]}"; do
                 systemctl is-enabled -q "$t" 2>/dev/null || continue
                 on=true; what="$t"
-                # The plain timer only downloads unless automatic.conf says apply.
-                if is_dnf5 "$PKG_MANAGER"; then
-                    # dnf5 merges these files, the last setting wins (5.4 adds conf.d).
-                    local apply
-                    apply=$(sed -n 's/^apply_updates\s*=\s*//p' /etc/dnf/dnf5-plugins/automatic.conf \
-                            /etc/dnf/automatic.conf /etc/dnf/automatic.conf.d/*.conf 2>/dev/null | tail -1) || true
+                # Only the -install timer applies updates whatever automatic.conf says.
+                if [[ "$t" != dnf-automatic-install.timer ]]; then
+                    apply=$(sed -n 's/^apply_updates\s*=\s*//p' "${confs[@]}" 2>/dev/null | tail -1) || true
                     if [[ ! "${apply,,}" =~ ^(yes|true|1|on)[[:space:]]*$ ]]; then
-                        on=false; what="$t downloads only, apply_updates = no"
+                        on=false; what="$t downloads only, apply_updates = ${apply:-no}"
                     fi
-                elif [[ "$t" == dnf-automatic.timer ]] \
-                   && ! grep -qiE '^\s*apply_updates\s*=\s*(yes|true|1)\s*$' /etc/dnf/automatic.conf 2>/dev/null; then
-                    on=false; what="$t downloads only, apply_updates = no"
+                fi
+                # LastTriggerUSec is a start, not a success. A reboot clears "failed".
+                if systemctl is-failed -q "${t%.timer}.service" 2>/dev/null; then
+                    broken="the last run failed; see: journalctl -u ${t%.timer}.service"
+                elif ! systemctl is-active -q "$t" 2>/dev/null; then
+                    broken="the timer is not running; start it: systemctl start $t"
                 fi
                 ts=$(systemctl show "$t" -p LastTriggerUSec --value 2>/dev/null || true)
                 [[ -n "$ts" && "$ts" != "n/a" ]] && last=$(date -d "$ts" +%s 2>/dev/null || echo 0) || true
@@ -3450,6 +3455,10 @@ report_auto_updates() {
     log_gap
     if [[ "$on" != true ]]; then
         log_warn "Automatic security updates are off (${what}) — patching relies on someone running --fix-cve."
+        return 0
+    fi
+    if [[ -n "$broken" ]]; then
+        log_warn "Automatic security updates are enabled (${what}) but ${broken}"
         return 0
     fi
     if [[ "$last" -eq 0 ]]; then

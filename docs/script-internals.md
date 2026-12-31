@@ -415,12 +415,14 @@ enabled (packages left from a disabled EPEL are not flagged). Each CVE row carri
 age (`update-success-stamp`, touched by every successful `apt-get update`): a run
 on stale lists finds nothing to install and still reports success; dnf looks for an enabled
 `dnf-automatic-install.timer` or `dnf-automatic.timer` (the latter counts only
-with `apply_updates = yes`) and dates it from `LastTriggerUSec`. On dnf5 the timer is
+with `apply_updates` set to `yes`, `true`, `on` or `1`) and dates it from `LastTriggerUSec`.
+That is a start, not a success, so a failed service (until the next reboot) and a
+stopped timer are warned about separately. On dnf5 the timer is
 `dnf5-automatic.timer` (`dnf-automatic.timer` is an alias there, which `is-enabled`
 always accepts), and `apply_updates` is the last value set in
 `/etc/dnf/dnf5-plugins/automatic.conf`, `/etc/dnf/automatic.conf`, then
-`/etc/dnf/automatic.conf.d/*.conf` (read by 5.4, not by 5.2). Off, never run,
-or last run > 7 days ago → `log_warn`. zypper: no standard mechanism, nothing
+`/etc/dnf/automatic.conf.d/*.conf` (read by 5.4, not by 5.2). Off, never run, failed,
+stopped, or last run > 7 days ago → `log_warn`. zypper: no standard mechanism, nothing
 printed.
 
 **`--fail-on <critical|high|medium|low>`** (`enforce_fail_on()`): exit 2 when a
