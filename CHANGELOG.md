@@ -110,6 +110,7 @@ Restoring /etc/pam.d alone left /var/lib/pam and the cac_* profiles behind. pam-
 - *(unapply)* Restore packaged config files of packages the apply added ([1009d93](https://github.com/murat-akpinar/hardenix/commit/1009d936bd84171f22eb4323d39bc545eed8c189))
 - *(unapply)* Restore packaged config files on dnf systems too ([f7c555c](https://github.com/murat-akpinar/hardenix/commit/f7c555c7e89d7a62f7284acc95bdd12055a92dab))
 - *(apply)* Stop rewriting inet-filter.rules when ufw is active ([b745067](https://github.com/murat-akpinar/hardenix/commit/b745067fdb7d24eb338451f0bc7d0e38bea7e0f7))
+- *(scan)* Accept spaces in --report-dir ([9534768](https://github.com/murat-akpinar/hardenix/commit/9534768cc0e0570b925011df4992d4840901e022))
 
 ### 📚 Documentation
 
