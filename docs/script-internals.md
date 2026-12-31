@@ -411,7 +411,12 @@ enabled (packages left from a disabled EPEL are not flagged). Each CVE row carri
 `report_auto_updates()` closes every `--scan-cve`: apt checks that
 `unattended-upgrades` is installed, `APT::Periodic::Unattended-Upgrade` is not
 `0` (`apt-config dump`), and dates the last run from
-`/var/lib/apt/periodic/unattended-upgrades-stamp`, then checks the package lists'
+`/var/lib/apt/periodic/unattended-upgrades-stamp`. That stamp is written after a failed
+install too, and `apt-daily-upgrade.service` never ends "failed"; `apt.systemd.daily`
+then writes `upgrade-stamp` on success only, so a missing or older `upgrade-stamp`
+means a failed run, or one started by hand (which never writes it). A run that stops
+earlier (dpkg lock, broken packages, failed download) writes neither stamp and shows up
+as old after 7 days. A stopped `apt-daily-upgrade.timer` is warned about too. Then it checks the package lists'
 age (`update-success-stamp`, touched by every successful `apt-get update`): a run
 on stale lists finds nothing to install and still reports success; dnf looks for an enabled
 `dnf-automatic-install.timer` or `dnf-automatic.timer` (the latter counts only

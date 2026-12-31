@@ -520,7 +520,8 @@ sayfası çıkar. Tarama, **otomatik güvenlik güncellemelerinin** (unattended-
 dnf-automatic) gerçekten çalışıp çalışmadığıyla biter: config'te "açık" olması
 yetmez — son çalışma 7 günden eskiyse ya da paket listeleri 7 günden uzun süredir
 yenilenmediyse uyarır (o durumda kuracak bir şey bulamaz ve yine "başarılı" biter).
-dnf-automatic'te son çalışma hata verdiyse ya da timer çalışmıyorsa da uyarır.
+Son çalışma hata verdiyse ya da timer çalışmıyorsa da uyarır. apt'de elle başlatılan
+çalışma (`unattended-upgrade`), sonraki günlük çalışmaya kadar başarısız gibi görünür.
 
 - OVAL feed'i (profildeki `scap.oval_url`) indirilir, Python ile açılır (`bzip2`/`gzip`
   binary'sine gerek yok) ve 24 saat önbelleğe alınır.

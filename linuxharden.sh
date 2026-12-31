@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.25.4"
+readonly SCRIPT_VERSION="1.25.5"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -3414,6 +3414,13 @@ report_auto_updates() {
             fi
             local stamp=/var/lib/apt/periodic/unattended-upgrades-stamp
             [[ -f "$stamp" ]] && last=$(stat -c %Y "$stamp" 2>/dev/null || echo 0) || true
+            # That one is written after a failed install too, and the service never
+            # ends "failed". apt.systemd.daily then writes upgrade-stamp on success only.
+            if [[ "$stamp" -nt /var/lib/apt/periodic/upgrade-stamp ]]; then
+                broken="the last run failed or was started by hand; see: /var/log/unattended-upgrades/unattended-upgrades.log"
+            elif [[ -d /run/systemd/system ]] && ! systemctl is-active -q apt-daily-upgrade.timer 2>/dev/null; then
+                broken="the timer is not running; start it: systemctl enable --now apt-daily-upgrade.timer"
+            fi
             # Touched by every successful `apt-get update` (15update-stamp).
             stamp=/var/lib/apt/periodic/update-success-stamp
             [[ -f "$stamp" ]] && lists=$(stat -c %Y "$stamp" 2>/dev/null || echo 0) || true

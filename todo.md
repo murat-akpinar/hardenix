@@ -481,10 +481,11 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       durdurulmuş timer "on" görünüyordu, dnf4'te `apply_updates = on` kapalı sayılıyordu. dnf5 dalı Fedora 43 konteynerinde
       sahte `systemctl` ile denendi. Bilinen sınır: "failed" durumu yeniden başlatınca silinir, sonraki çalışmaya kadar görünmez.
       systemd damgayı timer ilk açılınca oluşturur: ilk çalışmadan önce yeniden başlayan makinede açılış günü "last run" görünür (Rocky 9'da görüldü).
-- [ ] **apt: başarısız unattended-upgrades "on" görünüyor.** `unattended-upgrade` paket kurulumu başarısız olsa da
-      `unattended-upgrades-stamp`'i yazıyor (Ubuntu 24.04 kodu: `success=False`, `update_stamp=True`), `apt.systemd.daily` da hatayı
-      yutuyor, servis "failed" olmuyor. Yalnız başarıda yazılan damga: `/var/lib/apt/periodic/upgrade-stamp`; elle çalıştırma onu
-      güncellemez. Kod okunarak bulundu, VM'de denenmedi.
+- [x] **apt: başarısız unattended-upgrades "on" görünüyor.** ✅ v1.25.5 — Ubuntu 24.04 ve Debian 12 VM'de gerçek dpkg hatasıyla
+      doğrulandı: `unattended-upgrades-stamp` hatada da yazılıyor, servis "failed" olmuyor. Artık yalnız başarıda yazılan
+      `upgrade-stamp` ile karşılaştırılıyor; durdurulmuş `apt-daily-upgrade.timer` da uyarılıyor. Bilinen sınırlar: elle
+      çalıştırma `upgrade-stamp`'i yazmaz, sonraki günlük çalışmaya kadar uyarı çıkar (mesaj bunu söylüyor); kilit, bozuk paket
+      ya da indirme hatası hiçbir damga yazmaz, 7 gün sonra "bayat" olarak görünür.
 
 ### P2 — Kalite / CI
 

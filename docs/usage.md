@@ -526,8 +526,9 @@ and looking one up on the web often lands on another vendor's page. The scan end
 whether **automatic security updates** really run (unattended-upgrades /
 dnf-automatic): "enabled" in config is not enough — it warns when the last run is
 more than 7 days old, or when it runs on package lists that have not been refreshed
-for more than 7 days (it then has nothing to install and still "succeeds"). With
-dnf-automatic it also warns when the last run failed or the timer is not running.
+for more than 7 days (it then has nothing to install and still "succeeds"). It
+also warns when the last run failed or the timer is not running. On apt, a run you
+started by hand (`unattended-upgrade`) looks like a failed one until the next daily run.
 
 - The OVAL feed (`scap.oval_url` in the profile) is downloaded, decompressed with
   Python (no `bzip2`/`gzip` binary needed), and cached for 24h.
