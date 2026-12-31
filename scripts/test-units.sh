@@ -234,6 +234,8 @@ check "OVAL counts"            0 $'cve_total=3\ncve_advisories=2\ncve_critical=0
 check "OVAL unknown severity"  0 "Invented" cve_oval "$WORK/res.xml"
 check "OVAL undecided"         0 "could not evaluate 1 advisory" cve_oval "$WORK/res-error.xml"
 check "OVAL undecided: no gate" 0 $'cve_low=0\n.' cve_oval "$WORK/res-error.xml"
+check "OVAL Debian: DSAs only" 0 "Fixing advisories     : 1 " cve_oval_as "d2"
+check "OVAL SUSE: no count"    0 "no advisory count" cve_oval_as "d1 d2"
 check "dnf counts"             0 $'cve_total=3\ncve_advisories=2\ncve_critical=0\ncve_high=1\ncve_medium=1\ncve_low=0\ncve_gate=0 1 1 0 1' cve_dnf
 check "dnf unknown severity"   0 "Invented" cve_dnf
 

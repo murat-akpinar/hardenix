@@ -2451,7 +2451,8 @@ if 'cve_total' in st:
         except ValueError: return 0
     crit, high = num('cve_critical'), num('cve_high')
     col  = R if (crit or high) else G
-    tail = f"{crit} critical · {high} high · {st.get('cve_advisories','0')} advisories"
+    tail = f"{crit} critical · {high} high"
+    if 'cve_advisories' in st: tail += f" · {st['cve_advisories']} advisories"
     print(row(f"{'CVE':<12} {col}{st['cve_total']:<9}{NC} {tail}"))
 else:
     print(row(f"{'CVE':<12} {Y}{'skipped':<9}{NC} no feed configured or scan failed"))
@@ -2955,7 +2956,6 @@ def rk(s): return rank.get(s, 9)
 cve_map = {}     # CVE-id -> [severity, fixing USN title]
 adv_rows = []    # (worst severity, CVE count, title) per advisory (class="patch")
 pkg_of = {}      # definition title -> affected (source) package
-adv_count = 0
 no_cve = []      # severity of each advisory that names no CVE
 prio_of = {}     # vendor priority of the CVEs whose CVSS severity is "none" (0.0)
 undecided = 0
@@ -2967,7 +2967,6 @@ for ev, el in ET.iterparse(feed_f, ('end',)):
     # Ubuntu/Debian DSA defs are class="patch", Debian/SUSE per-CVE defs are
     # class="vulnerability"; skip the 'inventory' (is-OS-installed) def.
     if el.get('id') in vuln and el.get('class') in ('patch', 'vulnerability'):
-        adv_count += 1
         title, adv_sev, found, refs = '', 'Untriaged', [], []
         for sub in el.iter():
             ln = lname(sub.tag)
@@ -3007,6 +3006,9 @@ for ev, el in ET.iterparse(feed_f, ('end',)):
             adv_rows.append((worst or adv_sev, len(ids), title))
     el.clear()
 
+# SUSE publishes per-CVE definitions only: the number of advisories is unknown, not 0.
+count_advs = bool(adv_rows) or not cve_map
+
 sev_count = {}
 for _, (s, _t) in cve_map.items():
     sev_count[s] = sev_count.get(s, 0) + 1
@@ -3018,7 +3020,7 @@ items = sorted(cve_map.items(), key=lambda kv: (rk(kv[1][0]), kv[0]))
 if stats_f:
     with open(stats_f, 'a') as sf:
         sf.write(f"cve_total={len(cve_map)}\n")
-        sf.write(f"cve_advisories={adv_count}\n")
+        if count_advs: sf.write(f"cve_advisories={len(adv_rows)}\n")
         for key, label in (('cve_critical','Critical'), ('cve_high','High'),
                            ('cve_medium','Medium'), ('cve_low','Low')):
             sf.write(f"{key}={sev_count.get(label, 0)}\n")
@@ -3072,7 +3074,7 @@ if parts:
     print("  " + "  ·  ".join(parts))
 print(f"  {B}┌─ CVE Scan Summary {'─'*27}┐{NC}")
 print(f"  │  {'Vulnerable CVEs':<21} : {len(cve_map):<20}│")
-print(f"  │  {'Fixing advisories':<21} : {adv_count:<20}│")
+if count_advs: print(f"  │  {'Fixing advisories':<21} : {len(adv_rows):<20}│")
 print(f"  {B}└{'─'*46}┘{NC}")
 PYEOF
 }
