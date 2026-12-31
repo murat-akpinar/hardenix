@@ -412,7 +412,7 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
 ### P1 — Distro & profil kapsamı
 
 - [ ] **18 profilin gerçek doğrulaması.** Ubuntu 24.04, Rocky 8, 9 ve 10, AlmaLinux 8, 9 ve 10, Debian 12 ve 13, Amazon Linux 2023,
-      Leap 16.1 ve Fedora VM'de koşturuldu; kalan 6: RHEL 8, 9, 10, Leap 16.0, Arch ("yazıldı, denenmedi") ve Ubuntu 22.04 (yalnız L2, v1.28.1).
+      Leap 16.1, Fedora ve Ubuntu 22.04 (L1, L2, STIG: v1.28.0) VM'de koşturuldu; kalan 5: RHEL 8, 9, 10, Leap 16.0 ve Arch ("yazıldı, denenmedi").
 - [x] **AlmaLinux 8, AlmaLinux 10 ve Fedora 45 gerçek VM'de** ✅ v1.28.3 (2026-12-31) — önce → sonra → geri alınca:
       Alma 8.10 L2 %49.9 → %97.0 → %49.8, L1 %60.0 → %97.7 → %59.8, STIG %31.7 → %95.3 → %34.6; Alma 10.3 L2 %47.1 → %97.3 → %48.4,
       L1 %58.3 → %98.0 → %59.4, STIG %37.9 → %95.4 → %44.6; Fedora 45 L2 (OSPP) %9.6 → %87.7 → %11.2, L1 %38.0 → %94.4 → %39.4.
