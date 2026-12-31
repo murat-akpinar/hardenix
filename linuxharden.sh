@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.21.0"
+readonly SCRIPT_VERSION="1.21.1"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -4174,6 +4174,10 @@ revert_hardening() {
                             # only the ones the hardening did not write to.
                             if [[ "$f" == /usr/* || ! -d "$src" ]] && pkg_owns "$f"; then continue; fi
                             if pkg_pristine "$f"; then continue; fi
+                            # Made by the package's install script, included by its
+                            # profile: without it apparmor.service fails at boot.
+                            if [[ "$f" == /etc/apparmor.d/local/* ]] \
+                               && pkg_owns "/etc/apparmor.d/${f##*/}"; then continue; fi
                             rm -f "$f" 2>>"$err" || true
                         done < <(find "$path" -type f ! -name "${DEADMAN_UNIT}.*" ! -name "${SCAN_UNIT}.*" -print0)
                     fi
