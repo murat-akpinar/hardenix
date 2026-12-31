@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.22.0"
+readonly SCRIPT_VERSION="1.22.1"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -2335,7 +2335,6 @@ install_ssg_from_github() {
     # mktemp, not /tmp/ssg_$$: the PID-based name was guessable and we run as root.
     local work; work=$(mktemp -d "/tmp/hardenix-ssg.XXXXXXXX")
     local tmp_zip="${work}/ssg.zip"
-    local tmp_dir="${work}/extract"
 
     log_info "Fetching latest SSG release from GitHub..."
     local fv=""
@@ -2367,18 +2366,25 @@ install_ssg_from_github() {
         exit 1
     fi
 
-    log_info "Extracting..."
-    mkdir -p "$tmp_dir"
-    python3 -m zipfile -e "$tmp_zip" "$tmp_dir" 2>/dev/null \
-        || { log_error "Failed to extract archive."; rm -rf "$work"; exit 1; }
-
-    local xml_src="${tmp_dir}/scap-security-guide-${ssg_ver}/${xml_filename}"
-    if [[ ! -f "$xml_src" ]]; then
+    # Only the one file: unpacked, the release is 2.7 GB, more than a /tmp in
+    # RAM has on a small machine (the default since Debian 13).
+    log_info "Extracting ${xml_filename}..."
+    local xml_src="${work}/${xml_filename}" rc=0
+    python3 -I - "$tmp_zip" "scap-security-guide-${ssg_ver}/${xml_filename}" "$xml_src" <<'PYEOF' || rc=$?
+import shutil, sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as z:
+    if sys.argv[2] not in z.namelist():
+        sys.exit(3)
+    with z.open(sys.argv[2]) as src, open(sys.argv[3], 'wb') as dst:
+        shutil.copyfileobj(src, dst)
+PYEOF
+    if [[ $rc -eq 3 ]]; then
         log_error "Expected file not in archive: ${xml_filename}"
         log_warn "This distro may not be supported in SSG v${ssg_ver} yet."
-        rm -rf "$work"
-        exit 1
+    elif [[ $rc -ne 0 ]]; then
+        log_error "Failed to extract archive."
     fi
+    if [[ $rc -ne 0 ]]; then rm -rf "$work"; exit 1; fi
 
     mkdir -p "$dest_dir"
     cp "$xml_src" "$dest_dir/"
