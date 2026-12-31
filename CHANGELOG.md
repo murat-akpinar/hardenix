@@ -53,6 +53,8 @@ Leap 15 is end of life and its profile IDs no longer exist in SSG. Leap 16 has a
 Every other rule the profile selects goes into the exclusions, so the sudo, SSH and firewalld checks know what will not run.
 - *(install)* Add --auto-updates to install security updates every day ([5e2ec67](https://github.com/murat-akpinar/hardenix/commit/5e2ec67ceb6ebbfc6938693133c974b9e96e442b))
 apt uses unattended-upgrades; dnf and zypper get hardenix-updates.timer. Also stop --fix-cve and --scan-cve from reading an unreachable dnf repo as "up to date" or 0 CVEs where skip_if_unavailable is on (Amazon Linux).
+- *(apply)* Support --apply on Ubuntu 22.04 ([8ab72bf](https://github.com/murat-akpinar/hardenix/commit/8ab72bf3344b91876d53b1d66a281b4133b5046b))
+OpenSCAP 1.2.17 remediates current SSG content correctly, so the 1.3 requirement is gone. --unapply now also removes /etc/inet-filter.rules on 22.04.
 
 ### 🐛 Bug Fixes
 
