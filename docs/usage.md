@@ -415,7 +415,7 @@ Backup directories are root-only (0700): they hold the SSH host private keys and
   version back (this downloads the package). On openSUSE and Arch they are removed
   or stay hardened.
 - Password aging (min/max/warn/inactive days) is restored; passwords are not touched.
-- Packages the hardening **removed** are reinstalled.
+- Packages the hardening **removed** are reinstalled, with their edited config files.
 - Service enable/disable state is restored (masked units are unmasked first).
 - Packages the hardening **added** and OpenSCAP itself are **kept** — `--unapply`
   reverts settings, it does not uninstall applications. Use `--uninstall` to

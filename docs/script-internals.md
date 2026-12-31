@@ -319,6 +319,9 @@ that fails it asks; `--yes`, so also the dead-man revert, goes on without the co
    valid signature, because `dnf` does not check one it only downloads. A failed download is reported and
    makes the revert incomplete. A conffile that was already missing before the apply
    stays missing (its package is in `packages.txt`).
+   An edited config file of a *removed* package outside `backup.config_dirs` comes back too: rpm keeps
+   it as `<file>.rpmsave`, and `restore_rpmsave()` moves that over the shipped file (dnf, zypper).
+   apt needs nothing: a removed package keeps its conffiles.
 4. **Boot and group.** apt: `update-grub`, zypper: `grub2-mkconfig`, when the restore changed `/etc/default/grub`
    (retried by the next `--unapply` if it fails). dnf: the arguments in
    `kernel_args.txt` are removed with `grubby`, replaced values come back, and an

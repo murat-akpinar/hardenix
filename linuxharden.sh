@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.25.0"
+readonly SCRIPT_VERSION="1.25.1"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -295,7 +295,7 @@ usage_full() {
     echo -e "${BOLD}Hardening levels${NC}"
     echo "  1  Basic, practical hardening — safe for everyday servers"
     echo "  2  Strict hardening for high-security / regulated environments (default)"
-    echo "  stig  DISA STIG — RHEL/Rocky/Alma 9 and Ubuntu only; the most invasive one"
+    echo "  stig  DISA STIG — RHEL/Rocky/Alma and Ubuntu only; the most invasive one"
     echo "  Debian uses ANSSI BP-028 and Fedora uses OSPP instead of CIS; there"
     echo "  level 2 means the strict baseline and level 1 the light one."
     echo ""
@@ -1629,6 +1629,30 @@ restore_added_conffiles() {
     done < <(added_conffiles "$1")
     rm -rf "$tmp"
     if [[ "$count" -gt 0 ]]; then log_info "Packaged config files restored (${count})"; fi
+    return "$failed"
+}
+
+# restore_rpmsave <backup_dir> <package>... — rpm moves an edited config file of a package
+# it removes to <file>.rpmsave, and the reinstall brings the shipped one (tuned: the chosen
+# profile was gone). BACKUP_DIRS are already back. By ctime: rpm keeps the old mtime.
+restore_rpmsave() {
+    case "$PKG_MANAGER" in dnf|yum|zypper) ;; *) return 0 ;; esac
+    local path p hit failed=0 count=0
+    while IFS= read -r path; do
+        [[ -n "$(find "${path}.rpmsave" -cnewer "$1/packages.txt" 2>/dev/null || true)" ]] || continue
+        hit=false
+        for p in $BACKUP_DIRS; do
+            if [[ "$path" == "$p" || "$path" == "$p"/* ]]; then hit=true; break; fi
+        done
+        if [[ "$hit" == true ]]; then continue; fi
+        if mv -fT "${path}.rpmsave" "$path"; then
+            count=$((count + 1))
+        else
+            log_error "Could not restore ${path} from ${path}.rpmsave"
+            failed=1
+        fi
+    done < <(rpm -qc "${@:2}" 2>/dev/null)
+    if [[ "$count" -gt 0 ]]; then log_info "Edited config files of reinstalled packages restored (${count})"; fi
     return "$failed"
 }
 
@@ -4546,6 +4570,7 @@ revert_hardening() {
                 log_error "Some packages could not be reinstalled (check network/repos)"
                 REVERT_FAILED=true
             fi
+            if ! restore_rpmsave "$backup_dir" "${removed[@]}"; then REVERT_FAILED=true; fi
         else
             log_info "No removed packages to reinstall."
         fi

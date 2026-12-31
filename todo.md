@@ -233,7 +233,7 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
 **VM turu 2026-12-30** (v1.17.1 L1: Ubuntu 24.04 + Rocky 9.9; v1.18.0 L2: Ubuntu, Debian 12, Rocky; hepsi
 reboot'lu, `--deadman 1` geri alması ve `--fix-cve` dahil). L2 skorları: Ubuntu 65.1 → 97.3 → 70.5,
 Rocky 45.8 → 97.3 → 47.8, Debian 46.9 → 93.5 → 60.0. `--diff`, `--keep 1`, `--last`, `history.jsonl` ve `--fail-on` da geçti.
-Denenmedi: DHCP sunucusu, Türkçe locale'de `--fail-on`, `--min-score` ile Debian, Fedora/Alma/SUSE VM.
+Denenmedi: DHCP sunucusu, Türkçe locale'de `--fail-on`, `--min-score` ile Debian, Fedora VM.
 
 Belgeden doğrulananlar: `is-active` birimlerden biri aktifse 0 döner (systemctl(1));
 `update-rc.d disable` S linkini K yapar (update-rc.d(8)); `dnf check-update` güncelleme varsa
@@ -406,8 +406,15 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
 
 ### P1 — Distro & profil kapsamı
 
-- [ ] **18 profilin gerçek doğrulaması.** Ubuntu 24.04, Rocky 8, 9 ve 10, Debian 12 ve 13, Amazon Linux 2023, Leap 16.1 VM'de
-      koşturuldu; kalan 10 profil "yazıldı, denenmedi" (Alma 8 ve 10 konteynerde yalnız tarandı). En azından AlmaLinux 9 → `--scan`.
+- [ ] **18 profilin gerçek doğrulaması.** Ubuntu 24.04, Rocky 8, 9 ve 10, AlmaLinux 9, Debian 12 ve 13, Amazon Linux 2023, Leap 16.1 VM'de
+      koşturuldu; kalan 9 profil "yazıldı, denenmedi" (Alma 8 ve 10 konteynerde yalnız tarandı).
+- [x] **AlmaLinux 9 gerçek VM'de** ✅ v1.25.1 — Alma 9.9, önce → sonra → geri alınca: L2 %46.6 → %97.0 → %47.8,
+      L1 %58.1 → %98.1 → %59.2, STIG %37.7 → %95.8 → %44.3. Tarama, dry-run ve ikinci apply bir şey değiştirmedi; reboot sonrası
+      SSH, sudo, auditd ve chrony çalıştı; dead-man L2'de ve fapolicyd açıkken STIG'de geri aldı. Eski paketlerle 21 CVE →
+      `--fix-cve` → 0. Kalan iz: eklenen paketler, STIG'de önyükleme satırından düşen `$tuned_params` (EL8'deki gibi).
+- [x] **`--unapply` silinen paketin değiştirilmiş ayarını kaybediyordu** ✅ v1.25.1 — yedek listesinde olmayan config, rpm'in bıraktığı
+      `.rpmsave`'de kalıyordu: STIG `tuned`'u silince seçili tuned profili gidiyordu → `restore_rpmsave()` (dnf, zypper). Alma 9 VM:
+      tuned profili (STIG) ve elle değiştirilmiş vsftpd/squid ayarı (L2) birebir döndü. zypper'da denenmedi.
 - [ ] **Profil ID'lerini datastream'e karşı önceden doğrula.** Çalışma anında
       `validate_profile()` (`oscap info --profiles`) yanlış ID'yi yakalayıp exit 1
       veriyor — ama yine ancak hedef makinede. Eksik olan: SSG sürüm yükseltmesinde
@@ -423,7 +430,7 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       anahtarını reddediyor, Rocky VM'de SSH kapandı → `protect_ssh_keys()`: RSA/ECDSA anahtarlı yönetici yoksa kural
       hariç. VM: Ubuntu 24.04 %46.2 → %95.9, Rocky 9.9 %38.0 → %96.3 (kripto kuralı hariçken %95.3); ikinci apply
       kalıcı değişiklik yapmadı, unapply + reboot sonrası yalnız eklenen paketlerin izi kaldı. Dead-man, fapolicyd
-      açıkken de geri aldı. Denenmedi: RHEL 9, Alma 9, Ubuntu 22.04 (yalnız profil ID'leri SSG 0.1.83'te doğrulandı).
+      açıkken de geri aldı. Denenmedi: RHEL 9, Ubuntu 22.04 (yalnız profil ID'leri SSG 0.1.83'te doğrulandı).
 - [x] **`/boot` izinleri `--unapply` sonrası 600 kalıyordu** (`System.map-*`, `grub.cfg`, `grubenv`) ✅ v1.22.2 — `perms.jsonl`
       artık `/boot` dosyalarını da tutuyor.
 - [x] **Yeni profiller: Debian 13, RHEL/Rocky/Alma 10** ✅ v1.23.0 — Debian 13 CIS kullanıyor (SSG'de CIS v1.0.0 profili var,

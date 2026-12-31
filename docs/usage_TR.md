@@ -409,7 +409,7 @@ SSH host private key'leri ve `sudoers` içerirler.
   hardening'in değiştirdikleri apt ve dnf kullanan sistemlerde paketteki hâline döner
   (paket indirilir). openSUSE ve Arch'ta silinir ya da sıkılaştırılmış kalır.
 - Parola yaşı (min/max/warn/inactive gün) geri yüklenir; parolalara dokunulmaz.
-- Hardening'in **kaldırdığı** paketler yeniden kurulur.
+- Hardening'in **kaldırdığı** paketler, değiştirilmiş config dosyalarıyla birlikte yeniden kurulur.
 - Servis enable/disable durumu geri yüklenir (masked unit'ler önce unmask edilir).
 - Hardening'in **eklediği** paketler ve OpenSCAP **korunur** — `--unapply` ayarları
   geri alır, uygulama silmez. Geri alıp OpenSCAP'i de kaldırmak için `--uninstall`.
