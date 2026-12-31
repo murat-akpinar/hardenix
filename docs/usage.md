@@ -570,7 +570,8 @@ elsewhere only runs started by the timer are dated.
 - Debian CVEs are matched by source package version; CVEs without a fix yet are not
   listed.
 - On openSUSE Leap the summary shows no advisory count: the SUSE feed has one entry per CVE and does
-  not say how many updates fix them.
+  not say how many updates fix them. A CVE that affects several installed packages shows one of them
+  and `(+N)`; `cve_<ts>.xml` in the report directory lists them all.
 - The feed is cached for 24 h; pass **`--refresh-feed`** to re-download it. A
   vendor publishes advisories daily, so a cached feed can be a day behind.
 - **`--fail-on <critical|high|medium|low>`** makes `--scan-cve` or `--scan` exit

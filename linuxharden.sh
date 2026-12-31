@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.28.4"
+readonly SCRIPT_VERSION="1.28.5"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -2936,10 +2936,12 @@ def clean(s): return CTL.sub('', s)
 
 # 1) definition_ids that evaluated TRUE (i.e. system is vulnerable)
 vuln = set()
+matched = {}                   # definition id -> installed packages (eval_suse_oval only)
 evaluated, unsure = 0, set()   # unsure: oscap could not decide (--fail-on only)
 for ev, el in ET.iterparse(results_f, ('end',)):
     if lname(el.tag) == 'definition' and el.get('result') == 'true':
         vuln.add(el.get('definition_id') or el.get('id'))
+        matched[el.get('definition_id')] = clean(el.get('packages') or '').split()
     if lname(el.tag) == 'definition' and el.get('result'):
         evaluated += 1
         if el.get('result') in ('error', 'unknown', 'not evaluated'):
@@ -2990,6 +2992,11 @@ for ev, el in ET.iterparse(feed_f, ('end',)):
             elif ln == 'reference' and sub.get('source') == 'CVE':
                 m = re.search(r'CVE-\d{4}-\d+', sub.get('ref_id') or '')
                 if m: refs.append((m.group(), ''))
+        # SUSE: one CVE can match many packages built from one source; the shortest
+        # name is the closest to it. The results file has them all.
+        names = sorted(matched.get(el.get('id'), []), key=lambda n: (len(n), n))
+        if names:
+            pkg_of[title] = names[0] + (f' (+{len(names) - 1})' if len(names) > 1 else '')
         # Debian has no <cve> elements — the CVE only appears as a reference.
         worst, ids = '', set()
         for cid, sev in (found or refs):
@@ -3343,6 +3350,9 @@ for _, el in ET.iterparse(sys.argv[2]):
         continue
     el.clear()
 
+# The tests that name a vulnerable package, unlike the release and signature ones.
+pkg_of = {t: names[o] for t, (check, o, s) in tests.items()
+          if check != 'none satisfy' and any(kind == 'evr' for kind, _, _ in states[s])}
 # A test on a package that is not installed is false. Compare versions for the rest.
 tests = {t: (check, have[names[o]], states[s]) for t, (check, o, s) in tests.items() if names[o] in have}
 pairs = sorted({(evr, val) for _, pkgs, st in tests.values() for kind, _, val in st if kind == 'evr' for evr, _, _ in pkgs})
@@ -3381,6 +3391,11 @@ def met(el):
     if tag != 'criteria' or op not in ('AND', 'OR'): bad(f'{tag} {op}')
     return (all if op == 'AND' else any)([met(c) for c in el])
 
+def matched(el):
+    if not met(el): return set()
+    if lname(el) == 'criterion': return {pkg_of[t] for t in [el.get('test_ref')] if t in pkg_of}
+    return set().union(*map(matched, el))
+
 known = 0
 with open(sys.argv[1], 'w') as res:
     res.write('<results>\n')
@@ -3391,7 +3406,8 @@ with open(sys.argv[1], 'w') as res:
         top = [c for c in el if lname(c) == 'criteria']
         verdict = 'not applicable' if not top else 'true' if met(top[0]) else 'false'
         known += bool(top)
-        res.write(f'<definition definition_id={quoteattr(el.get("id"))} result="{verdict}"/>\n')
+        pkgs = ' '.join(sorted(matched(top[0]))) if verdict == 'true' else ''
+        res.write(f'<definition definition_id={quoteattr(el.get("id"))} result="{verdict}" packages={quoteattr(pkgs)}/>\n')
         el.clear()
     res.write('</results>\n')
 # Every definition also asks for the right release: no such test, wrong feed.

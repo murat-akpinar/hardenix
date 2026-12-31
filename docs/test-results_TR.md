@@ -112,7 +112,7 @@ paketleri birebir geri getirdi.
 | AlmaLinux 9 | 21 | **0** | |
 | AlmaLinux 10 | 251 | 207 | reboot'tan önce sayıldı, sonrasında tekrarlanmadı |
 | Fedora 45 | 120 | **0** | reboot'tan önce sayıldı |
-| openSUSE Leap 16.0 | 82 | **0** | `curl`, `libxml2` ve `sudo` bilerek eskitildi; `zypper list-patches --cve` ile aynı 82 CVE |
+| openSUSE Leap 16.0, 16.1 | 252, 109 | **0** | 17 ve 14 paket bilerek eskitildi (v1.28.5); CVE'ler ve her birinin paketleri zypper yamalarıyla aynı |
 | Ubuntu 24.04 | 27 | **0** | tespiti denemek için `curl` bilerek eskitildi |
 
 CVE sayıları taramanın yapıldığı güne bağlıdır, birebir tekrarlanmaz.

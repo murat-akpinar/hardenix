@@ -418,7 +418,9 @@ whose RPM vendor is neither the distro's (the owner of `/etc/os-release`) nor
 `Fedora Project`: EPEL publishes security errata, so it is covered while its repo is
 enabled (packages left from a disabled EPEL are not flagged). Each CVE row carries the affected package: Ubuntu's
 `<criterion comment="glib2.0 source package in noble …">` (`kernel` /
-`livepatch` for those USN/LSN kinds), Debian's `<product>`.
+`livepatch` for those USN/LSN kinds), Debian's `<product>`. On openSUSE it is the installed
+package that matched, which `eval_suse_oval()` writes to the `packages` attribute of each verdict;
+when several match, the row shows the shortest name and `(+N)`.
 
 `report_auto_updates()` closes every `--scan-cve`: apt checks that
 `unattended-upgrades` is installed, `APT::Periodic::Unattended-Upgrade` is not

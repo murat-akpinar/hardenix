@@ -113,7 +113,7 @@ Machines with the old packages of their image, then `--fix-cve --yes`:
 | AlmaLinux 9 | 21 | **0** | |
 | AlmaLinux 10 | 251 | 207 | counted before the reboot; not repeated after it |
 | Fedora 45 | 120 | **0** | counted before the reboot |
-| openSUSE Leap 16.0 | 82 | **0** | `curl`, `libxml2` and `sudo` downgraded on purpose; the same 82 CVEs as `zypper list-patches --cve` |
+| openSUSE Leap 16.0, 16.1 | 252, 109 | **0** | 17 and 14 packages downgraded on purpose (v1.28.5); the same CVEs, each with the same packages, as zypper's patches |
 | Ubuntu 24.04 | 27 | **0** | `curl` downgraded on purpose to check detection |
 
 CVE numbers depend on the day of the scan and will not repeat exactly.

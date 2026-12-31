@@ -422,8 +422,11 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
 - [x] **CVE özetindeki advisory sayısı yanlıştı** ✅ v1.28.4 — SUSE feed'inde her CVE ayrı tanım (82 CVE → "82 advisory", zypper 13 yama),
       Debian'da DSA'lar ile CVE kayıtları birlikte sayılıyordu. Artık yalnız `patch` tanımları; hiç yoksa satır basılmıyor. Ubuntu ve dnf
       etkilenmiyor. VM: Leap 16.0; eski Debian 13 konteyneri: 79 CVE, 9 DSA.
-- [ ] **Leap'te CVE satırında paket adı yok** — SUSE feed'i paketi yalnız ölçütlerde yazıyor; `eval_suse_oval()` eşleşen paketi biliyor,
-      sonuca yazıp özette göstermek yeter.
+- [x] **Leap'te CVE satırında paket adı yok** ✅ v1.28.5 (2027-01-01) — `eval_suse_oval()` eşleşen kurulu paketleri sonuç dosyasına
+      yazıyor; özet en kısa adı ve `(+N)` gösteriyor. VM, bilerek eskitilen paketlerle: Leap 16.0'da 252, 16.1'de 109 CVE'nin her birinde
+      paketler zypper yamalarıyla aynı. Tarama bir şey değiştirmedi; `--fix-cve` sonrası ikisinde de 0.
+- [ ] **dnf'te de CVE satırında paket adı yok** (RHEL ailesi, Fedora, Amazon) — `updateinfo list cves` satırının sonunda paket var,
+      `print_cve_summary_dnf()` yazmıyor. dnf5 satırları `dnf5_advisory_rows()`'dan geliyor, orada advisory başlığı var.
 - [x] **AlmaLinux 8, AlmaLinux 10 ve Fedora 45 gerçek VM'de** ✅ v1.28.3 (2026-12-31) — önce → sonra → geri alınca:
       Alma 8.10 L2 %49.9 → %97.0 → %49.8, L1 %60.0 → %97.7 → %59.8, STIG %31.7 → %95.3 → %34.6; Alma 10.3 L2 %47.1 → %97.3 → %48.4,
       L1 %58.3 → %98.0 → %59.4, STIG %37.9 → %95.4 → %44.6; Fedora 45 L2 (OSPP) %9.6 → %87.7 → %11.2, L1 %38.0 → %94.4 → %39.4.

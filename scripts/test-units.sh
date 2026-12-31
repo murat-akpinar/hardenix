@@ -89,6 +89,13 @@ cve_oval_as() {
     grep -q '^cve_total=3$' "$POSTURE_STATS" || return 1
     grep -qi advisor <<<"$out$(cat "$POSTURE_STATS")" || echo "no advisory count"
 }
+# rpm is a stub: a-lib 1 and a 1 are older than 2, b is not.
+suse_oval() {
+    mkdir -p "$TMP_DIR/bin"; cp "$WORK/rpm-stub" "$TMP_DIR/bin/rpm"; chmod +x "$TMP_DIR/bin/rpm"
+    PATH="$TMP_DIR/bin:$PATH" eval_suse_oval "$TMP_DIR/res.xml" "$WORK/suse.xml" || return 1
+    grep -o 'result=.*' "$TMP_DIR/res.xml"
+    print_cve_summary "$TMP_DIR/res.xml" "$WORK/suse.xml" | grep -E 'CVE-[0-9]' | sed $'s/\\x1b\\[[0-9;]*m//g; s/  */ /g; s/$/./'
+}
 cve_oval() { FAIL_ON=high POSTURE_STATS="$TMP_DIR/stats"; print_cve_summary "$1" "$WORK/feed.xml"; cat "$POSTURE_STATS"; echo "."; }
 cve_dnf() { FAIL_ON=high POSTURE_STATS="$TMP_DIR/stats"; print_cve_summary_dnf "$WORK/cves.txt" "$WORK/advs.txt"; cat "$POSTURE_STATS"; }
 auto_service() { PKG_MANAGER=$1; DNF_SEC_OPTS=("${@:2}"); eval "$1() { :; }"; auto_update_service; echo "."; }
@@ -128,6 +135,31 @@ cat > "$WORK/res.xml" <<'EOF_XML'
 <r><definition definition_id="d1" result="true"/><definition definition_id="d2" result="true"/><definition definition_id="d3" result="false"/></r>
 EOF_XML
 sed 's/"d3" result="false"/"d3" result="error"/' "$WORK/res.xml" > "$WORK/res-error.xml"
+
+cat > "$WORK/rpm-stub" <<'EOF_STUB'
+#!/usr/bin/env python3
+import re, sys
+if sys.argv[1] == '-qa':
+    for n, v in (('Leap-release', '16.0'), ('a', '1'), ('a-lib', '1'), ('b', '3')): print(f'{n}\t0:{v}-1\t{v}\tx86_64')
+else:
+    for x, y in re.findall(r'vercmp\("([^"]+)","([^"]+)"\)', sys.argv[2]): print((x > y) - (x < y), end=' ')
+EOF_STUB
+python3 - > "$WORK/suse.xml" <<'EOF_PY'
+crit = lambda *t: ''.join(f'<criterion test_ref="t-{x}"/>' for x in t)
+print('<oval><definitions>')
+for n, body in ((1, crit('a', 'a-lib', 'b', 'gone')), (2, crit('b')), (3, crit('a-lib'))):
+    print(f'<definition id="s{n}" class="vulnerability"><metadata><title>CVE-2026-000{n}</title><severity>Moderate</severity>'
+          f'<reference source="CVE" ref_id="CVE-2026-000{n}"/></metadata>'
+          f'<criteria operator="AND">{crit("rel")}<criteria operator="OR">{body}</criteria></criteria></definition>')
+print('</definitions><tests>')
+for t, obj, st in (('rel', 'Leap-release', 'rel'), *((n, n, 'old') for n in ('a', 'a-lib', 'b', 'gone'))):
+    print(f'<rpminfo_test id="t-{t}" check="at least one"><object object_ref="o-{obj}"/><state state_ref="s-{st}"/></rpminfo_test>')
+print('</tests><objects>')
+for n in ('Leap-release', 'a', 'a-lib', 'b', 'gone'):
+    print(f'<rpminfo_object id="o-{n}"><name>{n}</name></rpminfo_object>')
+print('</objects><states><rpminfo_state id="s-rel"><version operation="equals">16.0</version></rpminfo_state>'
+      '<rpminfo_state id="s-old"><evr operation="less than">0:2-1</evr></rpminfo_state></states></oval>')
+EOF_PY
 
 cat > "$WORK/cves.txt" <<'EOF_TXT'
 CVE-2026-0001 Moderate/Sec.  a-1.x86_64
@@ -236,6 +268,7 @@ check "OVAL undecided"         0 "could not evaluate 1 advisory" cve_oval "$WORK
 check "OVAL undecided: no gate" 0 $'cve_low=0\n.' cve_oval "$WORK/res-error.xml"
 check "OVAL Debian: DSAs only" 0 "Fixing advisories     : 1 " cve_oval_as "d2"
 check "OVAL SUSE: no count"    0 "no advisory count" cve_oval_as "d1 d2"
+check "OVAL SUSE: packages"    0 $'result="true" packages="a a-lib"/>\nresult="false" packages=""/>\nresult="true" packages="a-lib"/>\n Medium CVE-2026-0001 a (+1).\n Medium CVE-2026-0003 a-lib.' suse_oval
 check "dnf counts"             0 $'cve_total=3\ncve_advisories=2\ncve_critical=0\ncve_high=1\ncve_medium=1\ncve_low=0\ncve_gate=0 1 1 0 1' cve_dnf
 check "dnf unknown severity"   0 "Invented" cve_dnf
 
