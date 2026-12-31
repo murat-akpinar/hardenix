@@ -126,6 +126,8 @@ The whole release is 2.7 GB unpacked. Where /tmp is in RAM, the default since De
 - /boot: System.map, grub.cfg and grubenv stayed at mode 600 - Debian and Ubuntu: the remediation comments out lines in   /usr/lib/sysctl.d, which was not in the backup - rpm 4.19: rpm2archive writes to stdout, so the packaged config files   could not be put back and --unapply ended incomplete
 - *(unapply)* Restore edited config files of packages the hardening removed ([f03643f](https://github.com/murat-akpinar/hardenix/commit/f03643f92e9eb33e019c0cfe66318224031c810c))
 rpm keeps an edited config file of a removed package as <file>.rpmsave and the reinstall brings the shipped one, so settings outside backup.config_dirs were lost: the STIG baseline removes tuned, and the chosen tuned profile was gone.
+- *(scan-cve)* Count advisories, not their references, on dnf4 ([3bef9e9](https://github.com/murat-akpinar/hardenix/commit/3bef9e9201f9faeb9cdb425833aa7996b7eeb51a))
+dnf4's CVE list prints the references of an advisory instead of its name, so the summary showed 0 advisories on Amazon Linux and twice the number on Rocky. Count them from updateinfo list --security; a failure of that query fails the scan.
 
 ### 📚 Documentation
 
