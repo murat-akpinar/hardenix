@@ -45,6 +45,8 @@ A severity word instead of a CVSS number, because dnf updateinfo gives nothing e
 - *(apply)* Add the DISA STIG baseline as --level stig ([1e5b6c7](https://github.com/murat-akpinar/hardenix/commit/1e5b6c7317a1a1792ec2847d1c87e932735e2923))
 - *(profiles)* Add Debian 13 and RHEL, Rocky and AlmaLinux 10 ([259d3c2](https://github.com/murat-akpinar/hardenix/commit/259d3c2931988dc24565b6278d1376ca7506f6f1))
 Debian 13 uses the CIS benchmark, which SSG now has for it. The EL10 profiles also support --level stig.
+- *(profiles)* Add RHEL, Rocky and AlmaLinux 8 and Amazon Linux 2023 ([517e62f](https://github.com/murat-akpinar/hardenix/commit/517e62fef74d4e9438d892fc52531a7d551b055c))
+EL8 also supports --level stig. --install now pulls in python3, which EL8 does not ship by default.
 
 ### 🐛 Bug Fixes
 
