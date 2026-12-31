@@ -136,6 +136,8 @@ Rocky 8/9/10 and AlmaLinux 8/10 datastreams are not in the upstream release. Nam
 LastTriggerUSec is when the run started, so a run that failed every night was reported as on. apply_updates = on was also read as off on dnf4.
 - *(scan-cve)* Warn when the last unattended-upgrades run failed or its timer is stopped ([f7812ac](https://github.com/murat-akpinar/hardenix/commit/f7812ac9e9fef9b5881bd05343eeb3569fe57f18))
 unattended-upgrades-stamp is written after a failed install too, so a run that failed every night was reported as on. Compare it with upgrade-stamp, which apt.systemd.daily writes on success only.
+- *(scan)* Read numeric options with a leading zero as decimal ([dc32444](https://github.com/murat-akpinar/hardenix/commit/dc32444374cbc70b3eb47021af8ec3e87a5ed020))
+Bash took --min-score 08 or 090 as invalid octal and the gate passed at any score; --keep 010 kept 8 backups. --min-score above 100 is now rejected.
 
 ### 📚 Documentation
 
