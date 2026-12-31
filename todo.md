@@ -478,7 +478,7 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       apply'dan sonra oraya yazılan ayardı ve Debian 13'te `dpkg-reconfigure` dosyayı geri getirmiyor → `pkg_generated()`. VM (2026-12-31), L2,
       önce → sonra → geri alınca: Debian 12 %47.1 → %93.4 → %40.5, Debian 13 %63.7 → %97.0 → %56.4. Dosya ve sonradan eklenen satır kaldı,
       dry-run ve ikinci apply `/etc`'de bir şey değiştirmedi. Debian 13'te `ufw.conf` da tam döngüde yerinde kaldı.
-- [ ] **Debian 12 CIS'e geçsin mi?** SSG 0.1.83'te `cis_level1/2_server` var. Mevcut makinelerin baseline'ını değiştirir.
+- [x] **Debian 12 CIS'e geçsin mi?** ✅ (2027-01-01) — hayır, ANSSI'de kalıyor; gerekçe P3'te.
 - [x] **Yeni profiller: RHEL/Rocky/Alma 8 ve Amazon Linux 2023** ✅ v1.24.0 — EL8'de `--level stig` de var. AL2023'te yok:
       STIG profili yalnız Amazon'un 0.1.80 paketinde, upstream 0.1.83'te bulunmuyor. VM, önce → sonra → geri alınca:
       Rocky 8.10 L2 %49.7 → %97.0 → %49.8, L1 %59.7 → %97.7 → %59.8, STIG %31.9 → %95.0 → %35.6; AL2023 L2 %46.8 → %95.6 →
@@ -596,6 +596,9 @@ apply/unapply sözleşmesine uymak zorunda (bu yüzden ucuz değiller):
   ~3400 satır tek dosya rahatsız edici, ama tek-dosya
   dağıtım modeli aracın en güçlü yanı; bölmek dağıtımı bozar, karşılığında hiçbir
   kullanıcı sorununu çözmez.
+- **Debian 12'yi ANSSI'den CIS'e geçirmek** (2027-01-01). Olağan desteği 2026-07-11'de bitti, LTS 2028-06-30'a kadar: yeni kurulumun
+  yeri, zaten CIS kullanan Debian 13. Geçiş mevcut makinelerin baseline'ını değiştirir, `history.jsonl`'deki puanlar kıyaslanamaz olur.
+  CIS isteyen, profili kopyalayıp `cis_level1/2_server` ID'lerini yazar ve `--conf` ile verir (SSG 0.1.83; VM'de denenmedi).
 - **`--apply` + `--fix-cve` birleşimi** — revert sözleşmesi gereği ayrı kalırlar.
 - **Lynis'i vendor'lamak** — her zaman paket yöneticisi. `--min-index` (Lynis eşiği) de
   yok; ihtiyaç doğarsa ayrı küçük faz.
