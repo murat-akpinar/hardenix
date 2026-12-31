@@ -152,6 +152,7 @@ Compare each profile's SSG fixes with its backup list and add what was missing, 
 - *(unapply)* Never restore the SELinux policy store, which froze Fedora at boot ([7b97be2](https://github.com/murat-akpinar/hardenix/commit/7b97be2fbde5ee39db12c2d9a8f905f622543121))
 - *(unapply)* Restore the mode and owner of /etc/shadow on openSUSE Leap ([3eac063](https://github.com/murat-akpinar/hardenix/commit/3eac0638690cd582875cf7f197dabb5e585954ab))
 - *(scan-cve)* Count only real advisories on Debian and openSUSE Leap ([872ed06](https://github.com/murat-akpinar/hardenix/commit/872ed06e6a685749137f2f9a0ff9ae46581fe7e6))
+- *(scan-cve)* Show the affected package of each CVE on openSUSE Leap ([8711657](https://github.com/murat-akpinar/hardenix/commit/8711657fd5bf164c730134c5b6a45c50b6604ff9))
 
 ### 📚 Documentation
 
