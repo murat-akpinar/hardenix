@@ -5146,8 +5146,8 @@ EOF
     # Without this list --unapply removes every file added since the backup.
     backed_files > "${backup_dir}/files_after.txt" || true
 
-    # Same contract as run_apply(): record the applied state so the banner and the
-    # web UI see a hardened box instead of "None".
+    # Same contract as run_apply(): record the applied state so the banner shows
+    # a hardened box instead of "None".
     echo "Arch basic hardening" > "$STATE_FILE" 2>/dev/null || true
 
     log_info "Backup at: $backup_dir"

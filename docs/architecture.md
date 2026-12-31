@@ -1,33 +1,17 @@
-# Architecture — Final Target State
+# Architecture
 
-hardenix is built in two layers that share one contract:
+hardenix is one self-contained bash script, `linuxharden.sh`, that hardens, scans,
+patches, and reverts the Linux machine it runs on. ✅ shipped.
 
-1. **The engine** — `linuxharden.sh`, a single self-contained bash script that
-   hardens, scans, patches, and reverts *one* Linux machine. ✅ shipped.
-2. **The fleet layer** — a multi-user web UI (FastAPI + Celery) that keeps a device
-   inventory and runs the engine over SSH on *many* machines, collecting results
-   centrally. 🔜 planned ([fleet-webui.md](fleet-webui.md)).
-
-The contract between them: the script is driven entirely by CLI flags, is fully
-non-interactive with `--yes`, emits machine-readable results (`--format json`,
-report files, exit codes), and is **never modified** by the fleet layer — the web
-UI is purely an orchestrator.
+There is no central server or agent. The script is driven entirely by CLI flags,
+is fully non-interactive with `--yes`, and emits machine-readable results
+(`--format json`, report files, exit codes), so a tool such as Ansible can run it
+on many machines.
 
 ```mermaid
 flowchart TB
-    subgraph fleet["Fleet layer 🔜 (webui/)"]
-        UI[FastAPI web UI<br/>inventory · jobs · dashboards]
-        W[Celery workers<br/>SSH executor]
-        DB[(PostgreSQL<br/>inventory · jobs · results)]
-        R[(Redis<br/>queues)]
-        UI --> DB
-        UI --> R
-        R --> W
-        W --> DB
-    end
-
-    subgraph device["Each managed device"]
-        S[linuxharden.sh ✅<br/>/opt/hardenix]
+    subgraph device["The machine"]
+        S[linuxharden.sh ✅]
         O[oscap + SSG content]
         B[(/var/lib/linuxharden<br/>backups)]
         REP[reports/*.json · *.html]
@@ -38,8 +22,6 @@ flowchart TB
 
     V[Vendor feeds<br/>OVAL / USN · dnf errata]
 
-    W -- "SSH: deploy + run --yes" --> S
-    W -- "SFTP: pull reports" --> REP
     S -- "download, 24h cache" --> V
 ```
 
@@ -55,7 +37,7 @@ layers are roadmap (see `todo.md`):
 | 2. Vulnerability visibility | Known CVEs in installed packages | `--scan-cve` via vendor OVAL feed or `dnf updateinfo` | ✅ |
 | 3. Patching | Install security updates only | `--fix-cve`, daily: `--auto-updates` | ✅ |
 | 4. Runtime detection | auditd / AIDE / fail2ban modules | FAZ 7 | 🔜 |
-| 5. Drift & alerting | Scheduled scans, trend; notifications 🔜 | `--schedule` (systemd timer) + `history.jsonl`; fleet UI does it centrally | ✅ / 🔜 |
+| 5. Drift & alerting | Scheduled scans, trend; notifications 🔜 | `--schedule` (systemd timer) + `history.jsonl` | ✅ / 🔜 |
 
 hardenix deliberately stops there: network segmentation, SIEM, backups, and
 incident response are out of scope — it is a *compliance and vulnerability
@@ -107,22 +89,7 @@ Ordering matters: SSG masks/disables only services **present at apply time**, so
 applications installed *after* hardening come up normally. Harden first, then
 install apps.
 
-### Manage a fleet (target, 🔜)
-
-```
-operator/admin (browser)
-  → create job (pick devices by tag/filter, pick kind)
-    → job_targets fan out to Celery queues (interactive | bulk)
-      → worker: SSH connect (TOFU host key) → sudo -n bash linuxharden.sh <MODE> --yes ...
-        → pull reports via SFTP → parse → scan_results row
-          → dashboards: fleet score, vulnerable-device list, trends
-```
-
-Risky operations inherit the engine's safety net: the UI **always** sends
-`--apply` with `--deadman <N>` (default 30 min) and exposes single and bulk
-`--confirm` actions. Apply/unapply/fix-cve are admin-only (RBAC).
-
-## Repository layout (final state)
+## Repository layout
 
 ```
 hardenix/
@@ -130,12 +97,8 @@ hardenix/
 ├── profiles/               # one YAML per distro: SCAP profile IDs, OVAL feed,
 │                           #   backup dirs, exclusions, hooks
 ├── docs/                   # ← you are here: architecture & internals
-├── todo.md                 # single planning doc (Turkish): backlog, web UI plan, tests
+├── todo.md                 # single planning doc (Turkish): backlog, tests
 ├── reports/                # generated scan output (gitignored)
-├── webui/  🔜              # fleet layer: FastAPI app + Celery worker + compose
-│   ├── app/                #   routes, models, auth, templates
-│   ├── worker/             #   ssh.py, tasks.py, parsers.py
-│   └── tests/
 ├── README.md / README_TR.md
 └── LICENSE                 # GPL v3
 ```
@@ -154,5 +117,3 @@ hardenix/
 4. **Additive evolution.** Features arrive as new flags/modes phased in
    `todo.md`, each with its own test gate; existing modes are not
    restructured.
-5. **Orchestrate, don't fork.** The fleet layer treats the engine as an opaque,
-   versioned artifact: deploy = SFTP push + sha256 verify; upgrade = redeploy.

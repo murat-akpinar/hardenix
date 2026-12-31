@@ -7,7 +7,6 @@ Projenin tek planlama dosyası. Eski `todo/plan.md`, `todo/lynis-plan.md`,
 |---|---|
 | [1. Durum](#1-durum) | Bugün ne var |
 | [2. Yapılacaklar](#2-yapılacaklar) | Sıralı iş listesi (P0 → P3) |
-| [3. Web UI planı](#3-web-ui-planı-faz-w0w8) | Filo yönetimi, FAZ W0–W8 (başlanmadı) |
 | [4. Test prosedürü](#4-test-prosedürü) | Smoke döngüsü + statik kontrol |
 | [5. Arşiv](#5-arşiv-tamamlanan-fazlar) | Tamamlanan fazlar ve VM sonuçları |
 
@@ -228,7 +227,7 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
       sayaçlarıyla dosyaya döküyordu. Etkin ufw'de artık hariç. VM 2026-12-31, temiz disk, ufw açık, L1 apply → apply →
       unapply: Ubuntu ve Debian'da iki apply arasında `/etc` farkı 0, dosya hiç oluşmuyor, ufw kuralı duruyor.
 - [ ] **Bilinen küçük artık:** Debian L2 `requiretty` ekliyor: `ssh host sudo …` reddediliyor, `ssh -t` çalışıyor
-      (Web UI ve Ansible için engel; hariç tutulsun mu, W4'te karara bağlanacak).
+      (tty açmayan otomasyon için engel; Ansible ile denenmedi; hariç tutulsun mu, karar bekliyor).
 
 **VM turu 2026-12-30** (v1.17.1 L1: Ubuntu 24.04 + Rocky 9.9; v1.18.0 L2: Ubuntu, Debian 12, Rocky; hepsi
 reboot'lu, `--deadman 1` geri alması ve `--fix-cve` dahil). L2 skorları: Ubuntu 65.1 → 97.3 → 70.5,
@@ -576,8 +575,9 @@ apply/unapply sözleşmesine uymak zorunda (bu yüzden ucuz değiller):
 
 ### P3 — Kasıtlı yapılmayanlar
 
-- **Web UI** → bölüm 3. Script tarafındaki P0 maddeleri (sabit rapor yolu, `--version`,
-  çıkış kodları) bitmeden başlanırsa UI onların etrafında yamalanır.
+- **Web UI / merkezî filo yönetimi** (bakımcı kararı, 2027-01-01). Script her makinede kendi başına durur; çok makineyi
+  yönetmek isteyen Ansible gibi bir araçla `--yes`, `--format json` ve çıkış kodları üzerinden çalıştırır. Eski plan
+  (FAZ W0–W8, FastAPI + Celery) git geçmişinde.
 - **Container/imaj taraması, SIEM entegrasyonu, ajan mimarisi** — hardenix'in kapsamı
   değil; tamamlayıcı araçlar listesi bölüm 1'de.
 - **Script'i modüllere bölmek** (ve başka dile — Rust/Python — yeniden yazmak).
@@ -600,160 +600,8 @@ Bildirim ve benzeri ekler, diğer maddeler bitince ele alınacak.
 2. **Saf fonksiyon + sahte dizin testleri** → bu hataların regresyon testi olarak başlar.
 3. Diff raporu + zamanlı tarama + trend → "tek seferlik araç"tan "sürekli duruş"a.
 4. Profil güncelliği + dnf tarafı açıkları.
-5. Firewall modülü ve Web UI en sona; ikisi de yukarıdaki tabana yaslanıyor.
+5. Firewall modülü en sona; yukarıdaki tabana yaslanıyor.
 6. Bildirim ve benzeri ekler hepsinden sonra.
-
----
-
-## 3. Web UI planı (FAZ W0–W8)
-
-**Durum: başlanmadı. Tasarım kararları bağlayıcı.** Mimari doküman:
-[`docs/fleet-webui.md`](docs/fleet-webui.md).
-
-**Hedef:** cihaz envanteri tutan, SSH ile `linuxharden.sh`'i `/opt/hardenix`'e dağıtan ve
-toplu `--install`/`--scan`/`--scan-cve`/`--fix-cve`/`--apply`/`--unapply` çalıştırıp
-sonuçları merkezde toplayan çok kullanıcılı web UI.
-
-**Stack:** FastAPI + Celery + PostgreSQL 16 + Redis 7, Docker Compose. Python 3.11+,
-SQLAlchemy 2 + Alembic, paramiko, cryptography (Fernet), Jinja2 + htmx (vendored — CDN
-yok), passlib[argon2], pytest + httpx.
-
-**Ölçek hedefi:** bugün 10-20 cihaz, hedef 1000 — mimari değişmeden worker sayısı
-artırılarak (`docker compose up --scale worker=4`).
-
-### Onaylanmış tasarım kararları
-
-1. **Celery + Redis + Postgres** mimarisi (1000 cihaz hedefi için).
-2. **Karışık SSH auth** (anahtar VEYA parola, cihaz başına credential referansı) +
-   filoyu tek yönetim anahtarına yakınsatan **key-rollout** iş tipi.
-3. **RBAC:** `viewer` (görüntüleme) / `operator` (ping, deploy, install, scan, scan-cve) /
-   `admin` (apply, unapply, fix-cve, key-rollout, kullanıcı+credential yönetimi).
-4. **Ölçekleme disiplinleri baştan:** raporlar diske (DB'ye değil) + retention; iki
-   kuyruk (`interactive` + `bulk`); tüm listeler sunucu tarafı sayfalı; dashboard SQL
-   agregasyonla; canlı iş takibi sayaç özetiyle; **toplu confirm**.
-5. **Apply güvenliği:** UI'dan `--apply` her zaman `--deadman <N>` ile gider (varsayılan
-   30 dk, kapatılamaz); tekil + toplu "Confirm" akışı `--confirm` gönderir.
-6. `jobs.schedule` alanı şemada rezerve (v2'de Celery Beat).
-7. **Lynis:** script'te `--scan-lynis` var (v1.2.0) → FAZ W5'teki Lynis işi kendi kurulum
-   akışını kurmaz, `--scan-lynis --yes` çağırıp `reports/lynis_*.dat` çeker.
-8. **Zafiyet görünürlüğü v1'de:** zafiyetli makine listesi (severity filtreli) + cihaz ve
-   filo bazında skor/CVE zaman çizelgesi.
-
-### Global kısıtlar
-
-- **Script'e dokunulmaz** (tek istisna: makine-okur `--version` — bkz. P0).
-- Uzak dizin `/opt/hardenix` (root:root, 700); raporlar `/var/lib/linuxharden/reports/`
-  (v1.5.0'dan beri sabit yol).
-- Çalıştırma kalıbı: `cd /opt/hardenix && sudo -n bash linuxharden.sh <MOD> --yes ...`
-  (SSH kullanıcısı root değilse NOPASSWD sudo şart — README'ye yaz).
-- Sırlar **Fernet** ile şifreli; master key `HARDENIX_MASTER_KEY` env'den. DB dump'ı tek
-  başına sır içermez. Host key politikası **TOFU**.
-- Timeout (sn): connect 15 · ping 30 · deploy 120 · install 900 · scan/scan-cve/fix-cve
-  1800 · apply 3600 · unapply 1800. Retry: yalnız bağlantı hatasında 1 kez (60 sn sonra).
-- Retention: cihaz başına son **10** rapor. Sayfalama: 50 satır. UI dili İngilizce.
-- Her faz sonunda `pytest` yeşil + faz test geçidi + commit. Akış: test yaz → kızart →
-  implement → yeşert.
-
-### Dizin yapısı
-
-```
-webui/
-├── docker-compose.yml        # api + worker + postgres + redis
-├── Dockerfile · .env.example · requirements.txt · alembic/
-├── app/
-│   ├── main.py config.py db.py models.py crypto.py auth.py
-│   ├── routes/  dashboard.py devices.py jobs.py users.py api.py
-│   ├── templates/           # Jinja2, base.html + sayfalar
-│   └── static/              # htmx.min.js (vendored), app.css
-├── worker/  celery_app.py ssh.py tasks.py parsers.py
-├── reports/                 # reports/<device_id>/ (volume)
-└── tests/   conftest.py test_{crypto,auth,devices,parsers,jobs,ssh_integration}.py
-```
-
-### Veri modeli
-
-```
-users        (id, username UQ, password_hash, role ENUM[admin,operator,viewer],
-              is_active, created_at)
-credentials  (id, name UQ, kind ENUM[ssh_key,password], username,
-              secret_enc BYTEA, created_at)
-devices      (id, name UQ, host, port=22, credential_id FK, tags JSONB,
-              os_name, os_version, status ENUM[unknown,reachable,unreachable],
-              hardenix_version, hardening_state, host_key, last_seen, notes, created_at)
-jobs         (id, kind ENUM[ping,deploy,install,scan,scan_cve,fix_cve,apply,unapply,
-              confirm,key_rollout,lynis_audit], params JSONB, created_by FK,
-              status ENUM[queued,running,done], schedule NULL, created_at)
-job_targets  (id, job_id FK, device_id FK, status ENUM[queued,running,success,failed,
-              skipped], exit_code, log TEXT, started_at, finished_at)
-scan_results (id, device_id FK, job_target_id FK, kind ENUM[compliance,cve,lynis],
-              score NUMERIC, rules_pass, rules_fail,
-              cve_critical, cve_high, cve_medium, cve_low,
-              lynis_warnings, lynis_suggestions, report_json JSONB, html_path, created_at)
-              # score: compliance % | cve'de NULL | lynis hardening index (0-100)
-audit_log    (id, user_id FK, action, detail JSONB, created_at)
-
-Index: job_targets(job_id,status) · scan_results(device_id,created_at DESC) · devices(name)
-```
-
-### Fazlar
-
-- [ ] **W0 — İskelet + Compose.** `webui/` iskeleti (api, worker, postgres:16, redis:7,
-      healthcheck, `reports/` volume), `config.py` (pydantic-settings), `main.py` +
-      `GET /healthz`, Alembic baseline, `tests/conftest.py`.
-      **Geçit:** `docker compose up -d` → `/healthz` 200; pytest yeşil.
-      → `feat(webui): scaffold FastAPI+Celery compose stack`
-- [ ] **W1 — Auth + RBAC.** `users` + migration + startup admin seed; argon2,
-      signed-cookie session, `require_role()`; login/logout + kullanıcı yönetimi;
-      `audit_log` + `audit()` helper.
-      **Geçit:** anonim=302, viewer→admin sayfası=403; pytest yeşil.
-      → `feat(webui): auth, roles, audit log`
-- [ ] **W2 — Envanter + şifreli credential.** `crypto.py` (Fernet round-trip testi);
-      `credentials` + `devices`; credential CRUD (sır asla geri gösterilmez); device CRUD
-      + sayfalı liste + filtre; **CSV import** (`name,host,port,credential_name,tags`,
-      hatalı satır raporlanır, geçerliler işlenir).
-      **Geçit:** `SELECT secret_enc` okunamaz. → `feat(webui): inventory + encrypted credentials`
-- [ ] **W3 — İş altyapısı + ping.** 2 kuyruk, `acks_late`, `prefetch_multiplier=1`,
-      tip bazlı `time_limit`; `jobs`/`job_targets`; `ssh.py` (TOFU connect, run,
-      sftp_push/pull); `tasks.run_job_target()` tek giriş noktası; ping işi
-      (`/etc/os-release` → envanter); iş sihirbazı + sayaç özetli detay (htmx 2 sn poll).
-      **Geçit:** test sshd konteynerlerine toplu ping uçtan uca yeşil.
-      → `feat(webui): job engine + ping`
-- [ ] **W4 — Deploy + install.** Deploy: `/opt/hardenix` (700) → SFTP push
-      (`linuxharden.sh` + `profiles/*.yml`) → uzakta `sha256sum` doğrulama →
-      `hardenix_version` envantere. Install: `--install --yes` (timeout 900).
-      **Geçit:** hash doğru; install log üretiyor, başarısızlık `failed` raporlanıyor.
-      → `feat(webui): deploy + install jobs`
-- [ ] **W5 — Scan + sonuç toplama.** `parsers.py` (scan JSON, CVE çıktısı, lynis `.dat`);
-      scan / scan-cve / fix-cve (→ otomatik scan-cve zinciri) / lynis işleri; rapor pull +
-      retention 10; **zafiyetli makine listesi** (CVE sütunları + filtre, dashboard'da en
-      riskli 10); **zaman çizelgesi** (inline SVG, CDN yok); cihaz detayı (son 20 sonuç,
-      HTML rapor `FileResponse`); dashboard SQL agregasyonla.
-      **Geçit:** deploy→install→scan uçtan uca; iki tarama sonrası trend 2 nokta.
-      → `feat(webui): scan collection + lynis + vulnerability views + trends`
-- [ ] **W6 — Apply/unapply + deadman/confirm.** Apply (admin): `level`, `deadman_min`
-      (varsayılan 30, kapatılamaz), sihirbazda yazılı onay ("APPLY") + audit; confirm
-      akışı + **toplu confirm**; ops. `auto_confirm_min_score`; unapply (admin);
-      `hardening_state` envanterde.
-      **Geçit:** VM'de (konteyner değil) deadman 5 → geri aldı; ikinci apply → UI'dan
-      confirm → kalıcı. → `feat(webui): apply/unapply with deadman+confirm`
-- [ ] **W7 — Key rollout + cilalar.** Parolalı credential ile bağlan → yönetim public
-      key'i `authorized_keys`'e (idempotent) → cihazı anahtarlı credential'a çevir →
-      doğrulama ping'i; audit log ekranı; toplu etiketleme; "etikete göre seç".
-      **Geçit:** rollout sonrası cihaz anahtarla erişiliyor. → `feat(webui): key rollout + audit UI`
-- [ ] **W8 — Ölçek doğrulama + dokümantasyon.** 100 sshd konteyneri → 1000 hedefli iş;
-      `--scale worker=4` ile ~4× iyileşme; ayar dokümantasyonu (worker/konkurens formülü,
-      timeout, retention); `webui/README.md` (kurulum, .env, ilk admin, NOPASSWD sudo,
-      HTTPS reverse proxy); ana README'lere "Fleet Web UI" bölümü.
-      **Geçit:** yük testi hatasız; sıfırdan kurulum dokümanla tekrarlanabilir.
-      → `feat(webui): scale validation + docs`
-
-### Web UI v2 backlog
-
-Zamanlanmış tarama (Celery Beat — `jobs.schedule` hazır) · e-posta/webhook bildirimi ·
-5000+ cihaz / NAT arkası için pull-agent modu · LDAP/SSO.
-
-**Notlar:** repo kökü worker'a **read-only** mount edilir → "script güncelle" işi =
-yeniden deploy. Parola tabanlı SSH'ta paramiko `password=` kullanır, `sshpass` gerekmez.
 
 ---
 
