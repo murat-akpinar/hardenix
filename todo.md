@@ -514,8 +514,13 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       Ubuntu'da `universe` denetimi yeni depo biçimini (deb822) tanımıyordu, `add-apt-repository` olmayan küçük kurulumda `--install`
       duruyordu; 22.04 profilindeki `openscap-utils` paketi 22.04'te yok; oscap ilk taramada boş rpm veritabanı yaratıyordu
       (Debian 12, Ubuntu 24.04), artık `--install` yaratıyor. Bilinen sınır: aracı `--install`'sız kuran makinede ilk tarama yine yaratır.
-- [ ] **Ubuntu 22.04'te `--apply`.** Depodaki oscap 1.2.17; tarama v1.26.2'de açıldı (`error`/`unknown` yok, düşen 5 kural 24.04'te de
-      düşüyor), `--apply` VM'de denenmediği için kapalı. Açmak için 22.04 VM'de tam döngü gerekir.
+- [x] **Ubuntu 22.04'te `--apply`** ✅ v1.28.0 — depodaki oscap 1.2.17 `--remediate`'i de sorunsuz yapıyor; sürüm engeli kalktı.
+      VM (2026-12-31), önce → sonra: L1 %68.0 → %97.1, L2 %64.8 → %96.8, STIG %46.2 → %95.4. Tarama ve dry-run bir şey yazmadı,
+      ikinci apply dosya, izin ya da paket değiştirmedi. Reboot sonrası anahtarla ve parolayla SSH, sudo ve parola değiştirme çalıştı
+      (zayıf parola reddedildi); dead-man L2'yi reboot'tan sonra geri aldı. Unapply hiçbir kuralı pass → fail yapmadı; puan L2'de
+      %57.6'ya, STIG'de %33.5'e iniyor, çünkü kurulu kalan auditd/pwquality yeni kuralları devreye sokuyor. Bulunan hata: 22.04 profilinin
+      yedek listesinde `/etc/inet-filter.rules` yoktu, unapply bırakıyordu. Bilinen: STIG ayarsız `sssd` açtığı için servis `failed` görünür;
+      unapply sonrası `chrony` maskeli kalır (paketi kaldıran apt koyuyor, paket geri kurulunca kalkar).
 - [x] **`tmp/*.sh` temizliği.** ✅ Repoda `tmp/` dizini artık yok (2026-12-04 kontrol).
 - [x] **Bilinen kozmetik hata:** `revert_hardening()`'de `xargs -I{} log_info` shell
       fonksiyonunu çağıramıyor → "sysctl reloaded" yerine stderr'e xargs hatası düşüyor.

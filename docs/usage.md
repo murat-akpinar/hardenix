@@ -91,7 +91,6 @@ sudo ./linuxharden.sh --install
 - Detects the distro and package manager (`apt-get` / `dnf` / `zypper` / `pacman`)
 - Enables the `universe` repo on Ubuntu
 - Installs `openscap` and the appropriate SSG package for the distro
-  (Ubuntu 22.04 has only OpenSCAP 1.2: scans work, `--apply` needs 1.3 and refuses to run)
 - Downloads SCAP content from GitHub for distros whose repos are too old (e.g. Ubuntu 24.04 lacks `ssg-ubuntu2404-ds.xml` in `ssg-debderived` 0.1.71; Debian 13 has no `ssg-debian13-ds.xml`)
 - Installs Lynis for the second-opinion audit (best-effort; retry alone with `--install-lynis`)
 

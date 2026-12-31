@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.27.0"
+readonly SCRIPT_VERSION="1.28.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -761,18 +761,9 @@ check_dependencies() {
     local major minor
     major=$(echo "$ver" | cut -d. -f1)
     minor=$(echo "$ver" | cut -d. -f2)
-    # 1.2.17 (Ubuntu 22.04) scans current SSG content without an error or unknown result.
-    # Its --remediate was never tried, so --apply stays closed.
     if [[ "$major" -lt 1 || ( "$major" -eq 1 && "$minor" -lt 2 ) ]]; then
-        log_error "oscap ${ver} is too old: scans need 1.2+, --apply needs 1.3+."
+        log_error "oscap ${ver} is too old: 1.2+ is needed."
         exit 1
-    elif [[ "$major" -eq 1 && "$minor" -eq 2 ]]; then
-        if [[ "$MODE" == "apply" ]]; then
-            log_error "--apply is not tested with oscap ${ver} and needs 1.3+ — nothing was changed."
-            echo -e "  Scans work: ${BOLD}sudo ${SELF_CMD} --scan${NC}"
-            exit 1
-        fi
-        log_warn "oscap ${ver}: scans work, but --apply needs 1.3+ and will refuse to run."
     fi
     # One pre-flight line for every engine, not just the mandatory one. Lynis
     # stays optional by design — a missing audit engine must never fail a

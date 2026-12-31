@@ -82,6 +82,7 @@ backup:
     - /etc/pam_pkcs11
     - /etc/nsswitch.conf
     - /etc/ufw
+    - /etc/inet-filter.rules   # created by the remediation
 
 exclusions:
   rules:
