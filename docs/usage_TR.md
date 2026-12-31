@@ -145,6 +145,9 @@ En çok şeyi değiştiren seçenektir. Önce `--dry-run --level stig` çalışt
 - **sssd (Ubuntu):** profil `sssd`'yi oturum alanı (domain) tanımlamadan kurup açar; siz tanımlayana
   kadar `sssd.service` hatalı görünür. Yerel oturumlar çalışmaya devam eder.
 - **Depolar (RHEL 9 ailesi):** EPEL kapatılır; Lynis oradan güncelleme alamaz.
+- **Bilerek dışarıda bırakılanlar:** `/etc/*.keytab` dosyalarını silen kural (RHEL 8 ailesi; etki alanına bağlı
+  makinede AD/IPA oturumları kesilirdi) ve root'un postasını uydurma bir adrese yönlendiren kural (RHEL 9 ve 10
+  aileleri; Debian 12 `--level 2` ve openSUSE Leap 16'da da dışarıda).
 - **FIPS modunun kendisi açılmaz**; ayrı disk bölümleri, disk şifreleme ve önyükleyici parolası
   da kurulmaz. Bu kurallar başarısız görünmeye devam eder.
 - `--unapply` diğer seviyeler gibi geri alır. RHEL ailesinde `/var/log/faillock` için bir SELinux
@@ -403,7 +406,7 @@ altına yedek alır:
 │   ├── configs.tar.gz          # Yedeklenen tüm config dizinleri
 │   ├── absent_paths.txt        # O an var olmayan config yolları
 │   ├── password_aging.txt      # Hesap başına parola yaşı (hash yok)
-│   ├── perms.jsonl             # Log, boot ve ev dizini nokta dosyalarının izinleri
+│   ├── perms.jsonl             # Log, boot, ev dizini nokta dosyaları ve bazı /etc izinleri
 │   ├── services_enabled.txt    # Yedek anındaki enabled servisler
 │   ├── services_enabled_after.txt  # …ve remediation'dan hemen sonra
 │   ├── packages.txt            # Yedek anındaki kurulu paketler

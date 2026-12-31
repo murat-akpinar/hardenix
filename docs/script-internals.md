@@ -306,7 +306,11 @@ that fails it asks; `--yes`, so also the dead-man revert, goes on without the co
    accounts whose values differ; hashes and expiry dates are never recorded.
    **Log, init and boot file permissions** (`/var/log`, `/boot`, `journalctl`, home directories and their dot
    files) come from `perms.jsonl`: only modes made stricter since the backup are
-   given back, owner and group must still match, and no symlink is followed.
+   given back, owner and group must still match, and no symlink is followed. So do the `/etc` paths the
+   hardening only tightens (`crypttab`, `ipsec.*`, `iptables`, `nftables`, `shells`, apt sources): as
+   `config_dirs` entries, an edit made after the apply would be lost.
+   Config an install script wrote for a package the apply added (postfix `main.cf`, `/etc/aide`, `/etc/ufw`)
+   stays too (`pkg_generated()`): `dpkg` does not list it, and the package is broken without it.
 2. **SELinux contexts.** On enforcing systems (RHEL family) a tar/cp restore
    mislabels files, which can freeze boot; `restorecon -RF` is run over every
    restored path.
@@ -341,7 +345,7 @@ that fails it asks; `--yes`, so also the dead-man revert, goes on without the co
    `list-units --state=enabled`, which is always empty — older backups restore
    no service state.
 6. **Reload.** `sysctl --system`, `systemctl daemon-reload`, restart
-   sshd/ssh/auditd; run the `on_rollback` hook recorded in the backup's
+   sshd/ssh/auditd/postfix; run the `on_rollback` hook recorded in the backup's
    `manifest.conf`; set `STATE_FILE` back to its value at backup time (normally: none).
 
 A failed config, password-aging or package step does not stop the later ones, but
@@ -524,7 +528,7 @@ Written by `create_backup()` before any mutation; consumed by `revert_hardening(
 ├── configs.tar.gz          # profile's backup.config_dirs (minus exclusions.paths)
 ├── absent_paths.txt        # config_dirs entries that did not exist
 ├── password_aging.txt      # name:min:max:warn:inactive (0600, no hashes)
-├── perms.jsonl             # modes under /var/log and /boot, of journalctl and home dot files (0600)
+├── perms.jsonl             # modes under /var/log and /boot, of journalctl, home dot files and some /etc paths (0600)
 ├── packages_removed.txt    # what the remediation removed
 ├── kernel_args.txt         # dnf: added<TAB>replaced kernel arguments, only if any
 ├── sugroup_created         # marker, only if the apply created the group

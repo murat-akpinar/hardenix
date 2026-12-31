@@ -80,6 +80,10 @@ backup:
     - /etc/tmpfiles.d
     - /etc/csh.cshrc
     - /etc/aliases
+    # Written by the remediation only when the package is installed or the file exists
+    - /etc/postfix/main.cf
+    - /etc/sysconfig/sshd
+    - /etc/hosts.equiv
 
 exclusions:
   rules:

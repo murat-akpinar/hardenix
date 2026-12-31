@@ -65,6 +65,17 @@ backup:
     - /etc/firewalld
     - /etc/krb5.conf.d
     - /etc/chrony.conf
+    # Written by the remediation only when the package is installed or the file exists
+    - /etc/named.conf
+    - /etc/ipsec.conf
+    - /etc/pki/tls/openssl.cnf
+    - /etc/ntp.conf
+    - /etc/gdm/custom.conf
+    - /etc/sysconfig/sshd
+    - /etc/dnf
+    - /etc/yum.repos.d
+    - /etc/securetty
+    - /etc/sssd
 
 exclusions:
   rules:

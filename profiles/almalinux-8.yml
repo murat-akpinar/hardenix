@@ -80,9 +80,22 @@ backup:
     - /etc/tmpfiles.d
     - /etc/csh.cshrc
     - /etc/aliases
+    # Written by the remediation only when the package is installed or the file exists
+    - /etc/postfix/main.cf
+    - /etc/named.conf
+    - /etc/ipsec.conf
+    - /etc/libuser.conf
+    - /etc/ntp.conf
+    - /etc/gdm/custom.conf
+    - /etc/shells
+    - /etc/sysconfig/chronyd
+    - /etc/sysconfig/sshd
+    - /etc/hosts.equiv
 
 exclusions:
   rules:
+    # Deletes /etc/*.keytab: a domain-joined machine loses its AD/IPA logins.
+    - xccdf_org.ssgproject.content_rule_kerberos_disable_no_keytab
     # If an NFS server is running, uncomment the lines below:
     # - xccdf_org.ssgproject.content_rule_package_autofs_removed
     # - xccdf_org.ssgproject.content_rule_service_autofs_disabled

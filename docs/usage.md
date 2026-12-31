@@ -145,6 +145,9 @@ It is the most invasive choice. Run `--dry-run --level stig` first and apply wit
 - **sssd (Ubuntu):** the baseline installs and enables `sssd` without a login domain, so
   `sssd.service` shows as failed until you configure one. Local logins keep working.
 - **Repositories (RHEL 9 family):** EPEL is disabled, so Lynis no longer gets updates from it.
+- **Left out on purpose:** the rule that deletes `/etc/*.keytab` (RHEL 8 family; a domain-joined machine
+  would lose its AD/IPA logins) and the one that sends root's mail to a placeholder address (RHEL 9 and 10
+  families; also left out of Debian 12 `--level 2` and openSUSE Leap 16).
 - **FIPS mode itself is not turned on**, and separate partitions, disk encryption and a boot
   loader password are not set up. Those rules stay failed.
 - `--unapply` reverts it like the other levels. An SELinux label rule for `/var/log/faillock`
@@ -411,7 +414,7 @@ Backup directories are root-only (0700): they hold the SSH host private keys and
 │   ├── configs.tar.gz          # All backed-up config directories
 │   ├── absent_paths.txt        # Config paths that did not exist yet
 │   ├── password_aging.txt      # Password aging per account (no hashes)
-│   ├── perms.jsonl             # Log, boot and home dot file permissions
+│   ├── perms.jsonl             # Log, boot, home dot file and some /etc permissions
 │   ├── services_enabled.txt    # Enabled services at backup time
 │   ├── services_enabled_after.txt  # …and right after the remediation
 │   ├── packages.txt            # Installed packages at backup time

@@ -62,6 +62,10 @@ gate() { # <severity> <cve_gate line>
 cve_oval() { FAIL_ON=high POSTURE_STATS="$TMP_DIR/stats"; print_cve_summary "$1" "$WORK/feed.xml"; cat "$POSTURE_STATS"; echo "."; }
 cve_dnf() { FAIL_ON=high POSTURE_STATS="$TMP_DIR/stats"; print_cve_summary_dnf "$WORK/cves.txt" "$WORK/advs.txt"; cat "$POSTURE_STATS"; }
 auto_service() { PKG_MANAGER=$1; DNF_SEC_OPTS=("${@:2}"); eval "$1() { :; }"; auto_update_service; echo "."; }
+generated() { # <installed package dirs> <path>
+    INSTALLED=$1; pkg_owns() { [[ " $INSTALLED " == *" $1 "* ]]; }
+    if pkg_generated "$2"; then echo "keep."; else echo "delete."; fi
+}
 EOF_CASES
 
 cat > "$WORK/ds.xml" <<'EOF_XML'
@@ -195,6 +199,11 @@ check "OVAL undecided"         0 "could not evaluate 1 advisory" cve_oval "$WORK
 check "OVAL undecided: no gate" 0 $'cve_low=0\n.' cve_oval "$WORK/res-error.xml"
 check "dnf counts"             0 $'cve_total=3\ncve_advisories=2\ncve_critical=0\ncve_high=1\ncve_medium=1\ncve_low=0\ncve_gate=0 1 1 0 1' cve_dnf
 check "dnf unknown severity"   0 "Invented" cve_dnf
+
+check "generated: postfix"     0 "keep."   generated "/etc/postfix" /etc/postfix/main.cf
+check "generated: ufw"         0 "keep."   generated "/etc/ufw" /etc/ufw/user.rules
+check "generated: no package"  0 "delete." generated "" /etc/ufw/ufw.conf
+check "generated: audit rules" 0 "delete." generated "/etc/audit" /etc/audit/audit.rules
 
 echo "${passed} passed, ${failed} failed"
 [[ $failed -eq 0 ]]

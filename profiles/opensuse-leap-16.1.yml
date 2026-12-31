@@ -83,9 +83,20 @@ backup:
     - /etc/tmpfiles.d
     - /etc/csh.cshrc
     - /etc/aliases
+    # Written by the remediation only when the package is installed or the file exists
+    - /etc/postfix/main.cf
+    - /etc/named.conf
+    - /etc/ipsec.conf
+    - /etc/pki/tls/openssl.cnf
+    - /etc/ntp.conf
+    - /etc/gdm/custom.conf
+    - /etc/exports
+    - /etc/usbguard
 
 exclusions:
   rules:
+    # Sends root's mail to a placeholder address (change_me@localhost).
+    - xccdf_org.ssgproject.content_rule_postfix_client_configure_mail_alias
     # Creates /etc/sudoers, which replaces /usr/etc/sudoers and every rule in it: nobody
     # has sudo any more. Never apply it to a copy of the packaged file either: that one
     # holds "ALL ALL=(ALL) ALL", safe only as long as sudo asks for root's password.

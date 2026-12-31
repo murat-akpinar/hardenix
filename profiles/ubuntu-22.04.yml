@@ -83,6 +83,13 @@ backup:
     - /etc/nsswitch.conf
     - /etc/ufw
     - /etc/inet-filter.rules   # created by the remediation
+    # Written by the remediation only when the package is installed or the file exists
+    - /etc/postfix/main.cf
+    - /etc/aide
+    - /etc/dconf
+    - /etc/gdm3
+    - /etc/ntp.conf
+    - /etc/hosts.equiv
 
 exclusions:
   rules:

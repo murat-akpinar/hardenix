@@ -442,6 +442,13 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       görüldü), Alma 10'da apply. Yol boyunca bulunan hatalar: SSG arşivi RAM'deki `/tmp`'ye sığmıyordu (v1.22.1);
       EL10'da `rpm2archive` stdout'a yazdığı için unapply yarım kalıyordu, Debian/Ubuntu'da `/usr/lib/sysctl.d`
       yedeklenmiyordu (v1.22.2).
+- [x] **Yedek listesinde olmayan, apply'ın yazdığı yollar** ✅ v1.28.1 — bütün profillerin SSG düzeltmeleri yedek listesiyle karşılaştırıldı.
+      Unapply geri almıyordu: `/etc/postfix/main.cf` (17 profil), Debian 12'de `/etc/securetty` ve `/etc/apparmor.d`, ayrıca AIDE, GDM, BIND,
+      libuser, `sysconfig/sshd`. Yalnız izni sıkılaşanlar (`crypttab`, `nftables`…) `perms.jsonl`'de. İki kural hariç: EL8 STIG `/etc/*.keytab`'ı
+      siliyordu, Debian 12 L2, Leap ve EL9/10 STIG root postasını `change_me@localhost`'a yolluyordu. Unapply, apply'ın kurduğu ufw'nin
+      `ufw.conf`'unu da siliyordu → `pkg_generated()`. VM (2026-12-31): Debian 12/13, Ubuntu 22.04/24.04, Rocky 9 L2, Rocky 8 STIG, Leap 16.1.
+      Debian 13'te ufw'nin son düzeltmesi yalnız aynı yedekten tekrar unapply ile denendi. Denenmedi: Alma, RHEL, Amazon, Fedora, Rocky 10, GDM'li masaüstü.
+- [ ] **Unapply, apply'ın kurduğu exim4'ün `/etc/default/exim4` dosyasını siliyor** (Debian 12 ve 13). Etkisine bakılmadı.
 - [ ] **Debian 12 CIS'e geçsin mi?** SSG 0.1.83'te `cis_level1/2_server` var. Mevcut makinelerin baseline'ını değiştirir.
 - [x] **Yeni profiller: RHEL/Rocky/Alma 8 ve Amazon Linux 2023** ✅ v1.24.0 — EL8'de `--level stig` de var. AL2023'te yok:
       STIG profili yalnız Amazon'un 0.1.80 paketinde, upstream 0.1.83'te bulunmuyor. VM, önce → sonra → geri alınca:

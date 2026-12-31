@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.28.0"
+readonly SCRIPT_VERSION="1.28.1"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1452,6 +1452,10 @@ password_aging() {
 # files, which no config path holds.
 log_and_home_paths() {
     printf '%s\n' /var/log /usr/bin/journalctl
+    # Hardening only tightens these. Not in config_dirs: --unapply would undo later edits.
+    printf '%s\n' /etc/crypttab /etc/ipsec.conf /etc/ipsec.d /etc/ipsec.secrets /etc/iptables \
+        /etc/nftables /etc/shells /etc/cron.yearly /etc/chrony.keys
+    find /etc/apt/auth.conf.d /etc/apt/sources.list.d /etc/apt/trusted.gpg.d -maxdepth 1 2>/dev/null || true
     find /boot -xdev -maxdepth 2 -type f 2>/dev/null || true
     awk -F: '($3==0 || ($3>=1000 && $3<65534)) && $6!="/" {print $6}' /etc/passwd
 }
@@ -1613,6 +1617,15 @@ pkg_owns() {
         pacman)         pacman -Qo "$1" ;;
         *)              return 1 ;;
     esac &>/dev/null
+}
+
+# pkg_generated <path> — written by an install script, so dpkg does not list it, but the
+# package that stays is broken without it. Not /etc/audit: hardening adds its own rules there.
+pkg_generated() {
+    case "$1" in
+        /etc/postfix/main.cf|/etc/aide/*|/etc/ufw/*) pkg_owns "${1%/*}" ;;
+        *) return 1 ;;
+    esac
 }
 
 # pkg_pristine <path> — is this file exactly as its package shipped it? Then the
@@ -4615,7 +4628,8 @@ revert_hardening() {
                     if [[ ! -d "$path" || -L "$path" ]]; then
                         if [[ -f "$path" || -L "$path" ]] \
                            && apply_created "$backup_dir" "$path" \
-                           && ! pkg_owns "$path"; then
+                           && ! pkg_owns "$path" \
+                           && ! pkg_generated "$path"; then
                             rm -f "$path" 2>>"$err" || true
                         fi
                         continue
@@ -4634,6 +4648,7 @@ revert_hardening() {
                             # only the ones the hardening did not write to.
                             if [[ "$f" == /usr/* || ! -d "$src" ]] && pkg_owns "$f"; then continue; fi
                             if pkg_pristine "$f"; then continue; fi
+                            if pkg_generated "$f"; then continue; fi
                             # Made by the package's install script, included by its
                             # profile: without it apparmor.service fails at boot.
                             if [[ "$f" == /etc/apparmor.d/local/* ]] \
@@ -4833,7 +4848,7 @@ revert_hardening() {
     log_info "sysctl: ${reloaded:-0} settings reloaded"
     systemctl daemon-reload 2>/dev/null && log_info "systemd daemon reloaded" || true
 
-    for svc in sshd ssh auditd; do
+    for svc in sshd ssh auditd postfix; do
         systemctl is-active "$svc" &>/dev/null \
             && systemctl restart "$svc" 2>/dev/null \
             && log_info "Restarted: $svc" || true

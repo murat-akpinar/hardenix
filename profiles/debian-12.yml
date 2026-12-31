@@ -76,9 +76,16 @@ backup:
     - /etc/chrony
     - /etc/chrony.conf
     - /etc/ufw
+    # Written by the remediation only when the package is installed or the file exists
+    - /etc/postfix/main.cf
+    - /etc/aide
+    - /etc/securetty
+    - /etc/apparmor.d
 
 exclusions:
   rules:
+    # Sends root's mail to a placeholder address (change_me@localhost).
+    - xccdf_org.ssgproject.content_rule_postfix_client_configure_mail_alias
     # Mode 4110 leaves sudo to members of root's group, i.e. nobody. noexec keeps
     # `sudo bash linuxharden.sh --unapply` from starting any command.
     - xccdf_org.ssgproject.content_rule_file_permissions_sudo
