@@ -147,6 +147,9 @@ The 22.04 profile named openscap-utils, a package 22.04 does not have, and its o
 - *(unapply)* Restore every config file the remediation writes ([30fa4ee](https://github.com/murat-akpinar/hardenix/commit/30fa4ee449b28eab54e6dc71865e79ecacc2ed29))
 Compare each profile's SSG fixes with its backup list and add what was missing, postfix main.cf above all. Paths that are only tightened go to perms.jsonl. Exclude the rules that delete Kerberos keytabs and that send root's mail to a placeholder address. Keep the postfix, AIDE and ufw config an install script wrote when the apply added the package.
 - *(unapply)* Keep the defaults file of an exim4 the apply installed ([5a7bd83](https://github.com/murat-akpinar/hardenix/commit/5a7bd835eb0daaab043ceca0268f9208632428cf))
+- *(scan-cve)* Keep --fix-cve alive when more than 40 packages are pending ([03cd087](https://github.com/murat-akpinar/hardenix/commit/03cd08712fff1778ca6e3c384ebc10a04e52045e))
+- *(apply)* Install audit-rules so the audit rules apply on AlmaLinux 10 ([8d9e5c7](https://github.com/murat-akpinar/hardenix/commit/8d9e5c72c6c84f90f690d1bf61bb27d1187dfeaf))
+- *(unapply)* Never restore the SELinux policy store, which froze Fedora at boot ([7b97be2](https://github.com/murat-akpinar/hardenix/commit/7b97be2fbde5ee39db12c2d9a8f905f622543121))
 
 ### 📚 Documentation
 
