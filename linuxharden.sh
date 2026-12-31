@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.26.2"
+readonly SCRIPT_VERSION="1.27.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -42,6 +42,7 @@ REPORT_KEEP=30          # --keep N also sets this: runs kept per report kind
 OSCAP_TIMEOUT=60        # --timeout N: minutes per oscap run before it is killed; 0 = none
 REVERT_FAILED=false     # set by revert_hardening(): some step did not restore
 SCHEDULE=""             # --schedule WHEN: OnCalendar expression of the scan timer
+AUTO_UPDATES=""         # --auto-updates on|off
 UNAPPLY_FROM=""         # --from TS: --unapply this backup instead of `latest`
 REFRESH_FEED=false      # --refresh-feed: ignore the 24h OVAL cache
 WITH_EPEL=false         # --with-epel: let --install add EPEL (RHEL: lynis lives there)
@@ -63,6 +64,10 @@ readonly DEADMAN_STAMP="/var/lib/systemd/timers/stamp-hardenix-deadman.timer"
 readonly SCAN_UNIT="hardenix-scan"               # --schedule; lives in DEADMAN_DIR too
 readonly SCAN_DIR="${BACKUP_BASE}/scheduled"     # root-only script + profile it runs
 readonly SCAN_STAMP="/var/lib/systemd/timers/stamp-hardenix-scan.timer"
+readonly UPDATE_UNIT="hardenix-updates"          # --auto-updates on dnf/zypper; lives in DEADMAN_DIR too
+readonly UPDATE_APT_CONF="/etc/apt/apt.conf.d/hardenix-updates"   # letters sort last, so it wins
+# Backups and reverts skip everything of ours by name: none of it is hardening.
+readonly OWN_FILES="hardenix-*"
 # ENV_PROFILE is the internal key into scap.profiles; it is driven solely by --level.
 # Default: level 2 (strict). --level 1 switches to the basic baseline, stig to DISA STIG.
 ENV_PROFILE="production"
@@ -253,6 +258,7 @@ usage_full() {
     echo "  --apply              Harden this system (takes a backup first)"
     echo "  --unapply            Revert to the pre-apply state (keeps OpenSCAP installed)"
     echo "  --fix-cve            Install pending security updates"
+    echo "  --auto-updates <on|off>  Install security updates every day by itself"
     echo "  --uninstall          Revert hardening, then remove OpenSCAP + SCAP packages"
     echo ""
     echo -e "${BOLD}Options${NC}"
@@ -400,6 +406,7 @@ parse_args() {
             --diff)      set_mode "diff" ;;
             --schedule)  require_val "$1" "${2:-}"; set_mode "schedule"; SCHEDULE="$2"; shift ;;
             --unschedule) set_mode "unschedule" ;;
+            --auto-updates) require_val "$1" "${2:-}"; set_mode "auto_updates"; AUTO_UPDATES="$2"; shift ;;
             --keep)      require_val "$1" "${2:-}"; BACKUP_KEEP="$2"; REPORT_KEEP="$2"; shift ;;
             --timeout)   require_val "$1" "${2:-}"; OSCAP_TIMEOUT="$2"; shift ;;
             --from)      require_val "$1" "${2:-}"; UNAPPLY_FROM="$2"; shift ;;
@@ -455,6 +462,10 @@ parse_args() {
         if [[ "$MODE" != "scan" && "$MODE" != "scan_cve" && "$MODE" != "schedule" ]]; then
             log_error "--fail-on only applies to --scan, --scan-cve and --schedule."; exit 1
         fi
+    fi
+
+    if [[ -n "$AUTO_UPDATES" && "$AUTO_UPDATES" != on && "$AUTO_UPDATES" != off ]]; then
+        log_error "Invalid --auto-updates: $AUTO_UPDATES (use: on | off)"; exit 1
     fi
 
     if [[ -n "$ONLY_SEVERITY" ]]; then
@@ -1429,7 +1440,7 @@ enabled_services() {
     local ex=""
     [[ -n "$EXCLUSION_SERVICES" ]] && ex=$(echo "$EXCLUSION_SERVICES" | tr ' ' '|')
     systemctl list-unit-files --type=service,timer,socket --state=enabled --no-legend --plain 2>/dev/null \
-        | awk -v a="$DEADMAN_UNIT" -v b="$SCAN_UNIT" 'index($1, a) != 1 && index($1, b) != 1 {print $1}' \
+        | awk -v own="${OWN_FILES%\*}" 'index($1, own) != 1 {print $1}' \
         | { if [[ -n "$ex" ]]; then grep -vE "($ex)" || true; else cat; fi; } \
         | sort -u
 }
@@ -1528,7 +1539,7 @@ PYEOF
 backed_files() {
     local p
     for p in $BACKUP_DIRS; do
-        if [[ -e "$p" || -L "$p" ]]; then find "$p" \( -type f -o -type l \) ! -name "${DEADMAN_UNIT}.*" ! -name "${SCAN_UNIT}.*"; fi
+        if [[ -e "$p" || -L "$p" ]]; then find "$p" \( -type f -o -type l \) ! -name "$OWN_FILES"; fi
     done
 }
 
@@ -1932,7 +1943,7 @@ create_backup() {
     # system has changed — and refuse to go on if it is not sound.
     if [[ ${#existing[@]} -gt 0 ]]; then
         local tar_rc=0
-        tar czf "${backup_dir}/configs.tar.gz" --exclude="${DEADMAN_UNIT}.*" --exclude="${SCAN_UNIT}.*" "${existing[@]}" \
+        tar czf "${backup_dir}/configs.tar.gz" --exclude="$OWN_FILES" "${existing[@]}" \
             2>"${backup_dir}/tar.err" || tar_rc=$?
         # GNU tar: 1 = "file changed as we read it" (benign on a live box), 2 = fatal.
         if [[ $tar_rc -ge 2 ]]; then
@@ -3155,16 +3166,15 @@ scan_cve_dnf() {
     log_detail "Source : ${pm} updateinfo (vendor errata)"
     log_gap
     ensure_tmpdir || exit 1
-    local pid rc=0 cmd=("$pm") query=(list cves --security) out="$report" dnf5=false
+    # dnf translates the severity words. Where skip_if_unavailable is on (dnf5, Amazon
+    # Linux) it drops an unreachable repo in silence: that would read as "0 CVEs".
+    local cmd=(env LC_ALL=C "$pm" '--setopt=*.skip_if_unavailable=False')
+    local pid rc=0 query=(list cves --security) out="$report" dnf5=false
     local advs="${TMP_DIR}/advisories.txt"
     if is_dnf5 "$pm"; then
         # dnf5 reads "cves" as an advisory name and lists no CVE.
         dnf5=true; query=(info --security --json)
         out="${TMP_DIR}/updateinfo.json"; advs="$report"
-    fi
-    if [[ -n "$FAIL_ON" || "$dnf5" == true ]]; then
-        # dnf translates the severity words, and skips a broken repo in silence.
-        cmd=(env LC_ALL=C "$pm" '--setopt=*.skip_if_unavailable=False')
     fi
     cmd+=("${DNF_SEC_OPTS[@]}" -q updateinfo)
     {
@@ -3514,21 +3524,23 @@ report_auto_updates() {
             stamp=/var/lib/apt/periodic/update-success-stamp
             [[ -f "$stamp" ]] && lists=$(stat -c %Y "$stamp" 2>/dev/null || echo 0) || true
             ;;
-        dnf|yum)
+        dnf|yum|zypper)
             what="dnf-automatic"
             local t ts apply timers=(dnf-automatic-install.timer dnf-automatic.timer)
             local confs=(/etc/dnf/automatic.conf)
-            if is_dnf5 "$PKG_MANAGER"; then
+            if [[ "$PKG_MANAGER" == zypper ]]; then
+                what="no timer" timers=()
+            elif is_dnf5 "$PKG_MANAGER"; then
                 # There dnf-automatic.timer is an alias: "is-enabled" is always true.
                 timers=(dnf5-automatic.timer)
                 # dnf5 merges these files, the last setting wins (5.4 adds conf.d).
                 confs=(/etc/dnf/dnf5-plugins/automatic.conf /etc/dnf/automatic.conf /etc/dnf/automatic.conf.d/*.conf)
             fi
-            for t in "${timers[@]}"; do
+            for t in "${UPDATE_UNIT}.timer" "${timers[@]}"; do
                 systemctl is-enabled -q "$t" 2>/dev/null || continue
                 on=true; what="$t"
-                # Only the -install timer applies updates whatever automatic.conf says.
-                if [[ "$t" != dnf-automatic-install.timer ]]; then
+                # Only the -install timer and ours apply updates whatever automatic.conf says.
+                if [[ "$t" != dnf-automatic-install.timer && "$t" != "${UPDATE_UNIT}.timer" ]]; then
                     apply=$(sed -n 's/^apply_updates\s*=\s*//p' "${confs[@]}" 2>/dev/null | tail -1) || true
                     if [[ ! "${apply,,}" =~ ^(yes|true|1|on)[[:space:]]*$ ]]; then
                         on=false; what="$t downloads only, apply_updates = ${apply:-no}"
@@ -3550,7 +3562,7 @@ report_auto_updates() {
 
     log_gap
     if [[ "$on" != true ]]; then
-        log_warn "Automatic security updates are off (${what}) — patching relies on someone running --fix-cve."
+        log_warn "Automatic security updates are off (${what}) — patching relies on someone running --fix-cve. Turn them on: --auto-updates on"
         return 0
     fi
     if [[ -n "$broken" ]]; then
@@ -3580,6 +3592,98 @@ report_auto_updates() {
         fi
     fi
     log_info "Automatic security updates: on (${what}), last run ${when}."
+}
+
+# The [Service] lines that install the same updates as --fix-cve. A repo that is
+# down must not hold back the others, but the run still ends as failed.
+auto_update_service() {
+    local pm; pm=$(command -v "$PKG_MANAGER") || return 1
+    case "$PKG_MANAGER" in
+        dnf|yum)
+            pm+="${DNF_SEC_OPTS[*]:+ ${DNF_SEC_OPTS[*]}} --refresh --setopt=*.skip_if_unavailable"
+            printf '%s\n' "ExecStart=${pm}=True upgrade -y --security" "ExecStart=${pm}=False -q makecache" ;;
+        zypper)
+            # 102: reboot needed. 103: zypper patched itself, the next run does the rest.
+            printf '%s\n' 'Environment=ZYPP_LOCK_TIMEOUT=600' 'SuccessExitStatus=102 103' \
+                "ExecStartPre=-${pm} --non-interactive refresh" \
+                "ExecStart=${pm} patch -y --category security" \
+                "ExecStart=${pm} --non-interactive refresh" ;;
+        *) return 1 ;;
+    esac
+}
+
+remove_auto_updates() {
+    [[ "$PKG_MANAGER" != apt-get ]] || { rm -f "$UPDATE_APT_CONF"; return; }
+    # The service is left alone: stopping it could kill a package transaction.
+    systemctl disable --now "${UPDATE_UNIT}.timer" &>/dev/null || true
+    rm -f "${DEADMAN_DIR}/${UPDATE_UNIT}.service" "${DEADMAN_DIR}/${UPDATE_UNIT}.timer" \
+        "/var/lib/systemd/timers/stamp-${UPDATE_UNIT}.timer" || return 1
+    systemctl daemon-reload 2>/dev/null || true
+    systemctl reset-failed "${UPDATE_UNIT}.service" 2>/dev/null || true
+}
+
+enable_auto_updates_apt() {
+    if [[ "$(dpkg-query -W -f='${db:Status-Abbrev}' unattended-upgrades 2>/dev/null || true)" != ii* ]]; then
+        pkg_lock_check "$PKG_MANAGER" true
+        apt-get update -qq || log_warn "Metadata refresh failed — trying the install anyway."
+        DEBIAN_FRONTEND=noninteractive apt-get install -y unattended-upgrades || return 1
+    fi
+    # What it may install stays with the distro's 50unattended-upgrades.
+    printf '%s\n' '// Written by hardenix --auto-updates on; "--auto-updates off" removes it.' \
+        'APT::Periodic::Enable "1";' 'APT::Periodic::Update-Package-Lists "1";' \
+        'APT::Periodic::Unattended-Upgrade "1";' > "$UPDATE_APT_CONF" || return 1
+    chmod 644 "$UPDATE_APT_CONF" || return 1
+    systemctl enable -q --now apt-daily.timer apt-daily-upgrade.timer
+}
+
+# Not dnf-automatic: it installs every update unless its config is edited, finds
+# nothing on Amazon Linux's locked repos, and zypper has no counterpart.
+enable_auto_updates_timer() {
+    local service unit="${DEADMAN_DIR}/${UPDATE_UNIT}"
+    service=$(auto_update_service) || return 1
+    printf '%s\n' '[Unit]' 'Description=hardenix automatic security updates' \
+        'Wants=network-online.target' 'After=network-online.target' \
+        '' '[Service]' 'Type=oneshot' 'Nice=10' "$service" > "${unit}.service" \
+        && printf '%s\n' '[Unit]' 'Description=hardenix automatic security updates timer' \
+            '' '[Timer]' 'OnCalendar=*-*-* 06:00' 'RandomizedDelaySec=60min' 'Persistent=true' \
+            '' '[Install]' 'WantedBy=timers.target' > "${unit}.timer" \
+        && chmod 644 "${unit}.service" "${unit}.timer" \
+        && systemctl daemon-reload \
+        && systemctl enable -q "${UPDATE_UNIT}.timer" \
+        && systemctl restart "${UPDATE_UNIT}.timer"
+}
+
+run_auto_updates() {
+    log_section "Automatic Security Updates (--auto-updates ${AUTO_UPDATES})"
+    require_native_profile
+    if [[ "$PKG_MANAGER" == pacman ]]; then
+        log_error "Arch has no security-only update channel — nothing was changed."
+        exit 1
+    fi
+    lock_run
+
+    if [[ "$AUTO_UPDATES" == off ]]; then
+        confirm "Remove the automatic updates set up by hardenix?" || { log_warn "Aborted."; exit 0; }
+        remove_auto_updates || { log_error "Could not remove the automatic updates."; exit 1; }
+        log_info "Removed what --auto-updates on had set up. What is left:"
+        report_auto_updates
+        return 0
+    fi
+
+    log_warn "An update can restart the service it touches; a kernel fix still needs a reboot by you."
+    confirm "Install security updates automatically every day?" || { log_warn "Aborted."; exit 0; }
+    local timer="${UPDATE_UNIT}.timer" enable=enable_auto_updates_timer
+    if [[ "$PKG_MANAGER" == apt-get ]]; then timer=apt-daily-upgrade.timer enable=enable_auto_updates_apt; fi
+    if ! "$enable" || ! systemctl is-active -q "$timer"; then
+        remove_auto_updates || true
+        log_error "Could not turn on automatic security updates."
+        exit 1
+    fi
+    log_info "Automatic security updates are on: every day."
+    echo -e "  Next run : ${BOLD}systemctl list-timers ${timer}${NC}"
+    echo -e "  Run now  : ${BOLD}sudo systemctl start ${timer%.timer}.service${NC}"
+    echo -e "  Log      : ${BOLD}journalctl -u ${timer%.timer}.service${NC}"
+    echo -e "  Remove   : ${BOLD}sudo ${SELF_CMD} --auto-updates off${NC}"
 }
 
 # ── Lynis Audit (second-opinion engine) ─────────────────────────────────────────
@@ -3839,10 +3943,8 @@ run_fix_cve() {
     case "$PKG_MANAGER" in
         apt-get) apt-get -o APT::Update::Error-Mode=any update -qq || stale=true ;;
         dnf|yum)
-            local strict=()
-            # dnf5 skips a broken repo in silence, and its updates with it.
-            is_dnf5 "$PKG_MANAGER" && strict=('--setopt=*.skip_if_unavailable=False') || true
-            "$PKG_MANAGER" "${DNF_SEC_OPTS[@]}" -q "${strict[@]}" makecache || stale=true ;;
+            # dnf5 and Amazon Linux skip a broken repo in silence, and its updates with it.
+            "$PKG_MANAGER" "${DNF_SEC_OPTS[@]}" -q '--setopt=*.skip_if_unavailable=False' makecache || stale=true ;;
         zypper)  zypper -q refresh || stale=true ;;
     esac
     [[ "$stale" == false ]] || log_warn "Metadata refresh failed — the security list may be incomplete."
@@ -4440,7 +4542,7 @@ save_current_configs() {
         if [[ -e "$p" || -L "$p" ]]; then existing+=("$p"); fi
     done
     [[ ${#existing[@]} -gt 0 ]] || return 0
-    err=$(umask 077; tar czf "$out" --exclude="${DEADMAN_UNIT}.*" --exclude="${SCAN_UNIT}.*" "${existing[@]}" 2>&1) || rc=$?
+    err=$(umask 077; tar czf "$out" --exclude="$OWN_FILES" "${existing[@]}" 2>&1) || rc=$?
     # tar 1 = a file changed while being read; 2 = fatal
     if [[ "$rc" -ge 2 ]] || ! tar tzf "$out" >/dev/null 2>&1; then
         rm -f "$out"
@@ -4546,7 +4648,7 @@ revert_hardening() {
                             if [[ "$f" == /etc/apparmor.d/local/* ]] \
                                && pkg_owns "/etc/apparmor.d/${f##*/}"; then continue; fi
                             rm -f "$f" 2>>"$err" || true
-                        done < <(find "$path" -type f ! -name "${DEADMAN_UNIT}.*" ! -name "${SCAN_UNIT}.*" -print0)
+                        done < <(find "$path" -type f ! -name "$OWN_FILES" -print0)
                     fi
                     [[ -d "$src" ]] || continue
                     mkdir -p "$path"
@@ -4822,6 +4924,11 @@ run_uninstall() {
     if scan_scheduled; then
         if remove_schedule; then log_info "Scheduled scan removed."
         else log_warn "Could not remove the scan timer — run --unschedule."; fi
+    fi
+
+    # These need nothing of ours to run; dropping them would silently end patching.
+    if [[ -e "$UPDATE_APT_CONF" || -e "${DEADMAN_DIR}/${UPDATE_UNIT}.timer" ]]; then
+        log_info "Automatic security updates stay on — --auto-updates off removes them."
     fi
 
     # Step 1: revert hardening settings (if a backup exists).
@@ -5143,7 +5250,8 @@ main() {
     # check_dependencies would abort on the profile's empty xml_path.
     if [[ "$ARCH_FALLBACK" != "true" \
           && "$MODE" != "unapply" && "$MODE" != "uninstall" \
-          && "$MODE" != "scan_cve" && "$MODE" != "fix_cve" && "$MODE" != "scan_lynis" ]]; then
+          && "$MODE" != "scan_cve" && "$MODE" != "fix_cve" && "$MODE" != "scan_lynis" \
+          && "$MODE" != "auto_updates" ]]; then
         # Service protection only matters for --apply (it stops hardening from
         # removing/disabling a running service). --scan is read-only, so don't
         # prompt there — just report the real compliance state.
@@ -5175,6 +5283,7 @@ main() {
         scan_cve)             run_scan_cve; enforce_fail_on ;;
         schedule)             run_schedule ;;
         fix_cve)              run_fix_cve ;;
+        auto_updates)         run_auto_updates ;;
         apply)                run_apply ;;
         unapply)              run_unapply ;;
         uninstall)            run_uninstall ;;

@@ -530,9 +530,14 @@ apply/unapply sözleşmesine uymak zorunda (bu yüzden ucuz değiller):
       firewalld). Firewall kuralları profillerde bilinçli olarak `exclusions` içinde;
       yani hardening sonrası makinede firewall politikası **yok**. En büyük kapsam
       boşluğu, en yüksek kilitlenme riski → dead-man switch zorunlu.
-- [ ] **unattended-upgrades / dnf-automatic kurulumu.** Durumu *raporlamak* bitti
-      (`report_auto_updates()`, v1.7.0 + v1.8.3 bayat liste uyarısı); *açmak/yapılandırmak*
-      yok. `--fix-cve`'yi elle çalıştırmayı unutan herkes için. Küçük ve yüksek değerli.
+- [x] **Otomatik güvenlik güncellemeleri** ✅ v1.27.0 (2026-12-31) — `--auto-updates on|off`. apt: `unattended-upgrades`;
+      dnf ve zypper: `hardenix-updates.timer`. `dnf-automatic` seçilmedi: varsayılanı bütün güncellemeleri kurar, Amazon
+      Linux'ta kilitli depoda bir şey bulamaz, zypper'da karşılığı yok. VM: Ubuntu 24.04, Rocky 9, Amazon Linux, Leap 16.1'de
+      eski sürüme düşürülen paket güncellendi; `off` sonrası `/etc` eski hâlinde; apply/unapply açık olanı silmiyor, kapatılanı
+      geri getirmiyor. dnf5 yalnız Fedora 43 konteynerinde (timer'sız) denendi.
+      Bu sırada bulunan hata: Amazon Linux'ta `skip_if_unavailable=True` geldiği için erişilemeyen depoda `--fix-cve` "güncel",
+      `--scan-cve` 0 CVE diyordu; artık ikisi de 1 ile biter.
+      Bilinen sınır: dnf/zypper'da elle başlatılan çalışma "last run" sayılmaz, ilk timer çalışmasına kadar "never run" yazar.
 - [ ] **fail2ban + sshd jail**, **AIDE init + zamanlı kontrol**, **mount sıkılaştırma**
       (`/tmp`, `/var/tmp`, `/dev/shm`), **kernel modül kara listesi**, **login banner /
       MOTD**, **core dump/ptrace kısıtları**, **NTP**, **uzak log**.

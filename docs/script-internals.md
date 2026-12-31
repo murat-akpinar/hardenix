@@ -29,7 +29,7 @@ main()
  │                                    #   OVAL_URL, BACKUP_DIRS, EXCLUSION_*, HOOK_*
  │                                    #   ARCH_FALLBACK=true → MODE remapped to *_arch
  │                                    #   and parse_conf() returns early (see below)
- ├─ XCCDF prep — skipped for unapply/uninstall/scan-cve/fix-cve/scan-lynis, and
+ ├─ XCCDF prep — skipped for unapply/uninstall/scan-cve/fix-cve/auto-updates/scan-lynis, and
  │    skipped *entirely* when ARCH_FALLBACK (no SCAP datastream to validate):
  │    ├─ detect_active_services()     # --apply only (scan must stay honest)
  │    ├─ check_dependencies()  ├─ validate_profile()
@@ -37,7 +37,8 @@ main()
  │    └─ setup_tailoring()
  └─ dispatch: run_scan_full (--scan) | run_scan (--scan-compliance)
               | run_scan_lynis | run_scan_cve | run_fix_cve | run_apply
-              | run_unapply | run_uninstall | run_schedule | run_*_arch
+              | run_unapply | run_uninstall | run_schedule | run_auto_updates
+              | run_*_arch
 ```
 
 `parse_args()` validates before anything runs: a second, different mode is a hard
@@ -429,8 +430,8 @@ stopped timer are warned about separately. On dnf5 the timer is
 always accepts), and `apply_updates` is the last value set in
 `/etc/dnf/dnf5-plugins/automatic.conf`, `/etc/dnf/automatic.conf`, then
 `/etc/dnf/automatic.conf.d/*.conf` (read by 5.4, not by 5.2). Off, never run, failed,
-stopped, or last run > 7 days ago → `log_warn`. zypper: no standard mechanism, nothing
-printed.
+stopped, or last run > 7 days ago → `log_warn`. On dnf and zypper `hardenix-updates.timer`
+(`--auto-updates`) is looked at first; zypper has no other mechanism.
 
 **`--fail-on <critical|high|medium|low>`** (`enforce_fail_on()`): exit 2 when a
 pending CVE is at least that severe. A severity, not a CVSS number: dnf gives only
@@ -450,7 +451,8 @@ a word. `--scan` and `--scan-cve` only; any other mode, and Arch, exit 1.
   the scan failed, or when oscap returned `error`, `unknown` or `not evaluated` for an
   advisory, or evaluated nothing.
 - dnf then runs with `LC_ALL=C` (it translates the severity words) and
-  `*.skip_if_unavailable=False` (a skipped repo hides its advisories). dnf5 always runs that way.
+  `*.skip_if_unavailable=False` (a skipped repo hides its advisories). Every dnf scan runs that way: Amazon Linux ships
+  `skip_if_unavailable=True`, and before v1.27.0 an unreachable repo read as 0 CVEs there.
 
 ### `--fix-cve` (`run_fix_cve()`)
 
@@ -464,7 +466,7 @@ dnf5 `updateinfo list --security --updates --json`;
 unsupported). A failed metadata refresh (apt: `Error-Mode=any`, since
 `apt-get update` otherwise exits 0) warns and still installs what is listed;
 with an empty list, or a failed query, it exits 1 instead of reporting "up to
-date". On dnf5 the refresh runs with `*.skip_if_unavailable=False`, so a skipped repo
+date". On dnf the refresh runs with `*.skip_if_unavailable=False`, so a skipped repo
 counts as a failed refresh, and an empty or unknown JSON list after `check-update`
 announced updates is a failed query. Installs only those, then recommends re-running `--scan-cve` to
 verify. The scan→fix→rescan loop is the intended usage. Before the
@@ -475,6 +477,20 @@ running kernel). Ubuntu's kernel USNs test the *running* kernel ("Is kernel
 'linux' running?"), so kernel CVEs stay listed until the reboot. zypper's informational
 exit codes are not failures: `103` (zypper patched itself) triggers a second
 `zypper patch`, `102` is success with a reboot pending.
+
+### `--auto-updates on|off` (`run_auto_updates()`)
+
+- **apt**: installs `unattended-upgrades` when missing, writes
+  `/etc/apt/apt.conf.d/hardenix-updates` (letters sort after the distro's numbers, so it
+  wins) and starts the two `apt-daily*` timers. The allowed origins are not touched.
+- **dnf, zypper**: `hardenix-updates.{service,timer}` in `/etc/systemd/system`. Not
+  `dnf-automatic`: its default installs every update, on Amazon Linux it would search the
+  locked release and find nothing, and zypper has no counterpart. The upgrade skips an
+  unreachable repo, then a strict refresh makes the run end as failed.
+- If a step fails, what was written is removed and the run exits 1.
+- Not part of the hardening: files named `hardenix-*` (`OWN_FILES`) are left out of backups,
+  file lists and service states, so `--unapply` neither removes nor brings them back.
+  `--uninstall` leaves them too, and says so: ending patching in silence would be worse.
 
 ### `--install` / `--install-openscap` / `--install-lynis` / `--uninstall`
 

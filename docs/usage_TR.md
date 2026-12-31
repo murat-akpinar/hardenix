@@ -236,6 +236,7 @@ pipeline için bkz. [Otomasyon / CI](../README_TR.md#otomasyon--ci).
 | `--apply` | Sıkılaştırma uygular (yedek → uygula → doğrula) |
 | `--unapply` | Sistemi apply öncesi haline döndürür (OpenSCAP'i korur) |
 | `--fix-cve` | Yalnızca mevcut güvenlik güncellemelerini kurar |
+| `--auto-updates <on\|off>` | Güvenlik güncellemelerini her gün kendiliğinden kurar ([ayrıntılar](#otomatik-güvenlik-güncellemeleri)) |
 | `--last` | Son taramanın kutusunu diskten tekrar basar — tarama yapmaz |
 | `--diff` | `latest` yedeğini alan apply'ın hangi kuralları düzelttiğini (fail → pass) ve bozduğunu (pass → fail) önceki/sonraki taramalarından listeler — tarama yapmaz |
 | `--level <1\|2\|stig>` | Sıkılaştırma seviyesi: `1` = CIS Level 1 (temel), `2` = CIS Level 2 (sıkı, varsayılan), `stig` = [DISA STIG](#disa-stig) |
@@ -541,7 +542,8 @@ dnf-automatic) gerçekten çalışıp çalışmadığıyla biter: config'te "aç
 yetmez — son çalışma 7 günden eskiyse ya da paket listeleri 7 günden uzun süredir
 yenilenmediyse uyarır (o durumda kuracak bir şey bulamaz ve yine "başarılı" biter).
 Son çalışma hata verdiyse ya da timer çalışmıyorsa da uyarır. apt'de elle başlatılan
-çalışma (`unattended-upgrade`), sonraki günlük çalışmaya kadar başarısız gibi görünür.
+çalışma (`unattended-upgrade`), sonraki günlük çalışmaya kadar başarısız gibi görünür;
+diğer sistemlerde yalnız timer'ın başlattığı çalışmanın tarihi yazılır.
 
 - OVAL feed'i (profildeki `scap.oval_url`) indirilir, Python ile açılır (`bzip2`/`gzip`
   binary'sine gerek yok) ve 24 saat önbelleğe alınır.
@@ -568,10 +570,33 @@ Son çalışma hata verdiyse ya da timer çalışmıyorsa da uyarır. apt'de ell
     kendileri raporda yazar, `--fail-on` her birini kendi severity'siyle sayar.
 - Amazon Linux'ta depolar kurulu sürüme kilitlidir; `--scan-cve` ve `--fix-cve` bu yüzden
   en son sürüme bakar (`--releasever=latest`). Kilitli hâliyle bekleyen CVE görünmezdi.
-- dnf5'te erişilemeyen bir depo, `skip_if_unavailable` işaretli olsa bile taramayı
+- dnf'li sistemlerde erişilemeyen bir depo, `skip_if_unavailable` işaretli olsa bile taramayı
   başarısız yapar: yoksa o deponun advisory'leri haber verilmeden eksik kalırdı.
   `--fix-cve` uyarır ve diğer depolardaki güncellemeleri kurar; onlarda da bir şey yoksa
   "up to date" demek yerine `1` döner.
+
+### Otomatik güvenlik güncellemeleri
+
+`--fix-cve` ancak biri çalıştırırsa işe yarar. Güvenlik güncellemeleri her gün kurulsun diye:
+
+```bash
+sudo ./linuxharden.sh --auto-updates on
+sudo ./linuxharden.sh --auto-updates off     # "on"un kurduğunu kaldırır
+```
+
+- **Ubuntu, Debian**: gerekirse `unattended-upgrades` paketini kurar ve açar. Neyin
+  kurulacağını dağıtımın `50unattended-upgrades` dosyası belirler (varsayılan: güvenlik
+  güncellemeleri; Debian'da kararlı sürümün ara güncellemeleri de).
+- **dnf'li sistemler, openSUSE**: bir systemd timer (`hardenix-updates.timer`, 06:00 artı bir
+  saate kadar rastgele gecikme) `--fix-cve` ile aynı güncellemeleri kurar. Bir depoya
+  ulaşılamazsa diğerlerinden gelen yamalar yine kurulur, ama çalışma başarısız sayılır.
+- `--scan-cve` ve `--scan`, sonunda bunun gerçekten çalışıp çalışmadığını yazar. dnf ve
+  zypper'da hata `systemctl --failed` listesinde de görünür.
+- Güncelleme, ilgili servisi yeniden başlatabilir. **Makineyi asla yeniden başlatmaz**:
+  kernel yaması senin reboot'unu bekler.
+- `off`, `unattended-upgrades` paketine ve dağıtımın kendi ayarına dokunmaz; güncellemelerin
+  baştan açık geldiği Ubuntu'da açık kalırlar.
+- `--apply`, `--unapply` ve `--uninstall` buna dokunmaz. Arch'ta yok.
 
 > Bunu [zamanlı taramayla](#zamanlı-tarama) eşleştirerek sürekli çıkan yeni CVE'leri yakala;
 > `--fail-on` / `--min-score` ile CI'da deploy'ları kapıda durdur.

@@ -237,6 +237,7 @@ the fold.
 | `--apply` | Applies hardening (backup → apply → verify) |
 | `--unapply` | Reverts to the pre-apply state (keeps OpenSCAP installed) |
 | `--fix-cve` | Installs only the available security updates |
+| `--auto-updates <on\|off>` | Installs security updates every day by itself ([details](#automatic-security-updates)) |
 | `--last` | Reprints the last scan's box from disk — no scan is run |
 | `--diff` | Lists which rules the apply behind the `latest` backup fixed (fail → pass) and broke (pass → fail), from its before/after scans — no scan is run |
 | `--level <1\|2\|stig>` | Hardening level: `1` = CIS Level 1 (basic), `2` = CIS Level 2 (strict, default), `stig` = [DISA STIG](#disa-stig) |
@@ -547,7 +548,8 @@ dnf-automatic): "enabled" in config is not enough — it warns when the last run
 more than 7 days old, or when it runs on package lists that have not been refreshed
 for more than 7 days (it then has nothing to install and still "succeeds"). It
 also warns when the last run failed or the timer is not running. On apt, a run you
-started by hand (`unattended-upgrade`) looks like a failed one until the next daily run.
+started by hand (`unattended-upgrade`) looks like a failed one until the next daily run;
+elsewhere only runs started by the timer are dated.
 
 - The OVAL feed (`scap.oval_url` in the profile) is downloaded, decompressed with
   Python (no `bzip2`/`gzip` binary needed), and cached for 24h.
@@ -579,10 +581,33 @@ started by hand (`unattended-upgrade`) looks like a failed one until the next da
 - On Amazon Linux, whose repositories are locked to the installed release, `--scan-cve`
   and `--fix-cve` use the latest release (`--releasever=latest`). The locked view would
   show no pending CVE.
-- On dnf5, a repository that cannot be reached fails the scan, even one marked
+- On dnf systems, a repository that cannot be reached fails the scan, even one marked
   `skip_if_unavailable`: its advisories would be missing without notice. `--fix-cve`
   warns and installs what the other repositories offer; if they offer nothing, it
   exits `1` instead of saying "up to date".
+
+### Automatic security updates
+
+`--fix-cve` helps only when someone runs it. To have security updates installed every day:
+
+```bash
+sudo ./linuxharden.sh --auto-updates on
+sudo ./linuxharden.sh --auto-updates off     # removes what "on" set up
+```
+
+- **Ubuntu, Debian**: installs `unattended-upgrades` if needed and turns it on. What it may
+  install stays with the distro's `50unattended-upgrades` (security updates by default; on
+  Debian also stable point releases).
+- **dnf systems, openSUSE**: a systemd timer (`hardenix-updates.timer`, 06:00 plus up to an
+  hour of random delay) installs the same updates as `--fix-cve`. If a repository is
+  unreachable, the others are still patched, but the run counts as failed.
+- `--scan-cve` and `--scan` end with whether it really works. Failures also show up in
+  `systemctl --failed` on dnf and zypper systems.
+- An update can restart the service it touches. **It never reboots**: a kernel fix waits
+  for your reboot.
+- `off` keeps the `unattended-upgrades` package and the distro's own settings, so on Ubuntu,
+  where updates are on by default, they stay on.
+- `--apply`, `--unapply` and `--uninstall` leave it alone. Not available on Arch.
 
 > Pair this with [scheduled runs](#scheduled-scans) to catch the steady stream of new CVEs, and use
 > `--fail-on` / `--min-score` to gate deployments in CI.

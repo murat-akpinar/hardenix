@@ -61,6 +61,7 @@ gate() { # <severity> <cve_gate line>
 }
 cve_oval() { FAIL_ON=high POSTURE_STATS="$TMP_DIR/stats"; print_cve_summary "$1" "$WORK/feed.xml"; cat "$POSTURE_STATS"; echo "."; }
 cve_dnf() { FAIL_ON=high POSTURE_STATS="$TMP_DIR/stats"; print_cve_summary_dnf "$WORK/cves.txt" "$WORK/advs.txt"; cat "$POSTURE_STATS"; }
+auto_service() { PKG_MANAGER=$1; DNF_SEC_OPTS=("${@:2}"); eval "$1() { :; }"; auto_update_service; echo "."; }
 EOF_CASES
 
 cat > "$WORK/ds.xml" <<'EOF_XML'
@@ -125,6 +126,10 @@ check "unknown option"         1 "Unknown option: --scna" args --scna
 check "two modes"              1 "Conflicting modes: --scan and --apply" args --scan --apply
 check "missing value"          1 "--level requires a value" args --scan --level
 check "flag as value"          1 "--level requires a value" args --apply --level --yes
+check "auto-updates on"        0 "mode=auto_updates" args --auto-updates on
+check "auto-updates bad"       1 "Invalid --auto-updates: yes" args --auto-updates yes
+check "auto-updates no value"  1 "--auto-updates requires a value" args --auto-updates --yes
+check "auto-updates + dry-run" 1 "nothing was run" args --auto-updates on --dry-run
 check "bad level"              1 "Invalid --level: 3" args --scan --level 3
 check "bad format"             1 "Invalid --format" args --scan --format pdf
 check "bad fail-on"            1 "Invalid --fail-on" args --scan --fail-on severe
@@ -142,6 +147,14 @@ check "min-score overflow"     1 "Invalid --min-score" args --scan --min-score 1
 # Bash reads a leading zero as octal.
 check "leading zeros"          0 "min=90 keep=10/10 timeout=8 deadman=60" args --apply --min-score 090 --keep 010 --timeout 08 --deadman 060
 check "zero stays zero"        0 "min=0 keep=0/0 timeout=0" args --scan --min-score 0 --keep 00 --timeout 000
+
+# ── Automatic updates ─────────────────────────────────────────────────────────
+check "dnf service"            0 "ExecStart=dnf --refresh --setopt=*.skip_if_unavailable=True upgrade -y --security
+ExecStart=dnf --refresh --setopt=*.skip_if_unavailable=False -q makecache
+." auto_service dnf
+check "dnf service, Amazon"    0 "ExecStart=dnf --releasever=latest --refresh" auto_service dnf --releasever=latest
+check "zypper service"         0 "ExecStart=zypper patch -y --category security" auto_service zypper
+check "no service for pacman"  1 "" auto_service pacman
 
 # ── Gates ─────────────────────────────────────────────────────────────────────
 check "score meets"            0 "Score 50.0% meets" min_score 50

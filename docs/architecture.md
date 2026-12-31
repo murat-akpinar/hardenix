@@ -53,7 +53,7 @@ layers are roadmap (see `todo.md`):
 | 1. Compliance hardening | CIS / ANSSI / STIG baseline | `--scan` / `--apply` / `--unapply` via `oscap xccdf eval [--remediate]` | ✅ |
 | 1b. Second-opinion audit | Lynis hardening index, warnings | `--scan-lynis` (also inside `--scan`) | ✅ |
 | 2. Vulnerability visibility | Known CVEs in installed packages | `--scan-cve` via vendor OVAL feed or `dnf updateinfo` | ✅ |
-| 3. Patching | Install security updates only | `--fix-cve` | ✅ |
+| 3. Patching | Install security updates only | `--fix-cve`, daily: `--auto-updates` | ✅ |
 | 4. Runtime detection | auditd / AIDE / fail2ban modules | FAZ 7 | 🔜 |
 | 5. Drift & alerting | Scheduled scans, trend; notifications 🔜 | `--schedule` (systemd timer) + `history.jsonl`; fleet UI does it centrally | ✅ / 🔜 |
 
