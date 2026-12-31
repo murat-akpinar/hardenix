@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.21.1"
+readonly SCRIPT_VERSION="1.22.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -64,7 +64,7 @@ readonly SCAN_UNIT="hardenix-scan"               # --schedule; lives in DEADMAN_
 readonly SCAN_DIR="${BACKUP_BASE}/scheduled"     # root-only script + profile it runs
 readonly SCAN_STAMP="/var/lib/systemd/timers/stamp-hardenix-scan.timer"
 # ENV_PROFILE is the internal key into scap.profiles; it is driven solely by --level.
-# Default: level 2 (strict). --level 1 switches to the basic baseline.
+# Default: level 2 (strict). --level 1 switches to the basic baseline, stig to DISA STIG.
 ENV_PROFILE="production"
 SEC_LEVEL="2" SEC_LEVEL_LABEL="CIS Level 2 (strict)"
 
@@ -223,7 +223,7 @@ usage() {
     echo "  --fix-cve      Install pending security updates"
     echo ""
     echo -e "${BOLD}Options${NC}"
-    echo "  --level <1|2>  Hardening level: 1 = basic, 2 = strict (default: 2)"
+    echo "  --level <n>    Hardening level: 1 = basic, 2 = strict (default), stig = DISA STIG"
     echo "  --dry-run      Show what --apply would change, change nothing"
     echo "  --yes          Assume yes for every prompt (CI / unattended)"
     echo "  --deadman <m>  Auto-revert after <m> minutes unless --confirm arrives"
@@ -253,7 +253,7 @@ usage_full() {
     echo "  --uninstall          Revert hardening, then remove OpenSCAP + SCAP packages"
     echo ""
     echo -e "${BOLD}Options${NC}"
-    echo "  --level <1|2>        Hardening level: 1 = basic, 2 = strict (default: 2)"
+    echo "  --level <1|2|stig>   Hardening level: 1 = basic, 2 = strict (default), stig"
     echo "  --dry-run            Show what --apply would change, change nothing"
     echo "  --yes                Assume yes for every prompt (CI / unattended)"
     echo "  --deadman <min>      Auto-revert after <min> minutes unless --confirm arrives"
@@ -293,6 +293,7 @@ usage_full() {
     echo -e "${BOLD}Hardening levels${NC}"
     echo "  1  Basic, practical hardening — safe for everyday servers"
     echo "  2  Strict hardening for high-security / regulated environments (default)"
+    echo "  stig  DISA STIG — RHEL/Rocky/Alma 9 and Ubuntu only; the most invasive one"
     echo "  Debian uses ANSSI BP-028 and Fedora uses OSPP instead of CIS; there"
     echo "  level 2 means the strict baseline and level 1 the light one."
     echo ""
@@ -476,7 +477,8 @@ parse_args() {
     case "$SEC_LEVEL" in
         1) ENV_PROFILE="development"; SEC_LEVEL_LABEL="CIS Level 1 (basic)" ;;
         2) ENV_PROFILE="production";  SEC_LEVEL_LABEL="CIS Level 2 (strict)" ;;
-        *) log_error "Invalid --level: $SEC_LEVEL (use: 1 | 2)"; exit 1 ;;
+        stig) ENV_PROFILE="stig";     SEC_LEVEL_LABEL="DISA STIG" ;;
+        *) log_error "Invalid --level: $SEC_LEVEL (use: 1 | 2 | stig)"; exit 1 ;;
     esac
 
     if [[ "$DRY_RUN" == true && "$MODE" != "apply" ]]; then
@@ -609,7 +611,10 @@ excl  = c.get('exclusions', {})
 hooks = c.get('hooks', {})
 
 profiles   = scap.get('profiles', {})
-profile_id = profiles.get(env) or profiles.get('production') or ''
+profile_id = profiles.get(env) or ''
+# Never for stig: the report would call another baseline "STIG".
+if not profile_id and env != 'stig':
+    profile_id = profiles.get('production') or ''
 
 print(f'PKG_MANAGER={q(pkgs.get("manager",""))}')
 print(f'OSCAP_PKG={q(pkgs.get("oscap",""))}')
@@ -646,6 +651,11 @@ PYEOF
     if [[ -n "$META_DISTRO" && -n "${DISTRO_ID:-}" && "$META_DISTRO" != "$DISTRO_ID" ]]; then
         log_warn "Profile targets '${META_DISTRO}${META_VERSION:+ $META_VERSION}' but this machine is '${DISTRO_ID} ${DISTRO_VERSION:-}'."
         echo -e "  Continuing with $(basename "$CONF_FILE") as asked — expect wrong paths if that was not deliberate." >&2
+    fi
+
+    if [[ "$ENV_PROFILE" == stig && -z "$PROFILE_ID" ]]; then
+        log_error "--level stig: no STIG baseline for this distro ($(basename "$CONF_FILE") has no scap.profiles.stig)."
+        exit 1
     fi
 
     if [[ "$ARCH_FALLBACK" == "true" ]]; then
@@ -936,6 +946,40 @@ protect_sudo() {
         done
         log_warn "Nobody could become root afterwards, not even to run --unapply — rule excluded."
         echo -e "  To apply it: give an admin a password and a sudo entry without NOPASSWD, then re-run."
+    fi
+}
+
+# The FIPS crypto policy (STIG, OSPP) makes sshd refuse ed25519 and sk- keys. Measured
+# 2026-12-31: STIG on Rocky 9 shut out the only admin of the test box mid-apply.
+# Nobody left with a key FIPS accepts and sudo: exclude the rule. Otherwise warn.
+protect_ssh_keys() {
+    local r=configure_crypto_policy
+    [[ "$EXCLUSION_RULES" != *"content_rule_${r}"* && -f "$XML_PATH" ]] || return 0
+    command -v update-crypto-policies &>/dev/null && profile_selects "$r" || return 0
+
+    local u home keys affected=() lost=() keep=()
+    while IFS=: read -r u _ _ _ _ home _; do
+        keys="${home}/.ssh/authorized_keys"
+        [[ "$u" != root && -s "$keys" ]] || continue    # root SSH login is turned off anyway
+        if grep -qE '^[^#]*(ssh-ed25519|sk-[a-z0-9@.-]+) AAAA' "$keys"; then affected+=("$u"); fi
+        if ! grep -qE '^[^#]*(ssh-rsa|ecdsa-sha2-nistp[0-9]+) AAAA' "$keys"; then
+            lost+=("$u")
+        elif grep -qE '^ +\(' <<< "$(LC_ALL=C sudo -n -l -U "$u" 2>/dev/null || true)"; then
+            keep+=("$u")
+        fi
+    done < <(getent passwd)
+    [[ ${#affected[@]} -gt 0 ]] || return 0
+
+    echo ""
+    log_warn "The baseline sets the FIPS crypto policy: SSH stops accepting ed25519 and security-key (sk-) keys."
+    echo -e "  Has such a key: ${BOLD}${affected[*]}${NC}"
+    if [[ ${#lost[@]} -gt 0 ]]; then echo -e "  Has no other SSH key: ${BOLD}${lost[*]}${NC}"; fi
+    if [[ ${#keep[@]} -gt 0 ]]; then
+        echo -e "  Still able to log in, with sudo: ${BOLD}${keep[*]}${NC} (with the RSA or ECDSA key)"
+    else
+        EXCLUSION_RULES="${EXCLUSION_RULES:+$EXCLUSION_RULES }xccdf_org.ssgproject.content_rule_${r}"
+        log_warn "No admin could log in with a key afterwards — rule excluded."
+        echo -e "  To apply it: add an RSA or ECDSA key for an admin, then re-run."
     fi
 }
 
@@ -1273,9 +1317,10 @@ password_aging() {
     awk -F: -v OFS=: '{print $1,$4,$5,$6,$7}' /etc/shadow
 }
 
-# Remediation also chmods logs and user init files, which no config path holds.
+# Remediation also chmods logs, user init files and journalctl, which no config
+# path holds.
 log_and_home_paths() {
-    echo /var/log
+    printf '%s\n' /var/log /usr/bin/journalctl
     awk -F: '($3==0 || ($3>=1000 && $3<65534)) && $6!="/" {print $6}' /etc/passwd
 }
 
@@ -1296,6 +1341,8 @@ def record():
     for h in homes:
         if os.path.isdir(h):
             paths += [h] + [os.path.join(h, n) for n in os.listdir(h) if n.startswith('.')]
+        elif os.path.isfile(h):
+            paths.append(h)
     with open(listing, 'w') as out:
         for p in paths:
             try:
@@ -1655,7 +1702,7 @@ try:
         'version':     version,
         'mode':        mode.replace('_', '-'),
         # The CVE and Lynis scans do not depend on --level.
-        'level':       int(level) if mode in ('scan', 'scan_compliance') else None,
+        'level':       (int(level) if level.isdigit() else level) if mode in ('scan', 'scan_compliance') else None,
         'score':       score,
         'cve_count':   num('cve_total', int),
         'lynis_index': num('lynis_index', int),
@@ -4777,7 +4824,7 @@ main() {
         fi
         check_dependencies
         validate_profile
-        if [[ "$MODE" == "apply" ]]; then protect_sudo; fi
+        if [[ "$MODE" == "apply" ]]; then protect_sudo; protect_ssh_keys; fi
         setup_tailoring
     fi
 

@@ -72,6 +72,8 @@ Details: [What each layer does](docs/usage.md#what-each-layer-does) · [Backup &
 ## Supported Distributions
 
 `--level 2` (default) selects the strict baseline; `--level 1` selects the basic one.
+`--level stig` selects the DISA STIG on Ubuntu 22.04/24.04 and RHEL/Rocky/AlmaLinux 9
+([read this first](docs/usage.md#disa-stig)).
 
 | Distribution | Level 2 — strict (default) | Level 1 — basic (`--level 1`) | Engine |
 |--------------|----------------------------|-------------------------------|--------|

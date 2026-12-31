@@ -113,6 +113,27 @@ sudo ./linuxharden.sh --apply --level 2    # strict (default)
 > `--level` is the single way to choose the baseline; when omitted it defaults to level 2 (strict).
 > Running `--apply` with no level defaults to Level 2 (strict).
 
+### DISA STIG
+
+`--level stig` selects the DISA STIG baseline on Ubuntu 22.04/24.04 and RHEL/Rocky/AlmaLinux 9.
+SSG has none for the other distros; there the option is an error, not a fallback. It is a
+separate baseline, not "level 3": use it when a contract or regulation asks for STIG.
+
+It is the most invasive choice. Run `--dry-run --level stig` first and apply with `--deadman`:
+
+- **SSH keys (RHEL family):** the FIPS crypto policy makes SSH refuse ed25519 and security-key
+  (`sk-`) keys. If no admin has an RSA or ECDSA key, the rule is excluded and the run says so.
+- **Programs (RHEL family):** `fapolicyd` blocks programs that did not come from a package, for
+  every user but root. `usbguard` blocks USB devices plugged in later.
+- **sssd (Ubuntu):** the baseline installs and enables `sssd` without a login domain, so
+  `sssd.service` shows as failed until you configure one. Local logins keep working.
+- **Repositories (RHEL family):** EPEL is disabled, so Lynis no longer gets updates from it.
+- **FIPS mode itself is not turned on**, and separate partitions, disk encryption and a boot
+  loader password are not set up. Those rules stay failed.
+- `--unapply` reverts it like the other levels. An SELinux label rule for `/var/log/faillock`
+  stays on the RHEL family; it is harmless. Added packages stay too, and `libreswan` ships
+  sysctl defaults that keep ICMP redirects off.
+
 ---
 
 ## Usage
@@ -178,7 +199,7 @@ the fold.
 | `--fix-cve` | Installs only the available security updates |
 | `--last` | Reprints the last scan's box from disk — no scan is run |
 | `--diff` | Lists which rules the apply behind the `latest` backup fixed (fail → pass) and broke (pass → fail), from its before/after scans — no scan is run |
-| `--level <1\|2>` | Hardening level: `1` = CIS Level 1 (basic), `2` = CIS Level 2 (strict, default) |
+| `--level <1\|2\|stig>` | Hardening level: `1` = CIS Level 1 (basic), `2` = CIS Level 2 (strict, default), `stig` = [DISA STIG](#disa-stig) |
 | `--dry-run` | Shows what `--apply` would change, grouped by severity — changes nothing. With any other mode it is an error, nothing runs |
 | `--yes` | Assumes yes for every prompt (non-interactive / CI) |
 | `--deadman <min>` | With `--apply`: auto-revert after `<min>` minutes unless `--confirm` |

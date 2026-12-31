@@ -17,6 +17,7 @@ scap:
   profiles:
     production:  xccdf_org.ssgproject.content_profile_cis_level2_server  # --level 2
     development: xccdf_org.ssgproject.content_profile_cis_level1_server  # --level 1
+    stig:        xccdf_org.ssgproject.content_profile_stig  # --level stig
 
 backup:
   config_dirs:
@@ -73,6 +74,12 @@ backup:
     - /etc/bash.bashrc
     - /etc/chrony
     - /etc/chrony.conf
+    # Written by the STIG baseline (measured 2026-12-31)
+    - /etc/apt/apt.conf.d
+    - /etc/tmpfiles.d
+    - /etc/sssd
+    - /etc/pam_pkcs11
+    - /etc/nsswitch.conf
     - /etc/ufw
 
 exclusions:

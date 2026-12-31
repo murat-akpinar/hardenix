@@ -301,7 +301,7 @@ that fails it asks; `--yes`, so also the dead-man revert, goes on without the co
    turns it on again when `accounts_password_pam_retry` needs it (`enable_pwquality()`).
    **Password aging** (min/max/warn/inactive) is put back with `chage`, only for
    accounts whose values differ; hashes and expiry dates are never recorded.
-   **Log and init file permissions** (`/var/log`, home directories and their dot
+   **Log and init file permissions** (`/var/log`, `journalctl`, home directories and their dot
    files) come from `perms.jsonl`: only modes made stricter since the backup are
    given back, owner and group must still match, and no symlink is followed.
 2. **SELinux contexts.** On enforcing systems (RHEL family) a tar/cp restore
@@ -478,7 +478,7 @@ Written by `create_backup()` before any mutation; consumed by `revert_hardening(
 ├── configs.tar.gz          # profile's backup.config_dirs (minus exclusions.paths)
 ├── absent_paths.txt        # config_dirs entries that did not exist
 ├── password_aging.txt      # name:min:max:warn:inactive (0600, no hashes)
-├── perms.jsonl             # modes under /var/log and home dot files (0600)
+├── perms.jsonl             # modes under /var/log, of journalctl and home dot files (0600)
 ├── packages_removed.txt    # what the remediation removed
 ├── kernel_args.txt         # dnf: added<TAB>replaced kernel arguments, only if any
 ├── sugroup_created         # marker, only if the apply created the group
@@ -525,7 +525,8 @@ it only removes hardenix's own old reports.
 
 - The numbers come from `POSTURE_STATS`, created empty for every run, so an earlier
   run cannot leak in. A number no layer recorded is `null`, never 0; so is the score
-  when no rule passed or failed. `level` is `null` for the CVE and Lynis scans.
+  when no rule passed or failed. `level` is `1`, `2` or `"stig"`, and
+  `null` for the CVE and Lynis scans.
 - It runs from the EXIT trap (`cleanup()`): a failed or interrupted scan and a
   `--min-score` exit 2 are recorded too. A run that stops before the scan starts
   (no root, bad profile, missing oscap) is not.
@@ -552,7 +553,7 @@ PyYAML) into globals:
 | `packages` | package manager, oscap + SSG package names |
 | `scap.xml_path` | SCAP datastream location |
 | `scap.oval_url` | CVE feed for `--scan-cve` (OVAL engines only) |
-| `scap.profiles.production` / `.development` | XCCDF profile ID for `--level 2` / `--level 1` |
+| `scap.profiles.production` / `.development` / `.stig` | XCCDF profile ID for `--level 2` / `--level 1` / `--level stig`. A missing `development` falls back to `production`; a missing `stig` is an error |
 | `backup.config_dirs` | what `create_backup()` archives |
 | `exclusions.rules/services/paths` | tailoring + backup filters |
 | `hooks.pre_hardening/post_hardening/on_rollback` | user extension points |
@@ -581,6 +582,11 @@ each apply would only dump the live ruleset to `/etc/inet-filter.rules`.
 the profile selects `sudo_remove_nopasswd` or `sudo_require_authentication`, it asks
 `sudo -l -U` which accounts keep a full entry without `NOPASSWD` and have a password.
 None, and root has no password either: the rule is excluded. Otherwise it warns.
+
+`protect_ssh_keys()` follows it, on systems with `update-crypto-policies`. If the profile
+selects `configure_crypto_policy` (STIG: the FIPS policy, which refuses ed25519 and `sk-`
+keys), it reads each `~/.ssh/authorized_keys`. No account with sudo has an RSA or ECDSA
+key: the rule is excluded. Otherwise it warns if any account has an ed25519 or `sk-` key. It does not see `AuthorizedKeysCommand`.
 
 `warn_firewalld()` covers the opposite case on dnf/zypper systems: firewalld is
 off and `service_firewalld_enabled` is not excluded, so the apply may turn it on.

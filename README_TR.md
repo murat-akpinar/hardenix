@@ -72,6 +72,8 @@ Ayrıntılar: [Katmanlar ne yapar](docs/usage_TR.md#katmanlar-ne-yapar) · [Yede
 ## Desteklenen Dağıtımlar
 
 `--level 2` (varsayılan) sıkı profili, `--level 1` temel profili seçer.
+`--level stig`, Ubuntu 22.04/24.04 ve RHEL/Rocky/AlmaLinux 9'da DISA STIG'i seçer
+([önce bunu okuyun](docs/usage_TR.md#disa-stig)).
 
 | Dağıtım | Level 2 — sıkı (varsayılan) | Level 1 — temel (`--level 1`) | Motor |
 |---------|-----------------------------|-------------------------------|-------|

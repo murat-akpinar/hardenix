@@ -419,9 +419,13 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       Ubuntu 22.04/24.04 temiz; Leap 15 hatalı (aşağıda); Arch'ta datastream yok. **Kalan:** Rocky 9
       (`ssg-rl9-ds.xml` yalnız Rocky paketinde; dosya dizine konursa o da denetlenir). CI'a bağlanmadı:
       her push'ta büyük indirme ister ve Leap 15 yüzünden kırmızı olur.
-- [ ] **STIG profili desteği** (`--level stig`). SSG'de zaten var; `--level` case'ine
-      üçüncü dal + profil anahtarı yeter. SSG 0.1.83'te RHEL/Alma 9, Ubuntu
-      22.04/24.04 ve SLE 15'te var; Debian ve Fedora'da yok. README "STIG" diyor ama bugün seçilemiyor.
+- [x] **STIG profili desteği** ✅ v1.22.0 — `--level stig`: Ubuntu 22.04/24.04, RHEL/Rocky/Alma 9. Diğerlerinde
+      başka profile düşmez, exit 1. Leap 15'e eklenmedi (profili zaten kırık, aşağıda). FIPS kripto politikası ed25519
+      anahtarını reddediyor, Rocky VM'de SSH kapandı → `protect_ssh_keys()`: RSA/ECDSA anahtarlı yönetici yoksa kural
+      hariç. VM: Ubuntu 24.04 %46.2 → %95.9, Rocky 9.9 %38.0 → %96.3 (kripto kuralı hariçken %95.3); ikinci apply
+      kalıcı değişiklik yapmadı, unapply + reboot sonrası yalnız eklenen paketlerin izi kaldı. Dead-man, fapolicyd
+      açıkken de geri aldı. Denenmedi: RHEL 9, Alma 9, Ubuntu 22.04 (yalnız profil ID'leri SSG 0.1.83'te doğrulandı).
+- [ ] **Debian: `/boot/System.map-*` izinleri `--unapply` sonrası 600 kalıyor** (önce 644; level 1, 2026-12-31).
 - [ ] **Yeni profiller:** Debian 13, RHEL/Rocky/Alma 10, sonra RHEL/Rocky/Alma 8 ve Amazon
       Linux 2023. SSG 0.1.83'te içerikleri var. Ubuntu 26.04 bekliyor: datastream'i var ama
       içinde henüz hiç profil yok. Ubuntu 20.04 ve Debian 11 çıkarıldı (destekleri bitti).

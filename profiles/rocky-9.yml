@@ -15,6 +15,7 @@ scap:
   profiles:
     production:  xccdf_org.ssgproject.content_profile_cis           # --level 2 (CIS L2 Server)
     development: xccdf_org.ssgproject.content_profile_cis_server_l1  # --level 1 (CIS L1 Server)
+    stig:        xccdf_org.ssgproject.content_profile_stig  # --level stig
 
 backup:
   config_dirs:
@@ -64,6 +65,20 @@ backup:
     - /etc/firewalld
     - /etc/krb5.conf.d
     - /etc/chrony.conf
+    # Written by the STIG baseline (measured 2026-12-31)
+    - /etc/chrony.d
+    - /etc/sssd
+    - /etc/dnf/dnf.conf
+    - /etc/yum.repos.d
+    - /etc/NetworkManager/NetworkManager.conf
+    - /etc/NetworkManager/conf.d
+    # Not the whole directory: the other rules belong to the package that stays
+    - /etc/fapolicyd/fapolicyd.conf
+    - /etc/fapolicyd/rules.d/99-deny-everything.rules
+    - /etc/usbguard
+    - /etc/tmpfiles.d
+    - /etc/csh.cshrc
+    - /etc/aliases
 
 exclusions:
   rules:

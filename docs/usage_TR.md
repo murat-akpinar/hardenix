@@ -111,6 +111,28 @@ sudo ./linuxharden.sh --apply --level 2    # sıkı (varsayılan)
 
 > `--level`, baseline'ı seçmenin tek yoludur; belirtilmezse Level 2 (sıkı) varsayılır.
 
+### DISA STIG
+
+`--level stig`, Ubuntu 22.04/24.04 ve RHEL/Rocky/AlmaLinux 9'da DISA STIG profilini seçer.
+SSG diğer dağıtımlar için STIG yayımlamıyor; orada bu seçenek başka profile geçmez, hata verir.
+"Level 3" değil, ayrı bir baseline'dır: bir sözleşme ya da mevzuat STIG istiyorsa kullanın.
+
+En çok şeyi değiştiren seçenektir. Önce `--dry-run --level stig` çalıştırın, `--deadman` ile uygulayın:
+
+- **SSH anahtarları (RHEL ailesi):** FIPS kripto politikası yüzünden SSH, ed25519 ve güvenlik
+  anahtarı (`sk-`) türlerini reddeder. Hiçbir yöneticinin RSA ya da ECDSA anahtarı yoksa kural
+  hariç tutulur ve bu ekrana yazılır.
+- **Programlar (RHEL ailesi):** `fapolicyd`, paketten gelmeyen programları root dışındaki
+  kullanıcılar için engeller. `usbguard`, sonradan takılan USB aygıtlarını engeller.
+- **sssd (Ubuntu):** profil `sssd`'yi oturum alanı (domain) tanımlamadan kurup açar; siz tanımlayana
+  kadar `sssd.service` hatalı görünür. Yerel oturumlar çalışmaya devam eder.
+- **Depolar (RHEL ailesi):** EPEL kapatılır; Lynis oradan güncelleme alamaz.
+- **FIPS modunun kendisi açılmaz**; ayrı disk bölümleri, disk şifreleme ve önyükleyici parolası
+  da kurulmaz. Bu kurallar başarısız görünmeye devam eder.
+- `--unapply` diğer seviyeler gibi geri alır. RHEL ailesinde `/var/log/faillock` için bir SELinux
+  etiket kuralı kalır; zararsızdır. Eklenen paketler de kalır; `libreswan` paketinin kendi sysctl
+  ayarları ICMP yönlendirmelerini kapalı tutar.
+
 ---
 
 ## Kullanım
@@ -175,7 +197,7 @@ pipeline için bkz. [Otomasyon / CI](../README_TR.md#otomasyon--ci).
 | `--fix-cve` | Yalnızca mevcut güvenlik güncellemelerini kurar |
 | `--last` | Son taramanın kutusunu diskten tekrar basar — tarama yapmaz |
 | `--diff` | `latest` yedeğini alan apply'ın hangi kuralları düzelttiğini (fail → pass) ve bozduğunu (pass → fail) önceki/sonraki taramalarından listeler — tarama yapmaz |
-| `--level <1\|2>` | Sıkılaştırma seviyesi: `1` = CIS Level 1 (temel), `2` = CIS Level 2 (sıkı, varsayılan) |
+| `--level <1\|2\|stig>` | Sıkılaştırma seviyesi: `1` = CIS Level 1 (temel), `2` = CIS Level 2 (sıkı, varsayılan), `stig` = [DISA STIG](#disa-stig) |
 | `--dry-run` | `--apply`'ın neyi değiştireceğini severity'ye göre gösterir — hiçbir şey değiştirmez. Başka bir modla hata verir, hiçbir şey çalışmaz |
 | `--yes` | Her prompta evet varsayar (etkileşimsiz / CI) |
 | `--deadman <dk>` | `--apply` ile: `<dk>` dakika sonra `--confirm` yoksa otomatik geri al |
