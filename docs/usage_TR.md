@@ -468,8 +468,9 @@ advisory referansı olarak gösterilir. Tam liste HTML raporda.
 Ubuntu/Debian'da önce bir **advisory listesi** gelir — kurulacak her güncelleme için
 tek satır, en kötüsü önce — çünkü tek bir kernel advisory'si 1000+ CVE taşıyıp diğer
 tüm paketleri ekrandan itebilir. Dağıtım arşivi dışından gelen paketler (Docker,
-GitLab, yerel `.deb`) bir uyarıda listelenir: vendor feed'i onları bilmez, tarama
-da bilemez. Her CVE satırı etkilenen paketi de yazar (`glib2.0`, `kernel`, …): CVE
+GitLab, yerel `.deb` ve `.rpm`) dnf'li sistemlerde de bir uyarıda listelenir: vendor
+verisi onları bilmez, tarama da bilemez. EPEL paketleri listelenmez, çünkü EPEL kendi
+advisory'lerini yayımlar. Her CVE satırı etkilenen paketi de yazar (`glib2.0`, `kernel`, …): CVE
 numarası vendor'dan bağımsızdır, web'de aranınca çoğu zaman başka bir vendor'ın
 sayfası çıkar. Tarama, **otomatik güvenlik güncellemelerinin** (unattended-upgrades /
 dnf-automatic) gerçekten çalışıp çalışmadığıyla biter: config'te "açık" olması

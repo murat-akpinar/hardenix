@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.20.7"
+readonly SCRIPT_VERSION="1.21.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -2948,6 +2948,7 @@ scan_cve_dnf() {
     stat_put cve_report "$report"
     prune_reports cve
     print_cve_summary_dnf "$report" "$(cve_list_budget)"
+    warn_third_party third_party_packages_rpm
 }
 
 # Debian/Ubuntu (and SUSE): evaluate the vendor OVAL feed with oscap.
@@ -3048,13 +3049,28 @@ scan_cve_oval() {
 
     print_cve_summary "$results" "$feed" "$(cve_list_budget)"
 
-    if [[ "$PKG_MANAGER" == "apt-get" ]]; then
-        local third; mapfile -t third < <(third_party_packages | strip_ctl)
-        if [[ ${#third[@]} -gt 0 ]]; then
-            log_warn "${#third[@]} installed package(s) come from outside the distro archive — this CVE scan does not cover them:"
-            echo "    $(printf '%s ' "${third[@]:0:12}")$([[ ${#third[@]} -gt 12 ]] && echo "… (+$(( ${#third[@]} - 12 )))" || true)"
-        fi
+    if [[ "$PKG_MANAGER" == "apt-get" ]]; then warn_third_party third_party_packages; fi
+}
+
+# warn_third_party <function that lists the packages>
+warn_third_party() {
+    local third; mapfile -t third < <("$1" | strip_ctl)
+    if [[ ${#third[@]} -gt 0 ]]; then
+        log_warn "${#third[@]} installed package(s) come from outside the distro archive — this CVE scan does not cover them:"
+        echo "    $(printf '%s ' "${third[@]:0:12}")$([[ ${#third[@]} -gt 12 ]] && echo "… (+$(( ${#third[@]} - 12 )))" || true)"
     fi
+}
+
+# The dnf side goes by the RPM vendor: repo ids differ per distro and are lost for
+# local installs. EPEL ("Fedora Project") publishes security errata, so it counts as
+# covered. Without a distro vendor to compare with, say nothing.
+third_party_packages_rpm() {
+    local vendor
+    vendor=$(rpm -qf --qf '%{VENDOR}\n' /etc/os-release 2>/dev/null | head -1) || return 0
+    [[ -n "$vendor" && "$vendor" != "(none)" ]] || return 0
+    rpm -qa --qf '%{NAME}\t%{VENDOR}\n' 2>/dev/null \
+        | V="$vendor" awk -F'\t' '$1 != "gpg-pubkey" && $2 != ENVIRON["V"] && $2 != "Fedora Project" { print $1 }' \
+        | sort -u || true
 }
 
 # Installed packages no Ubuntu/Debian repo ships (Docker, GitLab, local .debs).

@@ -475,8 +475,9 @@ only as the advisory that ships the fix. The full list is in the HTML report.
 On Ubuntu/Debian an **advisory list** comes first — one line per update to
 install, worst first — because a single kernel advisory can carry 1000+ CVEs and
 would otherwise push every other package off the screen. Packages from outside
-the distro archive (Docker, GitLab, local `.deb`s) are named in a warning: the
-vendor feed does not know them, so neither does the scan. Each CVE row also
+the distro archive (Docker, GitLab, local `.deb`s and `.rpm`s) are named in a warning,
+on dnf systems too: the vendor data does not know them, so neither does the scan.
+EPEL packages are not named, because EPEL publishes its own advisories. Each CVE row also
 names the affected package (`glib2.0`, `kernel`, …): a CVE id is vendor-neutral,
 and looking one up on the web often lands on another vendor's page. The scan ends with
 whether **automatic security updates** really run (unattended-upgrades /

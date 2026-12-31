@@ -433,10 +433,11 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       yalnız ANSSI/PCI/STIG/standard…). Dağıtım paketinde olup olmadığına bakılmadı.
 - [ ] **Rocky'de GitHub'dan SSG indirme yolu çalışamaz:** upstream zip'te `ssg-rl9-ds.xml` yok
       (0.1.83'te kontrol edildi), o dosya yalnız Rocky paketinde. AlmaLinux'unki var.
-- [ ] **dnf: dağıtım dışı paket uyarısı** (`third_party_packages()`'in dnf karşılığı,
-      `@epel`/`@docker-ce-stable`). Vendor repo ID'leri distro başına farklı
-      (`baseos`/`appstream`, `rhel-9-for-…-rpms`, `fedora`/`updates`). Arşivden taşındı;
-      artık gerçek dnf kutusu var (Rocky 9.9 VM).
+- [x] **dnf: dağıtım dışı paket uyarısı** ✅ v1.21.0 — `third_party_packages_rpm()`, repo ID'si yerine RPM `Vendor`
+      alanına bakıyor. EPEL uyarılmıyor: deposunda 288 güvenlik duyurusu var, Docker'ınki boş (2026-12-31).
+      VM: Rocky 9'da `--scan-cve` ve `--scan` 3 Docker paketini yazdı, EPEL'den `htop`'u yazmadı, Docker silinince
+      uyarı yok; Ubuntu 24.04'te yerel `.deb` uyarısı duruyor. Alma 9, Fedora 43, UBI 9 konteynerinde yalnız
+      fonksiyon denendi, yanlış uyarı yok. Bilinen sınır: EPEL deposu kapatılırsa ondan kalan paketler uyarılmaz.
 - [ ] **dnf-automatic yolunu gerçek kutuda doğrula.** `report_auto_updates()`'in dnf
       dalı yalnız stub'la test edildi; Rocky 9.9 VM'de (temiz: "off") doğrulandı,
       "enabled"/"bayat" dalları denenmedi.

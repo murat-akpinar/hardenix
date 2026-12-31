@@ -382,7 +382,10 @@ first, one row each (worst severity, CVE count), capped at 10 rows on a terminal
 a kernel USN alone can fill the whole CVE budget. On apt, `third_party_packages()`
 then names installed packages that no `Origin: Ubuntu|Debian` list in
 `/var/lib/apt/lists/` ships — read from apt's own files, no network — because the
-vendor feed cannot cover them. Each CVE row carries the affected package: Ubuntu's
+vendor feed cannot cover them. On dnf, `third_party_packages_rpm()` names packages
+whose RPM vendor is neither the distro's (the owner of `/etc/os-release`) nor
+`Fedora Project`: EPEL publishes security errata, so it is covered while its repo is
+enabled (packages left from a disabled EPEL are not flagged). Each CVE row carries the affected package: Ubuntu's
 `<criterion comment="glib2.0 source package in noble …">` (`kernel` /
 `livepatch` for those USN/LSN kinds), Debian's `<product>`.
 
