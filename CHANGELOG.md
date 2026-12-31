@@ -181,6 +181,7 @@ The exit-code contract shipped in v1.2.1 — both READMEs and script-internals c
 - *(unapply)* Explain why /etc/kernel/cmdline stays ([15c4697](https://github.com/murat-akpinar/hardenix/commit/15c4697a813a8d5a01dffc8a0d902ac4dbf58bee))
 - Move scan notifications to the end of the backlog ([881b9ef](https://github.com/murat-akpinar/hardenix/commit/881b9ef23768bb245ec28535535b2aa3c83cb74a))
 - *(profiles)* Record Ubuntu 22.04 as verified at every level ([4b83ac1](https://github.com/murat-akpinar/hardenix/commit/4b83ac130f95d73cc80f328aff811ec80dff7db9))
+- Drop the web UI plan, the script stays on each machine ([274600c](https://github.com/murat-akpinar/hardenix/commit/274600c47b76d81e616d5ae07e29c595f1873a4d))
 
 ### 🎨 Styling
 
