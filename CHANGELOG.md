@@ -138,6 +138,8 @@ LastTriggerUSec is when the run started, so a run that failed every night was re
 unattended-upgrades-stamp is written after a failed install too, so a run that failed every night was reported as on. Compare it with upgrade-stamp, which apt.systemd.daily writes on success only.
 - *(scan)* Read numeric options with a leading zero as decimal ([dc32444](https://github.com/murat-akpinar/hardenix/commit/dc32444374cbc70b3eb47021af8ec3e87a5ed020))
 Bash took --min-score 08 or 090 as invalid octal and the gate passed at any score; --keep 010 kept 8 backups. --min-score above 100 is now rejected.
+- *(install)* Make --install and scans work on Ubuntu 22.04 and minimal Ubuntu ([00ea023](https://github.com/murat-akpinar/hardenix/commit/00ea0230abed3dc9d2e9d634295184aa52847d22))
+The 22.04 profile named openscap-utils, a package 22.04 does not have, and its oscap 1.2.17 was rejected. Scans now run with it; --apply still needs 1.3+.
 
 ### 📚 Documentation
 
