@@ -304,6 +304,8 @@ that fails it asks; `--yes`, so also the dead-man revert, goes on without the co
    turns it on again when `accounts_password_pam_retry` needs it (`enable_pwquality()`).
    **Password aging** (min/max/warn/inactive) is put back with `chage`, only for
    accounts whose values differ; hashes and expiry dates are never recorded.
+   **Account files** (`/etc/passwd`, `shadow`, `group`, `gshadow` and their `-` copies): only mode and owner
+   are put back, from `account_perms.txt`. Matters on openSUSE, where `/etc/shadow` starts as `640 root:shadow`.
    **Log, init and boot file permissions** (`/var/log`, `/boot`, `journalctl`, home directories and their dot
    files) come from `perms.jsonl`: only modes made stricter since the backup are
    given back, owner and group must still match, and no symlink is followed. So do the `/etc` paths the
@@ -531,6 +533,7 @@ Written by `create_backup()` before any mutation; consumed by `revert_hardening(
 ├── configs.tar.gz          # profile's backup.config_dirs (minus exclusions.paths)
 ├── absent_paths.txt        # config_dirs entries that did not exist
 ├── password_aging.txt      # name:min:max:warn:inactive (0600, no hashes)
+├── account_perms.txt       # mode and owner of /etc/passwd, shadow, group, gshadow; never their content
 ├── perms.jsonl             # modes under /var/log and /boot, of journalctl, home dot files and some /etc paths (0600)
 ├── packages_removed.txt    # what the remediation removed
 ├── kernel_args.txt         # dnf: added<TAB>replaced kernel arguments, only if any

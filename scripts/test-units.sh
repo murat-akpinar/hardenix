@@ -73,6 +73,22 @@ min_score() { parse_args --scan --min-score "$1"; enforce_min_score "$WORK/arf.x
 gate() { # <severity> <cve_gate line>
     FAIL_ON=$1 POSTURE_STATS="$TMP_DIR/stats"; echo "$2" > "$POSTURE_STATS"; enforce_fail_on
 }
+account() {      # record, tighten, restore; a link is never followed
+    local d="$WORK/etc"; rm -rf "$d"; mkdir -p "$d"
+    touch "$d/passwd" "$d/shadow" "$d/target"; chmod 644 "$d/passwd"; chmod 640 "$d/shadow" "$d/target"; ln -s target "$d/group"
+    account_perms "$d" > "$WORK/acc.txt"; chmod 0 "$d/shadow"; chmod 600 "$d/target"
+    restore_account_perms "$WORK/acc.txt" "$d" || return 1
+    stat -c '%n=%a' "$d/passwd" "$d/shadow" "$d/target" | sed 's#.*/##' | xargs
+}
+# cve_oval_as <ids>: those definitions are per-CVE records (Debian mixes them with DSAs, SUSE has nothing else).
+cve_oval_as() {
+    local id out; cp "$WORK/feed.xml" "$WORK/feed-cve.xml"
+    for id in $1; do sed -i "s/\"$id\" class=\"patch\"/\"$id\" class=\"vulnerability\"/" "$WORK/feed-cve.xml"; done
+    POSTURE_STATS="$TMP_DIR/stats"; : > "$POSTURE_STATS"
+    out=$(print_cve_summary "$WORK/res.xml" "$WORK/feed-cve.xml"); echo "$out"
+    grep -q '^cve_total=3$' "$POSTURE_STATS" || return 1
+    grep -qi advisor <<<"$out$(cat "$POSTURE_STATS")" || echo "no advisory count"
+}
 cve_oval() { FAIL_ON=high POSTURE_STATS="$TMP_DIR/stats"; print_cve_summary "$1" "$WORK/feed.xml"; cat "$POSTURE_STATS"; echo "."; }
 cve_dnf() { FAIL_ON=high POSTURE_STATS="$TMP_DIR/stats"; print_cve_summary_dnf "$WORK/cves.txt" "$WORK/advs.txt"; cat "$POSTURE_STATS"; }
 auto_service() { PKG_MANAGER=$1; DNF_SEC_OPTS=("${@:2}"); eval "$1() { :; }"; auto_update_service; echo "."; }
@@ -210,6 +226,8 @@ check "tailoring unwritable"   1 "nothing was changed" tailor_unwritable
 check "only high"              0 "1 of 3 rules; left out: 1 low, 1 invented" tailor "" high
 check "only high + exclusion"  0 "child off: high1 low1 odd1." tailor "${R}high1" high
 check "no rule left"           1 'no rule of severity "critical"' tailor "" critical
+
+check "account file modes"     0 $'1\npasswd=644 shadow=640 target=600' account
 
 # ── CVE summaries ─────────────────────────────────────────────────────────────
 check "OVAL counts"            0 $'cve_total=3\ncve_advisories=2\ncve_critical=0\ncve_high=1\ncve_medium=1\ncve_low=0\ncve_gate=0 1 1 0 1' cve_oval "$WORK/res.xml"

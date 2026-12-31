@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.28.3"
+readonly SCRIPT_VERSION="1.28.4"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1465,6 +1465,27 @@ password_aging() {
     awk -F: -v OFS=: '{print $1,$4,$5,$6,$7}' /etc/shadow
 }
 
+# account_perms [dir] — "mode uid:gid path" of the account files. Their content is never
+# backed up. On openSUSE the hardening turns /etc/shadow from 640 root:shadow into 0 root:root.
+account_perms() {
+    local d="${1:-/etc}" f
+    for f in "$d"/{passwd,shadow,group,gshadow}{,-}; do
+        if [[ -f "$f" && ! -L "$f" ]]; then stat -c '%a %u:%g %n' "$f" || return 1; fi
+    done
+}
+
+# restore_account_perms <file> [dir] — prints how many files it changed.
+restore_account_perms() {
+    local mode owner f n=0
+    while read -r mode owner f; do
+        if [[ ! -f "$f" || -L "$f" ]]; then continue; fi
+        # Owner first: with the old mode, the current group must not get to read it.
+        chown "$owner" "$f" && chmod "$mode" "$f" || return 1
+        n=$((n + 1))
+    done < <(grep -vxFf <(account_perms "${2:-/etc}") "$1" || true)
+    echo "$n"
+}
+
 # Remediation also chmods logs, user init files, journalctl and the kernel and GRUB
 # files, which no config path holds.
 log_and_home_paths() {
@@ -2005,6 +2026,11 @@ create_backup() {
     local roots; mapfile -t roots < <(log_and_home_paths)
     if ! (umask 077; perms record "${backup_dir}/perms.jsonl" "${roots[@]}"); then
         log_error "Could not record log, init and boot file permissions." >&2
+        return 1
+    fi
+
+    if ! account_perms > "${backup_dir}/account_perms.txt"; then
+        log_error "Could not record the permissions of /etc/passwd, shadow and group." >&2
         return 1
     fi
 
@@ -4799,6 +4825,16 @@ revert_hardening() {
             log_info "Log, init and boot file permissions restored (${changed} changed)"
         else
             log_error "Some log, init or boot file permissions could not be restored."
+            REVERT_FAILED=true
+        fi
+    fi
+
+    if [[ -f "${backup_dir}/account_perms.txt" ]]; then
+        local accounts
+        if accounts=$(restore_account_perms "${backup_dir}/account_perms.txt"); then
+            log_info "Account file permissions restored (${accounts} changed)"
+        else
+            log_error "Could not restore the permissions of /etc/passwd, shadow or group."
             REVERT_FAILED=true
         fi
     fi
