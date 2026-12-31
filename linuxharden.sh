@@ -937,6 +937,20 @@ enable_pwquality() {
         || log_warn "Could not enable the pwquality PAM profile — check the order in /etc/pam.d/common-password."
 }
 
+# Since audit 4 augenrules and auditctl are in audit-rules, which audit only recommends:
+# the AlmaLinux 10 cloud image lacks it. Every audit rule then fails to apply, and no
+# SSG rule installs the package.
+ensure_audit_rules() {
+    [[ "$PKG_MANAGER" == dnf || "$PKG_MANAGER" == yum ]] || return 0
+    rpm -q audit &>/dev/null && ! command -v augenrules &>/dev/null || return 0
+    profile_selects audit_rules_immutable || return 0
+    if pkg_install audit-rules </dev/null >/dev/null 2>&1; then
+        log_info "Installed audit-rules — the audit rules need it."
+    else
+        log_warn "Could not install audit-rules — the audit rules will not be applied."
+    fi
+}
+
 # openSUSE keeps the packaged defaults outside /etc, and a file in /etc replaces the
 # packaged one completely. The remediation writes its one line into a new, otherwise
 # empty file, which drops every other default (login.defs, the time servers in
@@ -4171,6 +4185,7 @@ run_apply() {
     if [[ "$PKG_MANAGER" == dnf || "$PKG_MANAGER" == yum ]]; then kargs_before=$(kernel_args); fi
 
     enable_pwquality
+    ensure_audit_rules
     if ! seed_packaged_defaults; then
         log_error "Could not copy the packaged defaults to /etc — no fix was applied. Run --unapply to clean up."
         exit 1
