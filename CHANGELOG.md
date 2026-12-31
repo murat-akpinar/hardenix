@@ -144,6 +144,8 @@ unattended-upgrades-stamp is written after a failed install too, so a run that f
 Bash took --min-score 08 or 090 as invalid octal and the gate passed at any score; --keep 010 kept 8 backups. --min-score above 100 is now rejected.
 - *(install)* Make --install and scans work on Ubuntu 22.04 and minimal Ubuntu ([00ea023](https://github.com/murat-akpinar/hardenix/commit/00ea0230abed3dc9d2e9d634295184aa52847d22))
 The 22.04 profile named openscap-utils, a package 22.04 does not have, and its oscap 1.2.17 was rejected. Scans now run with it; --apply still needs 1.3+.
+- *(unapply)* Restore every config file the remediation writes ([30fa4ee](https://github.com/murat-akpinar/hardenix/commit/30fa4ee449b28eab54e6dc71865e79ecacc2ed29))
+Compare each profile's SSG fixes with its backup list and add what was missing, postfix main.cf above all. Paths that are only tightened go to perms.jsonl. Exclude the rules that delete Kerberos keytabs and that send root's mail to a placeholder address. Keep the postfix, AIDE and ufw config an install script wrote when the apply added the package.
 
 ### 📚 Documentation
 
