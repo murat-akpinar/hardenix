@@ -371,8 +371,11 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       `--uninstall` siliyor; Debian'da kapalıyken kaçan tarama açılışta yapıldı. Denenmedi: L2, `--fail-on` ile
       zamanlama, Arch, Fedora, openSUSE.
 - [ ] **Zamanlı tarama bildirimi** — e-posta/webhook. Bugün yalnız `systemctl --failed`, journal ve `history.jsonl` var.
-- [ ] **`--report-dir` boşluk içeremiyor** — `oscap_eval_args()` boşluktan bölünüyor, `--scan` exit 1 (v1.20.0'da
-      görüldü, eskiden beri var). `--schedule` böyle bir dizini baştan reddediyor.
+- [x] **`--report-dir` boşluk içeremiyordu** ✅ v1.20.7 — `oscap_eval_args()` argümanları düz metne çeviriyor, beş çağıran
+      da boşluktan bölüyordu. Yerine oscap'i kendisi çalıştıran `oscap_eval()` geldi; `--schedule` de artık böyle bir
+      dizini kabul ediyor. VM 2026-12-31, L1, `"/var/tmp/my * reports"`: Ubuntu 24.04 ve Rocky 9'da `--scan`,
+      `--dry-run`, `--last` ve zamanlanan servis exit 0; TERM oscap'i de durduruyor. Smoke: Ubuntu 67.8 → 98.0 → 67.7,
+      Rocky 57.3 → 98.1 → 58.4. Denenmedi: L2, Debian.
 - [x] **Trend saklama** — çalıştırma başına `score`, `cve_count`, `lynis_index` tek satır
       JSONL. Web UI'ın zaman çizelgesi zaten bunu istiyor; script tarafında ~10 satır ve
       UI'ı beklemeden değer üretir. ✅ v1.15.0, VM'de doğrulandı: her `--scan*`

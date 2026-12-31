@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.20.6"
+readonly SCRIPT_VERSION="1.20.7"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1110,8 +1110,8 @@ oscap_check() {
     exit 1
 }
 
-# Build oscap eval arguments array
-oscap_eval_args() {
+# oscap_eval <results-arf> [true = remediate] — call with &, like oscap_wd().
+oscap_eval() {
     local results_file="$1"
     local remediate="${2:-false}"
 
@@ -1121,7 +1121,7 @@ oscap_eval_args() {
     args+=(--results-arf "$results_file")
     [[ "$remediate" == "true" ]] && args+=(--remediate)
     args+=("$XML_PATH")
-    echo "${args[@]}"
+    oscap_wd xccdf eval "${args[@]}"
 }
 
 # ── Hooks ─────────────────────────────────────────────────────────────────────
@@ -2508,8 +2508,7 @@ run_scan() {
     log_gap
 
     local scan_pid err_log="${REPORT_DIR}/scan_${ts}.err"
-    # shellcheck disable=SC2046
-    oscap_wd xccdf eval $(oscap_eval_args "$arf_file") >"$err_log" 2>&1 &
+    oscap_eval "$arf_file" >"$err_log" 2>&1 &
     scan_pid=$!
     _spin "$scan_pid" "Scanning system..."
     local rc=0
@@ -3599,8 +3598,7 @@ run_apply() {
         local arf="${REPORT_DIR}/dryrun_${ts}.arf"
 
         local scan_pid
-        # shellcheck disable=SC2046
-        oscap_wd xccdf eval $(oscap_eval_args "$arf") >/dev/null 2>&1 &
+        oscap_eval "$arf" >/dev/null 2>&1 &
         scan_pid=$!
         _spin "$scan_pid" "Scanning system..."
         local rc=0
@@ -3650,8 +3648,7 @@ run_apply() {
     echo ""
     local pre_arf="${backup_dir}/pre_hardening.arf"
     local pre_pid
-    # shellcheck disable=SC2046
-    oscap_wd xccdf eval $(oscap_eval_args "$pre_arf") >"${backup_dir}/pre.err" 2>&1 &
+    oscap_eval "$pre_arf" >"${backup_dir}/pre.err" 2>&1 &
     pre_pid=$!
     _spin "$pre_pid" "Baseline scan (before)..."
     local rc=0
@@ -3695,8 +3692,7 @@ run_apply() {
     echo ""
     local fix_pid pass
     for pass in 1 2; do
-        # shellcheck disable=SC2046
-        oscap_wd xccdf eval $(oscap_eval_args "${backup_dir}/remediation${pass}.arf" "true") >"${backup_dir}/fix.err" 2>&1 &
+        oscap_eval "${backup_dir}/remediation${pass}.arf" "true" >"${backup_dir}/fix.err" 2>&1 &
         fix_pid=$!
         _spin "$fix_pid" "Applying fixes, pass ${pass}/2 — this may take several minutes..."
         rc=0
@@ -3736,8 +3732,7 @@ run_apply() {
     echo ""
     local post_arf="${backup_dir}/post_hardening.arf"
     local post_pid
-    # shellcheck disable=SC2046
-    oscap_wd xccdf eval $(oscap_eval_args "$post_arf") >"${backup_dir}/post.err" 2>&1 &
+    oscap_eval "$post_arf" >"${backup_dir}/post.err" 2>&1 &
     post_pid=$!
     _spin "$post_pid" "Verification scan (after)..."
     rc=0
@@ -3887,11 +3882,6 @@ run_schedule() {
     local err dir; dir=$(realpath -m -- "$REPORT_DIR") || exit 1
     if [[ "$SCHEDULE$dir" == *[[:cntrl:]\"\\]* ]]; then
         log_error "--schedule and --report-dir cannot contain quotes, backslashes or control characters."
-        exit 1
-    fi
-    # oscap_eval_args() is word-split, so every scan would fail — unseen, at night.
-    if [[ "$dir" == *\ * ]]; then
-        log_error "--report-dir cannot contain spaces with --schedule."
         exit 1
     fi
     if ! err=$(systemd-analyze calendar -- "$SCHEDULE" 2>&1 >/dev/null); then

@@ -184,8 +184,7 @@ the options given to `--schedule`. The scan stays read-only; only these two mode
 - **Checked first.** The mode goes through the same dependency and profile checks as
   `--scan`, and `systemd-analyze calendar` validates the expression, before anything is
   written. Quotes, backslashes and control characters are refused (they would end up in
-  the unit file), and so are spaces in `--report-dir`, which `oscap_eval_args()` cannot
-  carry; `%` and `$` are escaped. If a later step fails,
+  the unit file); `%` and `$` are escaped. If a later step fails,
   everything is removed, a previous schedule included.
 - **Not part of the hardening.** The units are left out of backups, of the file lists
   and of the saved service states, like the dead-man units: `--unapply` neither removes
