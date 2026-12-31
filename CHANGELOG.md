@@ -132,6 +132,8 @@ dnf4's CVE list prints the references of an advisory instead of its name, so the
 Rocky 8/9/10 and AlmaLinux 8/10 datastreams are not in the upstream release. Name the reinstall command instead, also in the missing-content hint of a scan.
 - *(scan-cve)* Warn when the last dnf-automatic run failed or its timer is stopped ([9d3c458](https://github.com/murat-akpinar/hardenix/commit/9d3c458d8e56bafd0af706dcb8cb9cd377142661))
 LastTriggerUSec is when the run started, so a run that failed every night was reported as on. apply_updates = on was also read as off on dnf4.
+- *(scan-cve)* Warn when the last unattended-upgrades run failed or its timer is stopped ([f7812ac](https://github.com/murat-akpinar/hardenix/commit/f7812ac9e9fef9b5881bd05343eeb3569fe57f18))
+unattended-upgrades-stamp is written after a failed install too, so a run that failed every night was reported as on. Compare it with upgrade-stamp, which apt.systemd.daily writes on success only.
 
 ### 📚 Documentation
 
