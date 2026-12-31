@@ -137,6 +137,7 @@ The exit-code contract shipped in v1.2.1 — both READMEs and script-internals c
 - Show the hardenix banner in the screenshot ([350a8fc](https://github.com/murat-akpinar/hardenix/commit/350a8fc7d3fbc7a4fc13247711ce79868a0fa881))
 - Shorten the readme and move the reference to docs/usage.md ([a14dfe0](https://github.com/murat-akpinar/hardenix/commit/a14dfe022656289f9737703a606b2289753829d1))
 - Correct the cause of the leftover audit rules in the backlog ([e7f20ca](https://github.com/murat-akpinar/hardenix/commit/e7f20caea1120978a19a3ae8da33fd413a50fcd5))
+- *(unapply)* Explain why /etc/kernel/cmdline stays ([15c4697](https://github.com/murat-akpinar/hardenix/commit/15c4697a813a8d5a01dffc8a0d902ac4dbf58bee))
 
 ### 🎨 Styling
 
