@@ -59,11 +59,16 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
       apply → unapply → apply → apply → unapply: Ubuntu L1 67.8 → 98.0 → 67.7 → 98.0 → 98.0 → 67.7; Debian L2 46.9 →
       93.5 → 60.3 → 93.5 → 93.5 → 60.3; Rocky L1 57.3 → 98.1 → 59.5 → 98.1 → 98.1 → 59.5. Rocky'de `sudo` çalışıyor.
       Kapsam dışı: paketin kurulumda ürettiği, kaydı olmayan dosya (Debian `/etc/default/exim4`) yine siliniyor.
-- [ ] **`--unapply`, yedek anında hiç olmayan dizindeki sıkılaştırma dosyalarını bırakıyor.** `revert_hardening()`
-      yedekte olmayan yolda yalnız tek dosyayı siliyor, dizini atlıyor (`-f "$path" || -L "$path"`). Debian L2'de
-      auditd'yi apply kurduğu için `/etc/audit/rules.d/*.rules` (`immutable.rules` dahil) kaldı. auditd kapalı ve devre
-      dışı, çekirdekteki kurallar reboot'a kadar duruyor; sonra elle açılırsa hepsi yüklenir. Çözüm adayı: dizin
-      döngüsünü orada da çalıştırmak, `pkg_pristine()` paketin kendi dosyalarını korur.
+- [x] **`--unapply`, yedek anında hiç olmayan dizindeki sıkılaştırma dosyalarını bırakıyordu** ✅ v1.20.3 — auditd'yi
+      apply kurunca `/etc/audit/rules.d/*.rules` (`immutable.rules` dahil) kalıyordu. Dizin artık aynı dosya döngüsünden
+      geçiyor; pakete ait dosya, apply değiştirmiş olsa da kalıyor. Yalnız `pkg_pristine()` yetmedi: Ubuntu L2'de
+      `auditd.conf` silindi, ikinci apply onu `log_file`'sız yazdı (97.6 → 97.3). VM 2026-12-31, temiz disk, apply →
+      unapply → apply → apply → unapply: Ubuntu L2 64.3 → 97.6 → 58.4 → 97.6 → 97.6 → 58.4; Debian L2 46.0 → 93.5 →
+      41.7 → 93.5 → 93.5 → 41.7; Rocky L1 57.3 → 98.1 → 58.8 → 98.1 → 98.1 → 58.8. Üç apply kural kural aynı. Unapply
+      sonrası puan başlangıcın altında: auditd kurulu kaldığı için denetim kuralları "uygulanamaz"dan "fail"e geçiyor.
+- [ ] **Unapply sonrası Ubuntu L2'de `auditd.conf` sıkılaştırılmış kalıyor.** İçinde `disk_full_action = halt` ve
+      `admin_space_left_action = halt` var: auditd kapalı, ama elle açılırsa disk dolunca makine durur. Çözüm adayı:
+      dosyayı paketteki hâline döndürmek (`--force-confmiss` ile yeniden kurulum).
 - [x] **KRİTİK: Rocky'de `--unapply` PAM'i bozuyor, giriş kapanıyor.** ✅ v1.11.3
       (`cp -a --remove-destination` + authselect profillerine `/etc/nsswitch.conf`). VM'de
       doğrulandı (2026-12-29, Rocky 9.9): L1 apply 58.4 → 97.7, `system-auth` ve

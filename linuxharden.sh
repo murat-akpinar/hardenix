@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.20.2"
+readonly SCRIPT_VERSION="1.20.3"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -4063,17 +4063,22 @@ revert_hardening() {
                 rel="${path#/}"
                 src="$tmp/$rel"
                 if [[ ! -e "$src" && ! -L "$src" ]]; then
+                    grep -qxF "$path" "${backup_dir}/absent_paths.txt" 2>/dev/null || continue
                     # Hardening created it (cron.allow). A package's own file stays:
-                    # unapply keeps added packages, and a directory is theirs too.
-                    if [[ -f "$path" || -L "$path" ]] \
-                       && grep -qxF "$path" "${backup_dir}/absent_paths.txt" 2>/dev/null \
-                       && apply_created "$backup_dir" "$path" \
-                       && ! pkg_owns "$path"; then
-                        rm -f "$path" 2>>"$err" || true
+                    # unapply keeps added packages.
+                    if [[ ! -d "$path" || -L "$path" ]]; then
+                        if [[ -f "$path" || -L "$path" ]] \
+                           && apply_created "$backup_dir" "$path" \
+                           && ! pkg_owns "$path"; then
+                            rm -f "$path" 2>>"$err" || true
+                        fi
+                        continue
                     fi
-                    continue
+                    # A directory (/etc/audit, when the apply installed auditd) takes
+                    # the loop below. Package files stay there even if hardened: without
+                    # auditd.conf the next apply writes one that lacks log_file.
                 fi
-                if [[ -d "$src" ]]; then
+                if [[ -d "$src" || ! -e "$src" && ! -L "$src" ]]; then
                     # Remove files the apply added (see apply_created).
                     if [[ -d "$path" ]]; then
                         while IFS= read -r -d '' f; do
@@ -4081,11 +4086,12 @@ revert_hardening() {
                                || ! apply_created "$backup_dir" "$f"; then continue; fi
                             # Added packages stay, and so do their files; in /etc
                             # only the ones the hardening did not write to.
-                            if [[ "$f" == /usr/* ]] && pkg_owns "$f"; then continue; fi
+                            if [[ "$f" == /usr/* || ! -d "$src" ]] && pkg_owns "$f"; then continue; fi
                             if pkg_pristine "$f"; then continue; fi
                             rm -f "$f" 2>>"$err" || true
                         done < <(find "$path" -type f ! -name "${DEADMAN_UNIT}.*" ! -name "${SCAN_UNIT}.*" -print0)
                     fi
+                    [[ -d "$src" ]] || continue
                     mkdir -p "$path"
                     # --remove-destination: apply may have turned a file into a
                     # symlink (authselect). Writing through it, then deleting the

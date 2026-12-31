@@ -288,7 +288,11 @@ that fails it asks; `--yes`, so also the dead-man revert, goes on without the co
    `/etc/authselect/*` belongs to `authselect-libs` and points at the hardening profile. Then originals are copied back with `cp -a`. A plain `tar x` would
    leave hardening drop-ins behind — this is the core trick. A single file that did
    not exist at backup time (`absent_paths.txt`, e.g. `/etc/cron.allow`) is deleted
-   unless a package owns it. Last, new `/dev/null` links (unit masks) and new
+   unless a package owns it; a directory that did not exist (`/etc/audit`, when the
+   apply installed auditd) goes through the same file-by-file check, but keeps every
+   package-owned file, even one the hardening wrote to: without `auditd.conf` the next
+   apply writes one that lacks `log_file` (before v1.20.3 such a directory was skipped,
+   and the audit rules stayed). Last, new `/dev/null` links (unit masks) and new
    dangling links are removed, under the same list; other new links stay, they may enable a later app.
    On apt distros `/var/lib/pam` and `/usr/share/pam-configs` go back together with
    `/etc/pam.d`: with a stale record `pam-auth-update` takes the missing lines for
