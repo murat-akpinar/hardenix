@@ -51,6 +51,8 @@ EL8 also supports --level stig. --install now pulls in python3, which EL8 does n
 Leap 15 is end of life and its profile IDs no longer exist in SSG. Leap 16 has a single SSG baseline, used for both levels; rules whose fix removes sudo, blocks USB keyboards, stops auditd or kills the apply are excluded.
 - *(apply)* Add --only-severity high to apply only the high-severity rules ([9d24c58](https://github.com/murat-akpinar/hardenix/commit/9d24c5839bb9065e9b0532753b8e4ea83d059bbd))
 Every other rule the profile selects goes into the exclusions, so the sudo, SSH and firewalld checks know what will not run.
+- *(install)* Add --auto-updates to install security updates every day ([5e2ec67](https://github.com/murat-akpinar/hardenix/commit/5e2ec67ceb6ebbfc6938693133c974b9e96e442b))
+apt uses unattended-upgrades; dnf and zypper get hardenix-updates.timer. Also stop --fix-cve and --scan-cve from reading an unreachable dnf repo as "up to date" or 0 CVEs where skip_if_unavailable is on (Amazon Linux).
 
 ### 🐛 Bug Fixes
 
