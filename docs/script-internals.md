@@ -390,6 +390,10 @@ mentioned counts too), gives them the advisory's severity, and writes dnf4-style
 to the report. JSON of any other shape is an error; `{}` (5.2) or `[]` (5.4) is a true
 zero. Advisories that name no CVE end in `no-CVE` and are announced in a warning.
 
+dnf4's `list cves` prints an advisory's references, not its name: RLSA and RHSA on
+Rocky, only CVEs on Amazon Linux. The advisory count therefore comes from a second
+query, `updateinfo list --security`; if either query fails, the scan fails.
+
 Results are summarized
 **CVE-centric** (severity-grouped; the advisory/USN shown as the fix reference),
 full detail in `cve_<ts>.html` (Debian, openSUSE: only the `.xml` verdicts). `class="patch"` advisories (USN/DSA) are listed

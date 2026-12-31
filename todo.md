@@ -454,8 +454,10 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       (Ağustos imajında gerçekte 143) → `--releasever=latest`.
 - [ ] **Ubuntu 26.04 profili bekliyor:** datastream'i var ama SSG 0.1.83'te içinde hiç profil yok. Ubuntu 20.04 ve Debian 11
       çıkarıldı (destekleri bitti).
-- [ ] **dnf4'te "Fixing advisories" sayısı eksik:** `updateinfo list cves`, CVE'si olan satırda advisory adını yazmıyor; sayı
-      yalnız CVE'siz advisory'leri gösteriyor (AL2023'te 143 CVE'ye karşı 0). CVE sayısı doğru.
+- [x] **dnf4'te "Fixing advisories" sayısı yanlıştı** ✅ v1.25.2 — `updateinfo list cves` advisory adını değil referanslarını
+      yazıyor: AL2023'te yalnız CVE (sayı 0), Rocky'de RLSA + RHSA (sayı iki katı) → sayı `updateinfo list --security`'den.
+      Önce → sonra: AL2023 0 → 2, Rocky 8 ve 9 6 → 3 (`updateinfo info` ile aynı); Fedora 43 (dnf5, konteyner) 6. İkinci sorgu
+      bozulunca tarama exit 1. Denenmedi: Alma, RHEL, Rocky 10 (aynı kod).
 - [x] **Fedora 44/45'te profil bulunamıyordu** ✅ v1.12.1 — `fedora-40.yml` → `fedora.yml`. Upstream SSG 0.1.83
       `ssg-fedora-ds.xml` içinde `ospp` ve `standard` var. Fedora kutusunda denenmedi (VM yok). Aynı
       datastream'de artık `cis*` profilleri de var; geçilsin mi kararı açık.

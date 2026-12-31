@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.25.1"
+readonly SCRIPT_VERSION="1.25.2"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -2917,11 +2917,13 @@ PYEOF
 }
 
 # Parse `dnf updateinfo list cves --security` output (on dnf5: dnf5_advisory_rows)
-# into the CVE-centric summary.
+# into the CVE-centric summary. Advisories are counted from <advisories>: dnf4's CVE list
+# prints an advisory's references (Rocky: RLSA and RHSA, Amazon: CVEs only), not its name.
+# print_cve_summary_dnf <report> <advisories> [budget]
 print_cve_summary_dnf() {
-    local f="$1" budget="${2:-0}"
+    local f="$1" budget="${3:-0}"
     command -v python3 &>/dev/null || { strip_ctl <"$f"; return 0; }
-    python3 - "$f" "$budget" "$POSTURE_STATS" "$COMBINED_SCAN" "$FAIL_ON" <<'PYEOF'
+    python3 - "$f" "$budget" "$POSTURE_STATS" "$COMBINED_SCAN" "$FAIL_ON" "$2" <<'PYEOF'
 import sys, re
 f = sys.argv[1]
 budget   = int(sys.argv[2]) if len(sys.argv) > 2 else 0
@@ -2930,7 +2932,10 @@ combined = (len(sys.argv) > 4 and sys.argv[4] == 'true')
 gate     = len(sys.argv) > 5 and sys.argv[5] != ''
 R='\033[0;31m'; Y='\033[1;33m'; NC='\033[0m'; B='\033[1m'
 rank = {'Critical':0,'Important':1,'Moderate':2,'Low':3,'':4}
-cve_map = {}; advs = set(); no_cve = {}
+cve_map = {}; no_cve = {}
+with open(sys.argv[6], encoding='utf-8', errors='replace') as fh:
+    rows = [line.split() for line in fh]
+advs = {p[0] for p in rows if len(p) > 1 and not p[0].startswith('CVE-')}
 for line in open(f, encoding='utf-8', errors='replace'):
     p = [re.sub(r'[\x00-\x1f\x7f-\x9f]', '', w) for w in line.split()]
     if len(p) < 2: continue
@@ -2939,10 +2944,8 @@ for line in open(f, encoding='utf-8', errors='replace'):
     if ident.startswith('CVE-'):
         if ident not in cve_map or rank.get(sev,9) < rank.get(cve_map[ident],9):
             cve_map[ident] = sev
-    elif re.match(r'(RLSA|RHSA|ALSA|ELSA|ALAS|FEDORA)', ident):
-        advs.add(ident)
     if p[-1] == 'no-CVE':      # written by dnf5_advisory_rows only
-        advs.add(ident); no_cve[ident] = sev
+        no_cve[ident] = sev
 sev_count = {}
 for _, s in cve_map.items(): sev_count[s] = sev_count.get(s,0)+1
 # CVE list first, then the summary box at the bottom — same layout as --scan.
@@ -3049,18 +3052,23 @@ scan_cve_dnf() {
 
     log_detail "Source : ${pm} updateinfo (vendor errata)"
     log_gap
+    ensure_tmpdir || exit 1
     local pid rc=0 cmd=("$pm") query=(list cves --security) out="$report" dnf5=false
+    local advs="${TMP_DIR}/advisories.txt"
     if is_dnf5 "$pm"; then
         # dnf5 reads "cves" as an advisory name and lists no CVE.
         dnf5=true; query=(info --security --json)
-        ensure_tmpdir || exit 1
-        out="${TMP_DIR}/updateinfo.json"
+        out="${TMP_DIR}/updateinfo.json"; advs="$report"
     fi
     if [[ -n "$FAIL_ON" || "$dnf5" == true ]]; then
         # dnf translates the severity words, and skips a broken repo in silence.
         cmd=(env LC_ALL=C "$pm" '--setopt=*.skip_if_unavailable=False')
     fi
-    "${cmd[@]}" "${DNF_SEC_OPTS[@]}" -q updateinfo "${query[@]}" >"$out" 2>/dev/null &
+    cmd+=("${DNF_SEC_OPTS[@]}" -q updateinfo)
+    {
+        "${cmd[@]}" "${query[@]}" >"$out" \
+            && { [[ "$dnf5" == true ]] || "${cmd[@]}" list --security >"$advs"; }
+    } 2>/dev/null &
     pid=$!
     _spin "$pid" "Querying security advisories..."
     wait "$pid" 2>/dev/null || rc=$?
@@ -3084,7 +3092,7 @@ scan_cve_dnf() {
     log_detail "Report : $report"
     stat_put cve_report "$report"
     prune_reports cve
-    print_cve_summary_dnf "$report" "$(cve_list_budget)"
+    print_cve_summary_dnf "$report" "$advs" "$(cve_list_budget)"
     warn_third_party third_party_packages_rpm
 }
 
