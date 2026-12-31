@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.26.0"
+readonly SCRIPT_VERSION="1.26.1"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -432,7 +432,13 @@ parse_args() {
         *) log_error "Invalid --format: $REPORT_FORMAT (use: html | json | both)"; exit 1 ;;
     esac
 
-    if [[ -n "$MIN_SCORE" && ! "$MIN_SCORE" =~ ^[0-9]+$ ]]; then
+    # Bash reads a leading zero as octal: --min-score 090 passed at any score.
+    local v
+    for v in MIN_SCORE BACKUP_KEEP REPORT_KEEP OSCAP_TIMEOUT DEADMAN_MIN; do
+        if [[ "${!v}" =~ ^0+([0-9]+)$ ]]; then printf -v "$v" '%s' "${BASH_REMATCH[1]}"; fi
+    done
+
+    if [[ -n "$MIN_SCORE" && ! "$MIN_SCORE" =~ ^([0-9]{1,2}|100)$ ]]; then
         log_error "Invalid --min-score: $MIN_SCORE (use an integer 0-100)"; exit 1
     fi
 
@@ -1817,7 +1823,7 @@ prune_reports() {
         | sort -rn \
         | sed -nE "s/^[^ ]+ ${kind}_([0-9]{8}_[0-9]{6})\.(arf|html|json|stats|err|txt|xml|dat)$/\1/p" \
         | awk '!seen[$0]++' \
-        | tail -n "+$(( 10#$REPORT_KEEP + 1 ))")
+        | tail -n "+$(( REPORT_KEEP + 1 ))")
     for ts in "${old[@]}"; do
         rm -f "${REPORT_DIR}/${kind}_${ts}".{arf,html,json,stats,err,txt,xml,dat} || true
     done

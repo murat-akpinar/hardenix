@@ -501,9 +501,11 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       "her commit öncesi" pratikte insan disiplinine bağlı. En ucuz kalıcı kazanç.
       v1.8.4'te shellcheck yalnız 6 `note` veriyor (SC1003/2001/2015×3/1091, hepsi
       zararsız) → `--severity=warning` ile bugünden yeşil başlar.
-- [ ] **bats birim testleri** — root gerektirmeyen saf fonksiyonlar: `parse_args`
-      doğrulamaları, `parse_conf`, tailoring XML üretimi, exclusion birleştirme, CVE
-      özet parse'ı. Mutasyon yolları VM'de kalır.
+- [x] **Birim testleri** ✅ v1.26.1 (2026-12-31) — `bash scripts/test-units.sh`: `parse_args`, `parse_conf` (bütün
+      profiller), tailoring ve exclusion birleştirme, `--min-score` / `--fail-on` kapıları, CVE özetleri. Root istemez, sisteme
+      yazmaz; mutasyon yolları VM'de kalır. bats yerine düz bash: yeni bağımlılık gerekmedi.
+      İlk çalıştırmada bulunan hata: baştaki sıfır sekizlik okunuyordu; `--min-score 08` ya da `090` her skorda geçiyor,
+      `--keep 010` 8 yedek tutuyordu. Sayılar artık `parse_args`'ta düzeltiliyor, 100'den büyük `--min-score` reddediliyor.
 - [ ] **Docker tabanlı `--scan` matrisi.** Apply/unapply container'da anlamsız
       (systemd/kernel), ama `--install` + `--scan-compliance` + `--scan-cve` distro başına
       container'da koşar → profillerin çoğu insansız doğrulanır.
@@ -722,8 +724,9 @@ gerektirir.
 
 ```sh
 bash -n linuxharden.sh        # syntax — zorunlu
-shellcheck --severity=warning linuxharden.sh  # lint
+shellcheck --severity=warning linuxharden.sh scripts/test-units.sh  # lint
 python3 scripts/check-docs.py # doküman linkleri
+bash scripts/test-units.sh    # birim testleri (~3 sn, root gerekmez)
 ```
 
 ### Test ortamı

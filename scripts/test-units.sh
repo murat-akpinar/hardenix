@@ -1,0 +1,187 @@
+#!/bin/bash
+# Unit tests for the functions of linuxharden.sh that need no root and change nothing.
+# Usage: bash scripts/test-units.sh   (bash, python3 + PyYAML)
+# Everything that writes to the system is tested on the VMs instead.
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+WORK=$(mktemp -d) || exit 1
+trap 'rm -rf "$WORK"' EXIT
+
+# The script without its last line, the call to main.
+[[ "$(tail -n 1 "$ROOT/linuxharden.sh")" == 'main "$@"' ]] || { echo "linuxharden.sh does not end in main"; exit 1; }
+sed '$d' "$ROOT/linuxharden.sh" > "$WORK/lib.sh"
+
+passed=0 failed=0
+# check <name> <exit code> <text the output must contain> <command...>
+# Runs in a fresh bash, with set -e active like in a real run.
+check() {
+    local name=$1 want_rc=$2 want=$3 out rc
+    shift 3
+    out=$(WORK="$WORK" ROOT="$ROOT" bash -c '
+        source "$WORK/lib.sh"; trap - EXIT
+        TMP_DIR=$(mktemp -d "$WORK/run.XXXXXX")
+        source "$WORK/cases.sh"
+        "$@"' _ "$@" 2>&1)
+    rc=$?
+    if [[ $rc -eq $want_rc && "$out" == *"$want"* ]]; then
+        passed=$((passed + 1))
+    else
+        failed=$((failed + 1))
+        printf 'FAIL %s\n  wanted exit %s and: %s\n  got exit %s:\n%s\n' "$name" "$want_rc" "$want" "$rc" "$out" | cat -v
+    fi
+}
+
+# ── Fixtures and wrappers that print the state a function leaves behind ───────
+cat > "$WORK/cases.sh" <<'EOF_CASES'
+args() { parse_args "$@"; echo "mode=$MODE dry=$DRY_RUN env=$ENV_PROFILE format=$REPORT_FORMAT min=$MIN_SCORE keep=$BACKUP_KEEP/$REPORT_KEEP timeout=$OSCAP_TIMEOUT deadman=$DEADMAN_MIN from=$UNAPPLY_FROM."; }
+conf() { # <file> <mode> <level>
+    parse_args "--$2" --level "$3"; CONF_FILE=$1; parse_conf
+    echo "mode=$MODE id=$PROFILE_ID rules=[$EXCLUSION_RULES] label=[$SEC_LEVEL_LABEL] hook=[$HOOK_PRE]"
+}
+R=xccdf_org.ssgproject.content_rule_
+tailor() { # <exclusions> [only-severity]
+    XML_PATH="$WORK/ds.xml" PROFILE_ID=child EXCLUSION_RULES=$1 ONLY_SEVERITY=${2:-}
+    limit_severity; setup_tailoring
+    echo "active=$ACTIVE_PROFILE_ID file=[${TAILORING_FILE##*/}]"
+    [[ -n "$TAILORING_FILE" ]] || return 0
+    python3 - "$TAILORING_FILE" <<'PY'
+import sys, xml.etree.ElementTree as ET
+N = '{http://checklists.nist.gov/xccdf/1.2}'
+p = ET.parse(sys.argv[1]).getroot().find(N + 'Profile')
+s = p.findall(N + 'select')
+assert all(x.get('selected') == 'false' for x in s)
+print(p.get('extends'), 'off:', ' '.join(x.get('idref').split('_rule_')[1] for x in s) + '.')
+PY
+}
+tailor_unwritable() { mkdir "$TMP_DIR/tailoring.xml"; tailor "${R}low1"; }
+min_score() { parse_args --scan --min-score "$1"; enforce_min_score "$WORK/arf.xml"; }
+gate() { # <severity> <cve_gate line>
+    FAIL_ON=$1 POSTURE_STATS="$TMP_DIR/stats"; echo "$2" > "$POSTURE_STATS"; enforce_fail_on
+}
+cve_oval() { FAIL_ON=high POSTURE_STATS="$TMP_DIR/stats"; print_cve_summary "$1" "$WORK/feed.xml"; cat "$POSTURE_STATS"; echo "."; }
+cve_dnf() { FAIL_ON=high POSTURE_STATS="$TMP_DIR/stats"; print_cve_summary_dnf "$WORK/cves.txt" "$WORK/advs.txt"; cat "$POSTURE_STATS"; }
+EOF_CASES
+
+cat > "$WORK/ds.xml" <<'EOF_XML'
+<Benchmark xmlns="http://checklists.nist.gov/xccdf/1.2">
+  <Profile id="base"><select idref="xccdf_org.ssgproject.content_rule_high1" selected="true"/>
+    <select idref="xccdf_org.ssgproject.content_rule_low1" selected="true"/></Profile>
+  <Profile id="child" extends="base"><select idref="xccdf_org.ssgproject.content_rule_odd1" selected="true"/></Profile>
+  <Rule id="xccdf_org.ssgproject.content_rule_high1" selected="false" severity="high"/>
+  <Rule id="xccdf_org.ssgproject.content_rule_low1" selected="false" severity="low"/>
+  <Rule id="xccdf_org.ssgproject.content_rule_odd1" selected="false" severity="invented"/>
+  <Rule id="xccdf_org.ssgproject.content_rule_off1" selected="false" severity="high"/>
+</Benchmark>
+EOF_XML
+
+# One pass, one fail: 50 %.
+cat > "$WORK/arf.xml" <<'EOF_XML'
+<r xmlns="http://checklists.nist.gov/xccdf/1.2"><rule-result><result>pass</result></rule-result>
+<rule-result><result>fail</result></rule-result><rule-result><result>notapplicable</result></rule-result></r>
+EOF_XML
+
+# Vulnerable to d1 and d2, not to d3. The two CVSS words of CVE-2026-0001 differ: the worse one counts.
+cat > "$WORK/feed.xml" <<'EOF_XML'
+<defs><definition id="d1" class="patch"><title>USN-1-1: a</title><severity>Medium</severity>
+<cve cvss_severity="low">CVE-2026-0001</cve><cve cvss_severity="medium">CVE-2026-0002</cve></definition>
+<definition id="d2" class="patch"><title>USN-2-1: b</title><severity>High</severity>
+<cve cvss_severity="high">CVE-2026-0001</cve><cve cvss_severity="invented">CVE-2026-0003</cve></definition>
+<definition id="d3" class="patch"><title>USN-3-1: c</title><cve cvss_severity="critical">CVE-2026-0004</cve></definition></defs>
+EOF_XML
+cat > "$WORK/res.xml" <<'EOF_XML'
+<r><definition definition_id="d1" result="true"/><definition definition_id="d2" result="true"/><definition definition_id="d3" result="false"/></r>
+EOF_XML
+sed 's/"d3" result="false"/"d3" result="error"/' "$WORK/res.xml" > "$WORK/res-error.xml"
+
+cat > "$WORK/cves.txt" <<'EOF_TXT'
+CVE-2026-0001 Moderate/Sec.  a-1.x86_64
+CVE-2026-0001 Important/Sec. b-1.x86_64
+CVE-2026-0002 Medium/Sec.    a-1.x86_64
+CVE-2026-0003 Invented/Sec.  c-1.x86_64
+EOF_TXT
+printf 'RLSA-1 Important/Sec. a\nRLSA-1 Important/Sec. b\nRLSA-2 Low/Sec. c\n' > "$WORK/advs.txt"
+
+cat > "$WORK/p.yml" <<'EOF_YML'
+packages: {manager: dnf}
+scap: {xml_path: /x.xml, profiles: {production: xccdf_org.ssgproject.content_profile_cis}}
+exclusions: {rules: [one, two]}
+hooks: {pre_hardening: "/opt/a b; touch $(id)"}
+EOF_YML
+echo 'packages: {}' > "$WORK/no-manager.yml"
+echo 'packages: {manager: apt' > "$WORK/broken.yml"
+
+# ── parse_args ────────────────────────────────────────────────────────────────
+check "defaults"               0 "mode=scan dry=false env=production format=html min= keep=5/30 timeout=60 deadman= from=." args --scan
+check "dry-run implies apply"  0 "mode=apply dry=true" args --dry-run
+check "schedule wants json"    0 "mode=schedule dry=false env=production format=json" args --schedule daily
+check "level 1"                0 "env=development" args --scan --level 1
+check "level stig"             0 "env=stig" args --apply --level stig
+check "--from"                 0 "from=20261204_203042." args --unapply --from 20261204_203042
+check "--from with a path"     1 "Invalid --from" args --unapply --from ../../etc
+check "no arguments"           1 "" args
+check "no mode"                1 "No mode specified" args --yes
+check "unknown option"         1 "Unknown option: --scna" args --scna
+check "two modes"              1 "Conflicting modes: --scan and --apply" args --scan --apply
+check "missing value"          1 "--level requires a value" args --scan --level
+check "flag as value"          1 "--level requires a value" args --apply --level --yes
+check "bad level"              1 "Invalid --level: 3" args --scan --level 3
+check "bad format"             1 "Invalid --format" args --scan --format pdf
+check "bad fail-on"            1 "Invalid --fail-on" args --scan --fail-on severe
+check "fail-on with apply"     1 "--fail-on only applies" args --apply --fail-on high
+check "bad only-severity"      1 "Invalid --only-severity" args --apply --only-severity low
+check "only-severity on scan"  1 "--only-severity only applies" args --scan --only-severity high
+check "dry-run with unapply"   1 "nothing was run" args --unapply --dry-run --yes
+check "deadman 0"              1 "Invalid --deadman" args --apply --deadman 0
+check "deadman 00"             1 "Invalid --deadman" args --apply --deadman 00
+check "deadman with scan"      1 "--deadman only applies" args --scan --deadman 5
+check "bad keep"               1 "Invalid --keep" args --apply --keep -1
+check "bad timeout"            1 "Invalid --timeout" args --scan --timeout 1h
+check "min-score over 100"     1 "Invalid --min-score" args --scan --min-score 101
+check "min-score overflow"     1 "Invalid --min-score" args --scan --min-score 18446744073709551616
+# Bash reads a leading zero as octal.
+check "leading zeros"          0 "min=90 keep=10/10 timeout=8 deadman=60" args --apply --min-score 090 --keep 010 --timeout 08 --deadman 060
+check "zero stays zero"        0 "min=0 keep=0/0 timeout=0" args --scan --min-score 0 --keep 00 --timeout 000
+
+# ── Gates ─────────────────────────────────────────────────────────────────────
+check "score meets"            0 "Score 50.0% meets" min_score 50
+check "score below"            2 "is below" min_score 51
+check "score below, 0-prefix"  2 "is below" min_score 090
+check "fail-on hit"            2 "3 pending" gate high "cve_gate=1 2 4 0 0"
+check "fail-on below"          0 "No pending CVE" gate critical "cve_gate=0 2 4 0 0"
+check "fail-on unrated warned" 0 "3 pending CVE(s) have no known severity" gate critical "cve_gate=0 1 0 0 3"
+check "fail-on all unrated"    1 "no verdict" gate low "cve_gate=0 0 0 0 3"
+check "fail-on no result"      1 "no verdict" gate low "cve_total=0"
+
+# ── parse_conf ────────────────────────────────────────────────────────────────
+check "profile fields"         0 "mode=scan id=xccdf_org.ssgproject.content_profile_cis rules=[one two] label=[CIS Level 2 (strict)] hook=[/opt/a b; touch \$(id)]" conf "$WORK/p.yml" scan 2
+check "one baseline"           0 "has only one baseline" conf "$WORK/p.yml" scan 1
+check "stig never falls back"  1 "no STIG baseline" conf "$WORK/p.yml" scan stig
+check "no package manager"     1 "missing packages.manager" conf "$WORK/no-manager.yml" scan 2
+check "broken YAML"            1 "Failed to parse profile YAML" conf "$WORK/broken.yml" scan 2
+check "arch fallback"          0 "mode=apply_arch" conf "$ROOT/profiles/arch.yml" apply 2
+for f in "$ROOT"/profiles/*.yml; do
+    for level in 1 2; do check "${f##*/} level $level" 0 "mode=scan" conf "$f" scan "$level"; done
+done
+
+# ── Exclusions and tailoring ──────────────────────────────────────────────────
+R=xccdf_org.ssgproject.content_rule_
+check "no exclusions"          0 "active=child file=[]" tailor ""
+check "tailoring"              0 "child off: low1." tailor "${R}low1"
+check "repeated exclusion"     0 "child off: high1 low1." tailor "${R}low1 ${R}high1  ${R}low1"
+check "typo in an exclusion"   0 "1 exclusion rule(s) not found" tailor "${R}low1 ${R}lwo"
+check "tailoring unwritable"   1 "nothing was changed" tailor_unwritable
+check "only high"              0 "1 of 3 rules; left out: 1 low, 1 invented" tailor "" high
+check "only high + exclusion"  0 "child off: high1 low1 odd1." tailor "${R}high1" high
+check "no rule left"           1 'no rule of severity "critical"' tailor "" critical
+
+# ── CVE summaries ─────────────────────────────────────────────────────────────
+check "OVAL counts"            0 $'cve_total=3\ncve_advisories=2\ncve_critical=0\ncve_high=1\ncve_medium=1\ncve_low=0\ncve_gate=0 1 1 0 1' cve_oval "$WORK/res.xml"
+check "OVAL unknown severity"  0 "Invented" cve_oval "$WORK/res.xml"
+check "OVAL undecided"         0 "could not evaluate 1 advisory" cve_oval "$WORK/res-error.xml"
+check "OVAL undecided: no gate" 0 $'cve_low=0\n.' cve_oval "$WORK/res-error.xml"
+check "dnf counts"             0 $'cve_total=3\ncve_advisories=2\ncve_critical=0\ncve_high=1\ncve_medium=1\ncve_low=0\ncve_gate=0 1 1 0 1' cve_dnf
+check "dnf unknown severity"   0 "Invented" cve_dnf
+
+echo "${passed} passed, ${failed} failed"
+[[ $failed -eq 0 ]]
