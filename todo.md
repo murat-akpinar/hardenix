@@ -66,9 +66,15 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
       unapply → apply → apply → unapply: Ubuntu L2 64.3 → 97.6 → 58.4 → 97.6 → 97.6 → 58.4; Debian L2 46.0 → 93.5 →
       41.7 → 93.5 → 93.5 → 41.7; Rocky L1 57.3 → 98.1 → 58.8 → 98.1 → 98.1 → 58.8. Üç apply kural kural aynı. Unapply
       sonrası puan başlangıcın altında: auditd kurulu kaldığı için denetim kuralları "uygulanamaz"dan "fail"e geçiyor.
-- [ ] **Unapply sonrası Ubuntu L2'de `auditd.conf` sıkılaştırılmış kalıyor.** İçinde `disk_full_action = halt` ve
-      `admin_space_left_action = halt` var: auditd kapalı, ama elle açılırsa disk dolunca makine durur. Çözüm adayı:
-      dosyayı paketteki hâline döndürmek (`--force-confmiss` ile yeniden kurulum).
+- [x] **Unapply sonrası apply'ın kurduğu paketin ayar dosyası özgün hâline dönmüyordu** ✅ v1.20.4 — dosya yedekte
+      olamaz: Ubuntu L2'de `auditd.conf` (`disk_full_action = halt`) ve Debian'da `logrotate.conf` sıkılaştırılmış
+      kalıyor, `pwquality.conf` siliniyordu. `restore_added_conffiles()` (yalnız apt) `.deb`'i indirip o dosyayı çıkarıyor;
+      yeniden kurulum paket betiklerini çalıştırırdı. İndiremezse "Revert INCOMPLETE". VM 2026-12-31, temiz disk, apply →
+      unapply → apply → apply → unapply: Ubuntu L2 64.3 → 97.6 → 57.3 → 97.6 → 97.6 → 57.3; Debian L2 46.0 → 93.5 →
+      41.4 → 93.5 → 93.5 → 41.4; Rocky L1 57.3 → 98.1 → 58.8 → 98.1 → 98.1 → 58.8. Üç apply kural kural aynı; unapply
+      sonrası `dpkg -V` ayar dosyası farkı 0, pass → fail 0. Ağsız durum yalnız fonksiyon düzeyinde denendi.
+- [ ] **Unapply sonrası Rocky'de `/etc/aide.conf` sıkılaştırılmış kalıyor.** Aynı kök neden, rpm tarafı: aide'yi apply
+      kuruyor. Zararı düşük (daha sıkı özet ayarları). `.rpm`'den tek dosya çıkarmak `cpio` ister; önce bağımlılıksız yol bakılmalı.
 - [x] **KRİTİK: Rocky'de `--unapply` PAM'i bozuyor, giriş kapanıyor.** ✅ v1.11.3
       (`cp -a --remove-destination` + authselect profillerine `/etc/nsswitch.conf`). VM'de
       doğrulandı (2026-12-29, Rocky 9.9): L1 apply 58.4 → 97.7, `system-auth` ve

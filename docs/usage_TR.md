@@ -362,7 +362,9 @@ SSH host private key'leri ve `sudoers` içerirler.
   **oluşturduğu** dosyalar da silinir (düz `tar x` bunları bırakırdı).
   Apply'dan sonra oraya eklenen dosyalar korunur; v1.11.6 öncesi yedekler bunları
   ayırt edemez, onları da siler. Hardening'in eklediği paketlerin dosyaları da kalır;
-  hardening'in değiştirdikleri silinir.
+  hardening'in değiştirdikleri Debian ve Ubuntu'da paketteki hâline döner (paket
+  indirilir). Diğerlerinde silinir ya da Rocky'nin `/etc/aide.conf`'u gibi
+  sıkılaştırılmış kalır.
 - Parola yaşı (min/max/warn/inactive gün) geri yüklenir; parolalara dokunulmaz.
 - Hardening'in **kaldırdığı** paketler yeniden kurulur.
 - Servis enable/disable durumu geri yüklenir (masked unit'ler önce unmask edilir).

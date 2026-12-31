@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.20.3"
+readonly SCRIPT_VERSION="1.20.4"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1445,6 +1445,45 @@ pkg_pristine() {
                 < <(rpm -qf --qf '[%{FILENAMES} %{FILEDIGESTS}\n]' "$1" 2>/dev/null) ;;
         *)  return 1 ;;
     esac
+}
+
+# restore_added_conffiles <backup_dir> — apt: a package the apply installed stays,
+# but its config files are in no backup: the hardening's version is still there
+# (auditd.conf: halt on a full disk) or was deleted above (pwquality.conf). Put the
+# shipped file back. Taken out of the .deb: a reinstall would run maintainer scripts.
+restore_added_conffiles() {
+    [[ "$PKG_MANAGER" == "apt-get" && -s "$1/packages.txt" ]] || return 0
+    local tmp pkg ver path p hit dir failed=0 count=0
+    tmp=$(mktemp -d)
+    if ! tar tzf "$1/configs.tar.gz" > "$tmp/held"; then rm -rf "$tmp"; return 1; fi
+    while IFS=$'\t' read -r pkg ver path; do
+        hit=false
+        for p in $BACKUP_DIRS; do
+            if [[ "$path" == "$p" || "$path" == "$p"/* ]]; then hit=true; break; fi
+        done
+        if [[ "$hit" == false ]] || grep -qxF -- "${path#/}" "$tmp/held" \
+           || ! apply_created "$1" "$path" || pkg_pristine "$path" 2>/dev/null; then continue; fi
+        dir="$tmp/$pkg"
+        if [[ ! -d "$dir" ]]; then
+            mkdir "$dir"
+            # The archive drops superseded versions; the current one is the next best.
+            (cd "$dir" && { apt-get download "${pkg}=${ver}" || apt-get download "$pkg"; }) \
+                </dev/null &>/dev/null || true
+        fi
+        if dpkg-deb --fsys-tarfile "$dir"/*.deb 2>/dev/null | tar x -C "$dir" ".$path" 2>/dev/null \
+           && mkdir -p "${path%/*}" && cp -a --remove-destination "$dir$path" "$path"; then
+            count=$((count + 1))
+        else
+            log_error "Could not restore the packaged ${path} (${pkg}) — check network/repos"
+            failed=1
+        fi
+    done < <(dpkg-query -W -f='${db:Status-Abbrev}\t${Package}\t${binary:Package}\t${Version}\n${Conffiles}\n' \
+             | awk -F'\t' 'NR==FNR {old[$1]=1; next}
+                           /^[^ ]/ {added = $1 ~ /^ii/ && !($2 in old); id = $3 "\t" $4; next}
+                           added && split($0, c, " ") == 2 {print id "\t" c[1]}' "$1/packages.txt" -)
+    rm -rf "$tmp"
+    if [[ "$count" -gt 0 ]]; then log_info "Packaged config files restored (${count})"; fi
+    return "$failed"
 }
 
 # ── Pre-flight ────────────────────────────────────────────────────────────────
@@ -4242,6 +4281,8 @@ revert_hardening() {
         fi
         rm -f "$cur_pkgs"
     fi
+
+    if [[ "$configs_ok" == true ]] && ! restore_added_conffiles "$backup_dir"; then REVERT_FAILED=true; fi
 
     # Restore service states
     if [[ -f "${backup_dir}/services_enabled.txt" ]]; then
