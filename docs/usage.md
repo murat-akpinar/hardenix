@@ -91,7 +91,7 @@ sudo ./linuxharden.sh --install
 - Detects the distro and package manager (`apt-get` / `dnf` / `zypper` / `pacman`)
 - Enables the `universe` repo on Ubuntu
 - Installs `openscap` and the appropriate SSG package for the distro
-- Downloads SCAP content from GitHub for distros whose repos are too old (e.g. Ubuntu 24.04 lacks `ssg-ubuntu2404-ds.xml` in `ssg-debderived` 0.1.71)
+- Downloads SCAP content from GitHub for distros whose repos are too old (e.g. Ubuntu 24.04 lacks `ssg-ubuntu2404-ds.xml` in `ssg-debderived` 0.1.71; Debian 13 has no `ssg-debian13-ds.xml`)
 - Installs Lynis for the second-opinion audit (best-effort; retry alone with `--install-lynis`)
 
 ---
@@ -115,7 +115,7 @@ sudo ./linuxharden.sh --apply --level 2    # strict (default)
 
 ### DISA STIG
 
-`--level stig` selects the DISA STIG baseline on Ubuntu 22.04/24.04 and RHEL/Rocky/AlmaLinux 9.
+`--level stig` selects the DISA STIG baseline on Ubuntu 22.04/24.04 and RHEL/Rocky/AlmaLinux 9 and 10.
 SSG has none for the other distros; there the option is an error, not a fallback. It is a
 separate baseline, not "level 3": use it when a contract or regulation asks for STIG.
 
@@ -127,7 +127,7 @@ It is the most invasive choice. Run `--dry-run --level stig` first and apply wit
   every user but root. `usbguard` blocks USB devices plugged in later.
 - **sssd (Ubuntu):** the baseline installs and enables `sssd` without a login domain, so
   `sssd.service` shows as failed until you configure one. Local logins keep working.
-- **Repositories (RHEL family):** EPEL is disabled, so Lynis no longer gets updates from it.
+- **Repositories (RHEL 9 family):** EPEL is disabled, so Lynis no longer gets updates from it.
 - **FIPS mode itself is not turned on**, and separate partitions, disk encryption and a boot
   loader password are not set up. Those rules stay failed.
 - `--unapply` reverts it like the other levels. An SELinux label rule for `/var/log/faillock`

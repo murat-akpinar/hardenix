@@ -1,0 +1,99 @@
+meta:
+  distro: almalinux
+  version: "10"
+  pretty_name: AlmaLinux 10
+  arch_fallback: false
+
+packages:
+  manager: dnf
+  oscap: openscap-utils
+  ssg: scap-security-guide
+  lynis: lynis   # in EPEL — if missing, first: dnf install -y epel-release
+
+scap:
+  xml_path: /usr/share/xml/scap/ssg/content/ssg-almalinux10-ds.xml
+  profiles:
+    production:  xccdf_org.ssgproject.content_profile_cis           # --level 2 (CIS L2 Server)
+    development: xccdf_org.ssgproject.content_profile_cis_server_l1  # --level 1 (CIS L1 Server)
+    stig:        xccdf_org.ssgproject.content_profile_stig  # --level stig
+
+backup:
+  config_dirs:
+    - /etc/ssh
+    - /etc/sysctl.conf
+    - /etc/sysctl.d
+    - /etc/security
+    - /etc/pam.d
+    - /etc/audit
+    - /etc/login.defs
+    - /etc/sudoers.d
+    - /etc/modprobe.d
+    - /etc/cron.d
+    - /etc/profile.d
+    - /etc/selinux/config   # config only — never raw-restore the policy store
+    # Extended 2026-08-15: measured on a VM, CIS remediation wrote 58
+    # files outside the old list, so --unapply could not revert them.
+    - /etc/sudoers
+    - /etc/profile
+    - /etc/issue
+    - /etc/issue.net
+    - /etc/motd
+    - /etc/fstab
+    - /etc/crontab
+    - /etc/cron.hourly
+    - /etc/cron.daily
+    - /etc/cron.weekly
+    - /etc/cron.monthly
+    - /etc/cron.allow
+    - /etc/cron.deny
+    - /etc/at.allow
+    - /etc/at.deny
+    - /etc/hosts.allow
+    - /etc/hosts.deny
+    - /etc/systemd
+    - /etc/default
+    - /etc/rsyslog.conf
+    - /etc/rsyslog.d
+    - /etc/logrotate.conf
+    - /etc/logrotate.d
+    - /etc/aide.conf
+    - /etc/bashrc
+    - /etc/authselect
+    - /etc/nsswitch.conf   # authselect turns it into a symlink
+    - /etc/dconf           # authselect links its settings here
+    - /etc/crypto-policies
+    - /etc/firewalld
+    - /etc/krb5.conf.d
+    - /etc/chrony.conf
+    # Written by the STIG baseline (measured 2026-12-31)
+    - /etc/chrony.d
+    - /etc/sssd
+    - /etc/dnf/dnf.conf
+    - /etc/yum.repos.d
+    - /etc/NetworkManager/NetworkManager.conf
+    - /etc/NetworkManager/conf.d
+    # Not the whole directory: the other rules belong to the package that stays
+    - /etc/fapolicyd/fapolicyd.conf
+    - /etc/fapolicyd/rules.d/99-deny-everything.rules
+    - /etc/usbguard
+    - /etc/tmpfiles.d
+    - /etc/csh.cshrc
+    - /etc/aliases
+
+exclusions:
+  rules:
+    # If an NFS server is running, uncomment the lines below:
+    # - xccdf_org.ssgproject.content_rule_package_autofs_removed
+    # - xccdf_org.ssgproject.content_rule_service_autofs_disabled
+    # - xccdf_org.ssgproject.content_rule_package_nfs-utils_removed
+    # - xccdf_org.ssgproject.content_rule_package_rpcbind_removed
+    # - xccdf_org.ssgproject.content_rule_service_rpcbind_disabled
+    # - xccdf_org.ssgproject.content_rule_service_nfs_disabled
+    # - xccdf_org.ssgproject.content_rule_service_smb_disabled
+  services: []
+  paths:    []
+
+hooks:
+  pre_hardening:  ""
+  post_hardening: ""
+  on_rollback:    ""

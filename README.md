@@ -72,7 +72,7 @@ Details: [What each layer does](docs/usage.md#what-each-layer-does) · [Backup &
 ## Supported Distributions
 
 `--level 2` (default) selects the strict baseline; `--level 1` selects the basic one.
-`--level stig` selects the DISA STIG on Ubuntu 22.04/24.04 and RHEL/Rocky/AlmaLinux 9
+`--level stig` selects the DISA STIG on Ubuntu 22.04/24.04 and RHEL/Rocky/AlmaLinux 9 and 10
 ([read this first](docs/usage.md#disa-stig)).
 
 | Distribution | Level 2 — strict (default) | Level 1 — basic (`--level 1`) | Engine |
@@ -80,14 +80,15 @@ Details: [What each layer does](docs/usage.md#what-each-layer-does) · [Backup &
 | Ubuntu 22.04 | CIS Level 2 Server | CIS Level 1 Server | SSG |
 | Ubuntu 24.04 | CIS Level 2 Server | CIS Level 1 Server | SSG |
 | Debian 12 | ANSSI BP-028 Enhanced | Standard | SSG |
-| RHEL 9 | CIS Level 2 Server | CIS Level 1 Server | SSG |
-| Rocky Linux 9 | CIS Level 2 Server | CIS Level 1 Server | SSG |
-| AlmaLinux 9 | CIS Level 2 Server | CIS Level 1 Server | SSG |
+| Debian 13 | CIS Level 2 Server | CIS Level 1 Server | SSG |
+| RHEL 9, 10 | CIS Level 2 Server | CIS Level 1 Server | SSG |
+| Rocky Linux 9, 10 | CIS Level 2 Server | CIS Level 1 Server | SSG |
+| AlmaLinux 9, 10 | CIS Level 2 Server | CIS Level 1 Server | SSG |
 | Fedora | OSPP | Standard | SSG |
 | openSUSE Leap 15 | CIS Level 2 Server | CIS Level 1 Server | SSG |
 | Arch Linux | sysctl + SSH hardening + Lynis audit | — | Bash fallback |
 
-> Debian ships no CIS profile in SSG, so it uses ANSSI BP28; the Fedora profile uses OSPP.
+> Debian 12 still uses ANSSI BP28, from before SSG had a CIS profile for it; the Fedora profile uses OSPP.
 > Here `--level 2` means "strict baseline" and `--level 1` means "light baseline".
 
 Level 1 suits most servers; level 2 is for regulated environments and may restrict

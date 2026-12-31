@@ -90,7 +90,7 @@ sudo ./linuxharden.sh --install
 - Distro'yu tespit eder (`apt-get` / `dnf` / `zypper` / `pacman`)
 - Ubuntu'da `universe` reposunu etkinleştirir
 - `openscap` ve distro'ya uygun SSG paketini kurar
-- Ubuntu 24.04 gibi repo'su yetersiz sistemlerde SCAP içeriğini GitHub'dan indirir (`/usr/share/xml/scap/ssg/content/` altına koyar)
+- Ubuntu 24.04 ve Debian 13 gibi repo'su yetersiz sistemlerde SCAP içeriğini GitHub'dan indirir (`/usr/share/xml/scap/ssg/content/` altına koyar)
 - İkinci görüş denetimi için Lynis'i kurar (best-effort; tek başına tekrar: `--install-lynis`)
 
 ---
@@ -113,7 +113,7 @@ sudo ./linuxharden.sh --apply --level 2    # sıkı (varsayılan)
 
 ### DISA STIG
 
-`--level stig`, Ubuntu 22.04/24.04 ve RHEL/Rocky/AlmaLinux 9'da DISA STIG profilini seçer.
+`--level stig`, Ubuntu 22.04/24.04 ve RHEL/Rocky/AlmaLinux 9 ve 10'da DISA STIG profilini seçer.
 SSG diğer dağıtımlar için STIG yayımlamıyor; orada bu seçenek başka profile geçmez, hata verir.
 "Level 3" değil, ayrı bir baseline'dır: bir sözleşme ya da mevzuat STIG istiyorsa kullanın.
 
@@ -126,7 +126,7 @@ En çok şeyi değiştiren seçenektir. Önce `--dry-run --level stig` çalışt
   kullanıcılar için engeller. `usbguard`, sonradan takılan USB aygıtlarını engeller.
 - **sssd (Ubuntu):** profil `sssd`'yi oturum alanı (domain) tanımlamadan kurup açar; siz tanımlayana
   kadar `sssd.service` hatalı görünür. Yerel oturumlar çalışmaya devam eder.
-- **Depolar (RHEL ailesi):** EPEL kapatılır; Lynis oradan güncelleme alamaz.
+- **Depolar (RHEL 9 ailesi):** EPEL kapatılır; Lynis oradan güncelleme alamaz.
 - **FIPS modunun kendisi açılmaz**; ayrı disk bölümleri, disk şifreleme ve önyükleyici parolası
   da kurulmaz. Bu kurallar başarısız görünmeye devam eder.
 - `--unapply` diğer seviyeler gibi geri alır. RHEL ailesinde `/var/log/faillock` için bir SELinux

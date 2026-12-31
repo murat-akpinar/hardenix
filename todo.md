@@ -27,7 +27,7 @@ Projenin tek planlama dosyası. Eski `todo/plan.md`, `todo/lynis-plan.md`,
 | 5. Çalışma-zamanı tespiti (auditd/AIDE/fail2ban) | — | ⬜ P2 |
 | 6. Drift + uyarı (zamanlı tarama ✅, bildirim) | `--schedule` · `--unschedule` | 🟡 bildirim en sona bırakıldı |
 
-Ayrıca: 9 distro profili, tailoring + exclusions, hooks, dead-man switch
+Ayrıca: 13 distro profili, tailoring + exclusions, hooks, dead-man switch
 (`--deadman`/`--confirm`), `--yes`, `--min-score`, backup→apply→verify sözleşmesi,
 exact-restore unapply, Arch fallback, backup rotasyonu (`--keep`), SSH lockout uyarısı,
 sabit rapor yolu + `--last`, `--refresh-feed`, `--with-epel`, `--version`,
@@ -406,13 +406,13 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
 
 ### P1 — Distro & profil kapsamı
 
-- [ ] **9 profilin gerçek doğrulaması.** Ubuntu 24.04, Rocky 9.x ve Debian 12 VM'de koşturuldu;
-      kalan 6 profil "yazıldı, denenmedi". En azından AlmaLinux 9 +
+- [ ] **13 profilin gerçek doğrulaması.** Ubuntu 24.04, Rocky 9 ve 10, Debian 12 ve 13 VM'de koşturuldu;
+      kalan 8 profil "yazıldı, denenmedi" (Alma 10 konteynerde yalnız tarandı). En azından AlmaLinux 9 +
       openSUSE Leap 15 → `--scan`.
 - [ ] **Profil ID'lerini datastream'e karşı önceden doğrula.** Çalışma anında
       `validate_profile()` (`oscap info --profiles`) yanlış ID'yi yakalayıp exit 1
       veriyor — ama yine ancak hedef makinede. Eksik olan: SSG sürüm yükseltmesinde
-      (bkz. `34566d1`) 9 profilin ID'lerini makinesiz kontrol eden bir script/CI adımı.
+      (bkz. `34566d1`) profil ID'lerini makinesiz kontrol eden bir script/CI adımı.
       **Script hazır:** `python3 -I scripts/check-profiles.py <ssg-*-ds.xml dizini>`; dizin, release
       zip'i `.sha512` ile doğrulanıp açılarak elde edilir. Eksik profil ID'si ya da datastream → exit 1,
       bilinmeyen hariç kural → uyarı. SSG 0.1.83 (2026-12-30): Alma 9, RHEL 9, Debian 12, Fedora,
@@ -425,9 +425,19 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       hariç. VM: Ubuntu 24.04 %46.2 → %95.9, Rocky 9.9 %38.0 → %96.3 (kripto kuralı hariçken %95.3); ikinci apply
       kalıcı değişiklik yapmadı, unapply + reboot sonrası yalnız eklenen paketlerin izi kaldı. Dead-man, fapolicyd
       açıkken de geri aldı. Denenmedi: RHEL 9, Alma 9, Ubuntu 22.04 (yalnız profil ID'leri SSG 0.1.83'te doğrulandı).
-- [ ] **Debian: `/boot/System.map-*` izinleri `--unapply` sonrası 600 kalıyor** (önce 644; level 1, 2026-12-31).
-- [ ] **Yeni profiller:** Debian 13, RHEL/Rocky/Alma 10, sonra RHEL/Rocky/Alma 8 ve Amazon
-      Linux 2023. SSG 0.1.83'te içerikleri var. Ubuntu 26.04 bekliyor: datastream'i var ama
+- [x] **`/boot` izinleri `--unapply` sonrası 600 kalıyordu** (`System.map-*`, `grub.cfg`, `grubenv`) ✅ v1.22.2 — `perms.jsonl`
+      artık `/boot` dosyalarını da tutuyor.
+- [x] **Yeni profiller: Debian 13, RHEL/Rocky/Alma 10** ✅ v1.23.0 — Debian 13 CIS kullanıyor (SSG'de CIS v1.0.0 profili var,
+      Debian 12'nin ANSSI seçimi ondan eski). EL10'da `--level stig` de var. VM, önce → sonra: Debian 13 L2 %63.7 → %97.0,
+      L1 %66.9 → %97.9; Rocky 10.3 L2 %46.2 → %96.8, L1 %56.9 → %97.6, STIG %37.4 → %94.5. Dry-run ve ikinci apply bir şey
+      değiştirmedi, unapply + reboot sonrası eklenen paketlerin izi kaldı. L2'de unapply sonrası puan başlangıcın altında
+      kalabiliyor (Debian 13 %56.4): eklenen auditd/pwquality/AIDE yeni kuralları devreye sokuyor.
+      Alma 10 konteynerde yalnız tarandı. Denenmedi: RHEL 10'da tarama (UBI'de SCAP paketi yok, yalnız profil seçimi
+      görüldü), Alma 10'da apply. Yol boyunca bulunan hatalar: SSG arşivi RAM'deki `/tmp`'ye sığmıyordu (v1.22.1);
+      EL10'da `rpm2archive` stdout'a yazdığı için unapply yarım kalıyordu, Debian/Ubuntu'da `/usr/lib/sysctl.d`
+      yedeklenmiyordu (v1.22.2).
+- [ ] **Debian 12 CIS'e geçsin mi?** SSG 0.1.83'te `cis_level1/2_server` var. Mevcut makinelerin baseline'ını değiştirir.
+- [ ] **Yeni profiller, devamı:** RHEL/Rocky/Alma 8 ve Amazon Linux 2023. SSG 0.1.83'te içerikleri var. Ubuntu 26.04 bekliyor: datastream'i var ama
       içinde henüz hiç profil yok. Ubuntu 20.04 ve Debian 11 çıkarıldı (destekleri bitti).
 - [ ] **Desteği biten profil:** Leap 15 (15.6 EOL 2026-04): güncelle ya da kaldır.
 - [x] **Fedora 44/45'te profil bulunamıyordu** ✅ v1.12.1 — `fedora-40.yml` → `fedora.yml`. Upstream SSG 0.1.83
@@ -462,7 +472,7 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       özet parse'ı. Mutasyon yolları VM'de kalır.
 - [ ] **Docker tabanlı `--scan` matrisi.** Apply/unapply container'da anlamsız
       (systemd/kernel), ama `--install` + `--scan-compliance` + `--scan-cve` distro başına
-      container'da koşar → 9 profilin çoğu insansız doğrulanır.
+      container'da koşar → profillerin çoğu insansız doğrulanır.
 - [x] **`tmp/*.sh` temizliği.** ✅ Repoda `tmp/` dizini artık yok (2026-12-04 kontrol).
 - [x] **Bilinen kozmetik hata:** `revert_hardening()`'de `xargs -I{} log_info` shell
       fonksiyonunu çağıramıyor → "sysctl reloaded" yerine stderr'e xargs hatası düşüyor.
@@ -1198,7 +1208,7 @@ kurulu mu, `--confirm` dead-man kontrolü. Boru hattı kaldırıldı.
 - **Mask sırası:** boş sistemi hardenleyip **sonra** nginx/apache kurarsan servis maskeli
   gelmez — SSG yalnız apply anında var olan paketi maskeler. Golden-image akışı:
   **önce hardenle, sonra kur.**
-- **Debian/Fedora** SSG'de CIS profili yok → ANSSI BP-028 / OSPP kullanılıyor; orada
+- **Debian 12/Fedora**, SSG'de CIS yokken seçilen ANSSI BP-028 / OSPP'yi kullanıyor; orada
   `--level 2|1` = strict|light baseline, literal CIS seviyesi değil.
 - **RHEL rebuild'leri** (Rocky/Alma) `--scan-cve` için OVAL kullanmıyor (over-report
   ediyor) → native `dnf updateinfo` (`scan_cve_dnf()`).

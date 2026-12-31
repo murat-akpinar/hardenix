@@ -1,0 +1,119 @@
+meta:
+  distro: debian
+  version: "13"
+  pretty_name: Debian 13 (Trixie)
+  arch_fallback: false
+
+packages:
+  manager: apt-get
+  oscap: openscap-utils
+  # trixie packages SSG 0.1.76, which has no Debian 13 content: --install then
+  # fetches the datastream from the upstream release.
+  ssg: ssg-base ssg-debian
+  lynis: lynis
+
+scap:
+  xml_path: /usr/share/xml/scap/ssg/content/ssg-debian13-ds.xml
+  # Debian Security OVAL feed (trixie) for --scan-cve
+  oval_url: https://www.debian.org/security/oval/oval-definitions-trixie.xml.bz2
+  profiles:
+    production:  xccdf_org.ssgproject.content_profile_cis_level2_server  # --level 2
+    development: xccdf_org.ssgproject.content_profile_cis_level1_server  # --level 1
+
+backup:
+  # Every config location CIS remediation touches, so unapply can restore
+  # exactly. Paths that do not exist are skipped automatically at backup time.
+  config_dirs:
+    - /etc/ssh
+    - /etc/sysctl.conf
+    - /etc/sysctl.d
+    - /usr/lib/sysctl.d     # the remediation comments out lines in packaged files
+    - /etc/security
+    - /etc/pam.d
+    # pam-auth-update state and profiles: must match /etc/pam.d
+    - /var/lib/pam
+    - /usr/share/pam-configs
+    - /etc/audit
+    - /etc/login.defs
+    - /etc/sudoers
+    - /etc/sudoers.d
+    - /etc/modprobe.d
+    - /etc/profile.d
+    - /etc/apparmor.d
+    # Logging
+    - /etc/rsyslog.conf
+    - /etc/rsyslog.d
+    - /etc/logrotate.conf
+    - /etc/logrotate.d
+    # systemd (coredump, journald, timesyncd, resolved drop-ins)
+    - /etc/systemd
+    # Boot/kernel & service defaults (grub cmdline etc.)
+    - /etc/default
+    # SysV links: disabling a service renames S01x to K01x
+    - /etc/rc0.d
+    - /etc/rc1.d
+    - /etc/rc2.d
+    - /etc/rc3.d
+    - /etc/rc4.d
+    - /etc/rc5.d
+    - /etc/rc6.d
+    - /etc/rcS.d
+    # Legal warning banners
+    - /etc/issue
+    - /etc/issue.net
+    - /etc/motd
+    # Time synchronisation
+    - /etc/chrony
+    - /etc/chrony.conf
+    # Written by the STIG baseline (measured 2026-12-31)
+    - /etc/apt/apt.conf.d
+    - /etc/tmpfiles.d
+    - /etc/sssd
+    - /etc/pam_pkcs11
+    - /etc/nsswitch.conf
+    # cron / at access control and scheduled jobs
+    - /etc/crontab
+    - /etc/cron.d
+    - /etc/cron.hourly
+    - /etc/cron.daily
+    - /etc/cron.weekly
+    - /etc/cron.monthly
+    - /etc/cron.allow
+    - /etc/cron.deny
+    - /etc/at.allow
+    - /etc/at.deny
+    # TCP wrappers
+    - /etc/hosts.allow
+    - /etc/hosts.deny
+    # Mount options (nodev/nosuid/noexec)
+    - /etc/fstab
+    # Extended 2026-08-15: measured on a VM, CIS remediation wrote 58
+    # files outside the old list, so --unapply could not revert them.
+    - /etc/profile
+    - /etc/aide.conf
+    - /etc/bash.bashrc
+    - /etc/ufw
+    - /etc/inet-filter.rules   # created by the remediation
+
+exclusions:
+  rules:
+    # Firewall rules: `ufw --force enable` with a default deny policy can cut the
+    # SSH connection
+    - xccdf_org.ssgproject.content_rule_check_ufw_active
+    - xccdf_org.ssgproject.content_rule_ufw_default_incoming_rule
+    - xccdf_org.ssgproject.content_rule_ufw_default_outgoing_rule
+    # If an NFS server is running, uncomment the lines below:
+    # - xccdf_org.ssgproject.content_rule_package_autofs_removed
+    # - xccdf_org.ssgproject.content_rule_service_autofs_disabled
+    # - xccdf_org.ssgproject.content_rule_package_nfs-kernel-server_removed
+    # - xccdf_org.ssgproject.content_rule_package_rpcbind_removed
+    # - xccdf_org.ssgproject.content_rule_service_rpcbind_disabled
+    # - xccdf_org.ssgproject.content_rule_service_nfs_disabled
+    # - xccdf_org.ssgproject.content_rule_service_smb_disabled
+  services: []
+  paths:    []
+
+hooks:
+  pre_hardening:  ""
+  post_hardening: ""
+  on_rollback:    ""
