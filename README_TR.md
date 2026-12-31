@@ -72,7 +72,7 @@ Ayrıntılar: [Katmanlar ne yapar](docs/usage_TR.md#katmanlar-ne-yapar) · [Yede
 ## Desteklenen Dağıtımlar
 
 `--level 2` (varsayılan) sıkı profili, `--level 1` temel profili seçer.
-`--level stig`, Ubuntu 22.04/24.04 ve RHEL/Rocky/AlmaLinux 9 ve 10'da DISA STIG'i seçer
+`--level stig`, Ubuntu 22.04/24.04 ve RHEL/Rocky/AlmaLinux 8, 9 ve 10'da DISA STIG'i seçer
 ([önce bunu okuyun](docs/usage_TR.md#disa-stig)).
 
 | Dağıtım | Level 2 — sıkı (varsayılan) | Level 1 — temel (`--level 1`) | Motor |
@@ -81,9 +81,10 @@ Ayrıntılar: [Katmanlar ne yapar](docs/usage_TR.md#katmanlar-ne-yapar) · [Yede
 | Ubuntu 24.04 | CIS Level 2 Server | CIS Level 1 Server | SSG |
 | Debian 12 | ANSSI BP-028 Enhanced | Standard | SSG |
 | Debian 13 | CIS Level 2 Server | CIS Level 1 Server | SSG |
-| RHEL 9, 10 | CIS Level 2 Server | CIS Level 1 Server | SSG |
-| Rocky Linux 9, 10 | CIS Level 2 Server | CIS Level 1 Server | SSG |
-| AlmaLinux 9, 10 | CIS Level 2 Server | CIS Level 1 Server | SSG |
+| RHEL 8, 9, 10 | CIS Level 2 Server | CIS Level 1 Server | SSG |
+| Rocky Linux 8, 9, 10 | CIS Level 2 Server | CIS Level 1 Server | SSG |
+| AlmaLinux 8, 9, 10 | CIS Level 2 Server | CIS Level 1 Server | SSG |
+| Amazon Linux 2023 | CIS Level 2 Server | CIS Level 1 Server | SSG |
 | Fedora | OSPP | Standard | SSG |
 | openSUSE Leap 15 | CIS Level 2 Server | CIS Level 1 Server | SSG |
 | Arch Linux | sysctl + SSH hardening + Lynis audit | — | Bash fallback |

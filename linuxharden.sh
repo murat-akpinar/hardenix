@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.23.0"
+readonly SCRIPT_VERSION="1.24.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -69,6 +69,8 @@ ENV_PROFILE="production"
 SEC_LEVEL="2" SEC_LEVEL_LABEL="CIS Level 2 (strict)"
 
 # Populated by parse_conf
+# Extra dnf options for every security query and upgrade (see detect_distro).
+DNF_SEC_OPTS=()
 PKG_MANAGER="" OSCAP_PKG="" SSG_PKG="" XML_PATH="" PROFILE_ID="" ARCH_FALLBACK="false"
 META_DISTRO="" META_VERSION=""   # meta.distro / meta.version — sanity-check --conf
 LYNIS_PKG=""            # packages.lynis (default: lynis) — for --install / --scan-lynis
@@ -510,6 +512,10 @@ detect_distro() {
     DISTRO_PRETTY="${PRETTY_NAME:-$ID}"
     DISTRO_VERSION_MAJOR="${DISTRO_VERSION%%.*}"
 
+    # Amazon Linux locks its repos to the installed release: without this a box
+    # that is behind sees no newer advisory and reads as "0 CVEs".
+    if [[ "$DISTRO_ID" == amzn ]]; then DNF_SEC_OPTS=(--releasever=latest); fi
+
     log_info "Detected: ${DISTRO_PRETTY}"
     # Show the *applied* hardening state (from the state file written by --apply),
     # not the selected level — so a fresh box reads "None" instead of looking
@@ -573,7 +579,7 @@ check_pyyaml() {
 
     log_error "python3-yaml (pyyaml) is required to parse .yml profiles."
     if   command -v apt-get &>/dev/null; then echo -e "  Install: ${BOLD}apt-get install python3-yaml${NC}"
-    elif command -v dnf     &>/dev/null; then echo -e "  Install: ${BOLD}dnf install python3-pyyaml${NC}"
+    elif command -v dnf     &>/dev/null; then echo -e "  Install: ${BOLD}dnf install python3 python3-pyyaml${NC}"
     elif command -v pacman  &>/dev/null; then echo -e "  Install: ${BOLD}pacman -S python-yaml${NC}"
     elif command -v zypper  &>/dev/null; then echo -e "  Install: ${BOLD}zypper install python3-PyYAML${NC}"
     fi
@@ -749,7 +755,7 @@ check_dependencies() {
         # On RHEL rebuilds lynis is in EPEL, not the base repos, so pointing at
         # --install-lynis on its own would send the operator to a command that
         # cannot succeed. Name the missing repo instead.
-        if [[ "$PKG_MANAGER" == "dnf" || "$PKG_MANAGER" == "yum" ]]; then
+        if [[ "$PKG_MANAGER" == @(dnf|yum) && "$DISTRO_ID" != @(fedora|amzn) ]]; then
             echo -e "  Add it with: ${BOLD}${PKG_MANAGER} install -y epel-release${NC}   (lynis is in EPEL)"
             echo -e "               ${BOLD}sudo ${SELF_CMD} --install-lynis${NC}"
         else
@@ -949,6 +955,26 @@ protect_sudo() {
     fi
 }
 
+# crypto_policy_value — the policy the selected profile sets, e.g. DEFAULT or FIPS:OSPP.
+crypto_policy_value() {
+    python3 - "$XML_PATH" "$PROFILE_ID" <<'PYEOF'
+import sys
+import xml.etree.ElementTree as ET
+NS = '{http://checklists.nist.gov/xccdf/1.2}'
+VAR = 'xccdf_org.ssgproject.content_value_var_system_crypto_policy'
+selector, values = None, {}
+for _, el in ET.iterparse(sys.argv[1]):
+    if el.tag == NS + 'Profile' and el.get('id') == sys.argv[2]:
+        for ref in el.iter(NS + 'refine-value'):
+            if ref.get('idref') == VAR:
+                selector = ref.get('selector')
+    elif el.tag == NS + 'Value' and el.get('id') == VAR:
+        values = {v.get('selector'): v.text for v in el.iter(NS + 'value')}
+        break      # the profiles come first in the file
+print(values.get(selector) or '')
+PYEOF
+}
+
 # The FIPS crypto policy (STIG, OSPP) makes sshd refuse ed25519 and sk- keys. Measured
 # 2026-12-31: STIG on Rocky 9 shut out the only admin of the test box mid-apply.
 # Nobody left with a key FIPS accepts and sudo: exclude the rule. Otherwise warn.
@@ -956,6 +982,8 @@ protect_ssh_keys() {
     local r=configure_crypto_policy
     [[ "$EXCLUSION_RULES" != *"content_rule_${r}"* && -f "$XML_PATH" ]] || return 0
     command -v update-crypto-policies &>/dev/null && profile_selects "$r" || return 0
+    # The Amazon Linux CIS profiles select the rule with DEFAULT. An unknown value warns.
+    [[ "$(crypto_policy_value)" != DEFAULT ]] || return 0
 
     local u home keys affected=() lost=() keep=()
     while IFS=: read -r u _ _ _ _ home _; do
@@ -2425,7 +2453,7 @@ install_lynis_pkg() {
     esac
 
     if [[ $rc -ne 0 ]]; then
-        if [[ "$PKG_MANAGER" == "dnf" || "$PKG_MANAGER" == "yum" ]]; then
+        if [[ "$PKG_MANAGER" == @(dnf|yum) && "$DISTRO_ID" != @(fedora|amzn) ]]; then
             echo -e "  Hint: Lynis lives in ${BOLD}EPEL${NC} — enable it first:"
             echo -e "        ${BOLD}${PKG_MANAGER} install -y epel-release${NC}"
             echo -e "  Or let hardenix do it: ${BOLD}sudo ${SELF_CMD} --install --with-epel${NC}"
@@ -2455,7 +2483,7 @@ run_install_deps() {
     case "$DISTRO_ID" in
         ubuntu|debian)
             pm="apt-get"; py_pkg="python3-yaml" ;;
-        rhel|centos|rocky|almalinux|fedora)
+        rhel|centos|rocky|almalinux|fedora|amzn)
             pm="dnf"; py_pkg="python3-pyyaml" ;;
         opensuse*|sles)
             pm="zypper"; py_pkg="python3-PyYAML" ;;
@@ -2485,7 +2513,8 @@ run_install_deps() {
     log_info "Installing python3-yaml..."
     case "$pm" in
         apt-get) apt-get install -y "$py_pkg" ;;
-        dnf)     dnf install -y "$py_pkg" ;;
+        # python3: EL8 has only platform-python until it is asked for.
+        dnf)     dnf install -y python3 "$py_pkg" ;;
         zypper)  zypper install -y "$py_pkg" ;;
         pacman)  pacman -S --noconfirm "$py_pkg" ;;
     esac
@@ -2651,12 +2680,11 @@ download_oval_feed() {
             # Decompress beside the target and rename: a half-written feed must
             # never be picked up as a "fresh" cache on the next run.
             if ! python3 - "$tmp" "${out}.part" "$mod" <<'PYEOF'
-import sys, bz2, gzip
+import sys, bz2, gzip, shutil
 src, dst, mod = sys.argv[1], sys.argv[2], sys.argv[3]
 op = bz2.open if mod == "bz2" else gzip.open
 with op(src, "rb") as fi, open(dst, "wb") as fo:
-    while (chunk := fi.read(1 << 20)):
-        fo.write(chunk)
+    shutil.copyfileobj(fi, fo, 1 << 20)
 PYEOF
             then
                 rm -f "$tmp" "${out}.part"
@@ -2854,10 +2882,11 @@ for line in open(f, encoding='utf-8', errors='replace'):
     p = [re.sub(r'[\x00-\x1f\x7f-\x9f]', '', w) for w in line.split()]
     if len(p) < 2: continue
     ident, sev = p[0], p[1].split('/')[0]
+    if sev == 'Medium': sev = 'Moderate'      # Amazon Linux
     if ident.startswith('CVE-'):
         if ident not in cve_map or rank.get(sev,9) < rank.get(cve_map[ident],9):
             cve_map[ident] = sev
-    elif re.match(r'(RLSA|RHSA|ALSA|ELSA|FEDORA)', ident):
+    elif re.match(r'(RLSA|RHSA|ALSA|ELSA|ALAS|FEDORA)', ident):
         advs.add(ident)
     if p[-1] == 'no-CVE':      # written by dnf5_advisory_rows only
         advs.add(ident); no_cve[ident] = sev
@@ -2978,7 +3007,7 @@ scan_cve_dnf() {
         # dnf translates the severity words, and skips a broken repo in silence.
         cmd=(env LC_ALL=C "$pm" '--setopt=*.skip_if_unavailable=False')
     fi
-    "${cmd[@]}" -q updateinfo "${query[@]}" >"$out" 2>/dev/null &
+    "${cmd[@]}" "${DNF_SEC_OPTS[@]}" -q updateinfo "${query[@]}" >"$out" 2>/dev/null &
     pid=$!
     _spin "$pid" "Querying security advisories..."
     wait "$pid" 2>/dev/null || rc=$?
@@ -3118,13 +3147,20 @@ warn_third_party() {
 
 # The dnf side goes by the RPM vendor: repo ids differ per distro and are lost for
 # local installs. EPEL ("Fedora Project") publishes security errata, so it counts as
-# covered. Without a distro vendor to compare with, say nothing.
+# covered. Some distros sign part of their own packages as a second vendor (AlmaLinux 8:
+# CloudLinux, shim on Rocky 8, the SSM agent on Amazon Linux). Without a distro vendor
+# to compare with, say nothing.
 third_party_packages_rpm() {
-    local vendor
+    local vendor also=""
     vendor=$(rpm -qf --qf '%{VENDOR}\n' /etc/os-release 2>/dev/null | head -1) || return 0
     [[ -n "$vendor" && "$vendor" != "(none)" ]] || return 0
+    case "$vendor" in
+        Rocky)          also="Rocky Enterprise Software Foundation" ;;
+        AlmaLinux)      also="CloudLinux" ;;
+        "Amazon Linux") also="Amazon.com" ;;
+    esac
     rpm -qa --qf '%{NAME}\t%{VENDOR}\n' 2>/dev/null \
-        | V="$vendor" awk -F'\t' '$1 != "gpg-pubkey" && $2 != ENVIRON["V"] && $2 != "Fedora Project" { print $1 }' \
+        | V="$vendor" A="$also" awk -F'\t' '$1 != "gpg-pubkey" && $2 != ENVIRON["V"] && $2 != ENVIRON["A"] && $2 != "Fedora Project" { print $1 }' \
         | sort -u || true
 }
 
@@ -3451,7 +3487,7 @@ security_updates() {
             # updateinfo compares with the *running* kernel, so it keeps listing
             # an installed one until the reboot. check-update: 0 none, 100 some.
             local rc=0
-            "$PKG_MANAGER" -q check-update --security >/dev/null || rc=$?
+            "$PKG_MANAGER" "${DNF_SEC_OPTS[@]}" -q check-update --security >/dev/null || rc=$?
             [[ $rc -ne 0 ]] || return 0
             [[ $rc -eq 100 ]] || return 1
             if is_dnf5 "$PKG_MANAGER"; then
@@ -3461,7 +3497,7 @@ security_updates() {
                     | dnf5_update_names | sort -u
                 return
             fi
-            "$PKG_MANAGER" -q updateinfo list security \
+            "$PKG_MANAGER" "${DNF_SEC_OPTS[@]}" -q updateinfo list security \
                 | awk 'NF>=3 {print $NF}' | sort -u
             ;;
         zypper)
@@ -3534,7 +3570,7 @@ run_fix_cve() {
             local strict=()
             # dnf5 skips a broken repo in silence, and its updates with it.
             is_dnf5 "$PKG_MANAGER" && strict=('--setopt=*.skip_if_unavailable=False') || true
-            "$PKG_MANAGER" -q "${strict[@]}" makecache || stale=true ;;
+            "$PKG_MANAGER" "${DNF_SEC_OPTS[@]}" -q "${strict[@]}" makecache || stale=true ;;
         zypper)  zypper -q refresh || stale=true ;;
     esac
     [[ "$stale" == false ]] || log_warn "Metadata refresh failed — the security list may be incomplete."
@@ -3591,7 +3627,7 @@ run_fix_cve() {
         apt-get)
             # shellcheck disable=SC2068
             DEBIAN_FRONTEND=noninteractive apt-get install -y --only-upgrade ${pkgs[@]} || rc=$? ;;
-        dnf|yum) "$PKG_MANAGER" upgrade -y --security || rc=$? ;;
+        dnf|yum) "$PKG_MANAGER" "${DNF_SEC_OPTS[@]}" upgrade -y --security || rc=$? ;;
         zypper)
             zypper patch -y --category security || rc=$?
             # 103: the package manager itself was patched — run again.

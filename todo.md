@@ -27,7 +27,7 @@ Projenin tek planlama dosyası. Eski `todo/plan.md`, `todo/lynis-plan.md`,
 | 5. Çalışma-zamanı tespiti (auditd/AIDE/fail2ban) | — | ⬜ P2 |
 | 6. Drift + uyarı (zamanlı tarama ✅, bildirim) | `--schedule` · `--unschedule` | 🟡 bildirim en sona bırakıldı |
 
-Ayrıca: 13 distro profili, tailoring + exclusions, hooks, dead-man switch
+Ayrıca: 17 distro profili, tailoring + exclusions, hooks, dead-man switch
 (`--deadman`/`--confirm`), `--yes`, `--min-score`, backup→apply→verify sözleşmesi,
 exact-restore unapply, Arch fallback, backup rotasyonu (`--keep`), SSH lockout uyarısı,
 sabit rapor yolu + `--last`, `--refresh-feed`, `--with-epel`, `--version`,
@@ -406,8 +406,8 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
 
 ### P1 — Distro & profil kapsamı
 
-- [ ] **13 profilin gerçek doğrulaması.** Ubuntu 24.04, Rocky 9 ve 10, Debian 12 ve 13 VM'de koşturuldu;
-      kalan 8 profil "yazıldı, denenmedi" (Alma 10 konteynerde yalnız tarandı). En azından AlmaLinux 9 +
+- [ ] **17 profilin gerçek doğrulaması.** Ubuntu 24.04, Rocky 8, 9 ve 10, Debian 12 ve 13, Amazon Linux 2023 VM'de
+      koşturuldu; kalan 10 profil "yazıldı, denenmedi" (Alma 8 ve 10 konteynerde yalnız tarandı). En azından AlmaLinux 9 +
       openSUSE Leap 15 → `--scan`.
 - [ ] **Profil ID'lerini datastream'e karşı önceden doğrula.** Çalışma anında
       `validate_profile()` (`oscap info --profiles`) yanlış ID'yi yakalayıp exit 1
@@ -437,8 +437,19 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       EL10'da `rpm2archive` stdout'a yazdığı için unapply yarım kalıyordu, Debian/Ubuntu'da `/usr/lib/sysctl.d`
       yedeklenmiyordu (v1.22.2).
 - [ ] **Debian 12 CIS'e geçsin mi?** SSG 0.1.83'te `cis_level1/2_server` var. Mevcut makinelerin baseline'ını değiştirir.
-- [ ] **Yeni profiller, devamı:** RHEL/Rocky/Alma 8 ve Amazon Linux 2023. SSG 0.1.83'te içerikleri var. Ubuntu 26.04 bekliyor: datastream'i var ama
-      içinde henüz hiç profil yok. Ubuntu 20.04 ve Debian 11 çıkarıldı (destekleri bitti).
+- [x] **Yeni profiller: RHEL/Rocky/Alma 8 ve Amazon Linux 2023** ✅ v1.24.0 — EL8'de `--level stig` de var. AL2023'te yok:
+      STIG profili yalnız Amazon'un 0.1.80 paketinde, upstream 0.1.83'te bulunmuyor. VM, önce → sonra → geri alınca:
+      Rocky 8.10 L2 %49.7 → %97.0 → %49.8, L1 %59.7 → %97.7 → %59.8, STIG %31.9 → %95.0 → %35.6; AL2023 L2 %46.8 → %95.6 →
+      %48.7, L1 %58.8 → %97.5 → %60.9. Dry-run ve ikinci apply bir şey değiştirmedi; sıkılaştırılmış hâlde reboot sonrası SSH
+      ve sudo çalıştı. Geri almadan sonra eklenen paketlerin izi kaldı. EL8 STIG'de `tuned` silinip geri kurulduğu için
+      önyükleme satırından `$tuned_params` düşüyor; çekirdek ayarı isteyen bir tuned profili seçilince geri geliyor.
+      Alma 8 konteynerde yalnız tarandı. Denenmedi: RHEL 8, Alma 8'de apply.
+      Yol boyunca: EL8'de `python3` yoktu; AL2023'te depolar sürüme kilitli olduğundan geride kalan makine "0 CVE" görünüyordu
+      (Ağustos imajında gerçekte 143) → `--releasever=latest`.
+- [ ] **Ubuntu 26.04 profili bekliyor:** datastream'i var ama SSG 0.1.83'te içinde hiç profil yok. Ubuntu 20.04 ve Debian 11
+      çıkarıldı (destekleri bitti).
+- [ ] **dnf4'te "Fixing advisories" sayısı eksik:** `updateinfo list cves`, CVE'si olan satırda advisory adını yazmıyor; sayı
+      yalnız CVE'siz advisory'leri gösteriyor (AL2023'te 143 CVE'ye karşı 0). CVE sayısı doğru.
 - [ ] **Desteği biten profil:** Leap 15 (15.6 EOL 2026-04): güncelle ya da kaldır.
 - [x] **Fedora 44/45'te profil bulunamıyordu** ✅ v1.12.1 — `fedora-40.yml` → `fedora.yml`. Upstream SSG 0.1.83
       `ssg-fedora-ds.xml` içinde `ospp` ve `standard` var. Fedora kutusunda denenmedi (VM yok). Aynı

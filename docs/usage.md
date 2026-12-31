@@ -115,7 +115,7 @@ sudo ./linuxharden.sh --apply --level 2    # strict (default)
 
 ### DISA STIG
 
-`--level stig` selects the DISA STIG baseline on Ubuntu 22.04/24.04 and RHEL/Rocky/AlmaLinux 9 and 10.
+`--level stig` selects the DISA STIG baseline on Ubuntu 22.04/24.04 and RHEL/Rocky/AlmaLinux 8, 9 and 10.
 SSG has none for the other distros; there the option is an error, not a fallback. It is a
 separate baseline, not "level 3": use it when a contract or regulation asks for STIG.
 
@@ -533,6 +533,9 @@ for more than 7 days (it then has nothing to install and still "succeeds").
     On dnf5 (current Fedora) they are common, kernel and openssl included: a warning
     gives their number, the report lists them, and `--fail-on` counts each by its own
     severity.
+- On Amazon Linux, whose repositories are locked to the installed release, `--scan-cve`
+  and `--fix-cve` use the latest release (`--releasever=latest`). The locked view would
+  show no pending CVE.
 - On dnf5, a repository that cannot be reached fails the scan, even one marked
   `skip_if_unavailable`: its advisories would be missing without notice. `--fix-cve`
   warns and installs what the other repositories offer; if they offer nothing, it

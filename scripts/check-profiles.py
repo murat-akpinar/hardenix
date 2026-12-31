@@ -9,7 +9,8 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 XCCDF = '{http://checklists.nist.gov/xccdf/1.2}'
 # Shipped only in the distro's own package, never in the upstream zip.
-DISTRO_ONLY = {'ssg-rl9-ds.xml', 'ssg-rl10-ds.xml', 'ssg-almalinux10-ds.xml'}
+DISTRO_ONLY = {'ssg-rl8-ds.xml', 'ssg-rl9-ds.xml', 'ssg-rl10-ds.xml',
+               'ssg-almalinux8-ds.xml', 'ssg-almalinux10-ds.xml'}
 
 def ids(path):
     profiles, rules = set(), set()

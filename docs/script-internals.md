@@ -350,7 +350,7 @@ Two engines, chosen by package manager:
 
 | Family | Engine | Why |
 |--------|--------|-----|
-| `dnf`/`yum` (RHEL, Rocky, Alma, Fedora) | `dnf updateinfo list cves --security`; dnf5: `updateinfo info --security --json` | Red Hat's OVAL feed over-reports on rebuilds; native errata are authoritative |
+| `dnf`/`yum` (RHEL, Rocky, Alma, Fedora, Amazon) | `dnf updateinfo list cves --security`; dnf5: `updateinfo info --security --json` | Red Hat's OVAL feed over-reports on rebuilds; native errata are authoritative |
 | Debian | `eval_debian_oval()`: the OVAL feed against `dpkg` source versions | The feed names source packages; oscap looks for a binary of that name and reports 0 |
 | `apt-get` / `zypper` (Ubuntu, openSUSE) | `oscap oval eval` against `scap.oval_url` | Vendor OVAL (e.g. Canonical USN) is the authoritative source |
 
@@ -367,6 +367,10 @@ is renamed into place, so a broken download is never cached. Ubuntu defines one
 CVE (Debian carries the CVE only as a `<reference source="CVE">`, SUSE's
 Important/Moderate are folded into High/Medium) — the summary reads both. On dnf,
 a failed `updateinfo` query is an error, not an empty "0 CVEs" report.
+
+Amazon Linux locks its repositories to the installed release, so a box that is behind
+sees no newer advisory. `DNF_SEC_OPTS` (`--releasever=latest`, set in `detect_distro()`)
+goes to every security query and to the `--fix-cve` upgrade there.
 
 dnf5 takes `cves` for an advisory name, and Fedora tags no reference as a CVE, so
 `--with-cve` lists nothing either. `dnf5_advisory_rows()` therefore collects the CVE

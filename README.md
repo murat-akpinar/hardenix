@@ -72,7 +72,7 @@ Details: [What each layer does](docs/usage.md#what-each-layer-does) · [Backup &
 ## Supported Distributions
 
 `--level 2` (default) selects the strict baseline; `--level 1` selects the basic one.
-`--level stig` selects the DISA STIG on Ubuntu 22.04/24.04 and RHEL/Rocky/AlmaLinux 9 and 10
+`--level stig` selects the DISA STIG on Ubuntu 22.04/24.04 and RHEL/Rocky/AlmaLinux 8, 9 and 10
 ([read this first](docs/usage.md#disa-stig)).
 
 | Distribution | Level 2 — strict (default) | Level 1 — basic (`--level 1`) | Engine |
@@ -81,9 +81,10 @@ Details: [What each layer does](docs/usage.md#what-each-layer-does) · [Backup &
 | Ubuntu 24.04 | CIS Level 2 Server | CIS Level 1 Server | SSG |
 | Debian 12 | ANSSI BP-028 Enhanced | Standard | SSG |
 | Debian 13 | CIS Level 2 Server | CIS Level 1 Server | SSG |
-| RHEL 9, 10 | CIS Level 2 Server | CIS Level 1 Server | SSG |
-| Rocky Linux 9, 10 | CIS Level 2 Server | CIS Level 1 Server | SSG |
-| AlmaLinux 9, 10 | CIS Level 2 Server | CIS Level 1 Server | SSG |
+| RHEL 8, 9, 10 | CIS Level 2 Server | CIS Level 1 Server | SSG |
+| Rocky Linux 8, 9, 10 | CIS Level 2 Server | CIS Level 1 Server | SSG |
+| AlmaLinux 8, 9, 10 | CIS Level 2 Server | CIS Level 1 Server | SSG |
+| Amazon Linux 2023 | CIS Level 2 Server | CIS Level 1 Server | SSG |
 | Fedora | OSPP | Standard | SSG |
 | openSUSE Leap 15 | CIS Level 2 Server | CIS Level 1 Server | SSG |
 | Arch Linux | sysctl + SSH hardening + Lynis audit | — | Bash fallback |

@@ -113,7 +113,7 @@ sudo ./linuxharden.sh --apply --level 2    # sıkı (varsayılan)
 
 ### DISA STIG
 
-`--level stig`, Ubuntu 22.04/24.04 ve RHEL/Rocky/AlmaLinux 9 ve 10'da DISA STIG profilini seçer.
+`--level stig`, Ubuntu 22.04/24.04 ve RHEL/Rocky/AlmaLinux 8, 9 ve 10'da DISA STIG profilini seçer.
 SSG diğer dağıtımlar için STIG yayımlamıyor; orada bu seçenek başka profile geçmez, hata verir.
 "Level 3" değil, ayrı bir baseline'dır: bir sözleşme ya da mevzuat STIG istiyorsa kullanın.
 
@@ -522,6 +522,8 @@ yenilenmediyse uyarır (o durumda kuracak bir şey bulamaz ve yine "başarılı"
   - `dnf`'te CVE numarası taşımayan güvenlik advisory'leri listelenmez, sayılmaz.
     dnf5'te (güncel Fedora) bunlar sık görülür, kernel ve openssl dahil: sayıları uyarıda,
     kendileri raporda yazar, `--fail-on` her birini kendi severity'siyle sayar.
+- Amazon Linux'ta depolar kurulu sürüme kilitlidir; `--scan-cve` ve `--fix-cve` bu yüzden
+  en son sürüme bakar (`--releasever=latest`). Kilitli hâliyle bekleyen CVE görünmezdi.
 - dnf5'te erişilemeyen bir depo, `skip_if_unavailable` işaretli olsa bile taramayı
   başarısız yapar: yoksa o deponun advisory'leri haber verilmeden eksik kalırdı.
   `--fix-cve` uyarır ve diğer depolardaki güncellemeleri kurar; onlarda da bir şey yoksa
