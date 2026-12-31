@@ -571,7 +571,9 @@ CUPS, rsync; socket units count); for each active one it offers (TTY) or auto-ap
 so hardening never kills a serving workload. Rule IDs absent from the datastream
 are dropped. A new service is one `label|units|rules` line in that table. An
 enabled ufw (`ufw status`) is protected the same way: ufw is not removed and
-`nftables.service`, which would flush its rules, is not enabled.
+`nftables.service`, which would flush its rules, is not enabled. The nftables
+loopback rule is excluded too: without an `inet filter` table it cannot pass, and
+each apply would only dump the live ruleset to `/etc/inet-filter.rules`.
 
 `protect_sudo()` runs after profile validation, before the tailoring is written. If
 the profile selects `sudo_remove_nopasswd` or `sudo_require_authentication`, it asks

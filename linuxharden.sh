@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.20.5"
+readonly SCRIPT_VERSION="1.20.6"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -788,12 +788,17 @@ rsync daemon|rsync rsyncd rsyncd.socket|service_rsyncd_disabled package_rsync_re
 SERVICES
 
     # An enabled ufw is the admin's firewall; the unit state does not tell.
-    # nftables.service would flush its rules.
+    # nftables.service would flush its rules. The loopback rule needs a table ufw
+    # does not have: it always fails and only dumps the live ruleset, packet
+    # counters included, to /etc/inet-filter.rules on every apply.
     if command -v ufw &>/dev/null \
        && grep -q '^Status: active' <<< "$(LC_ALL=C ufw status 2>/dev/null || true)"; then
         detected+=("ufw firewall")
-        rules_to_add+=(xccdf_org.ssgproject.content_rule_package_ufw_removed
-                       xccdf_org.ssgproject.content_rule_service_nftables_enabled)
+        for r in package_ufw_removed service_nftables_enabled set_nftables_loopback_traffic; do
+            r="xccdf_org.ssgproject.content_rule_${r}"
+            [[ -f "$XML_PATH" ]] && ! grep -q "id=\"${r}\"" "$XML_PATH" && continue
+            rules_to_add+=("$r")
+        done
     fi
 
     [[ ${#detected[@]} -eq 0 ]] && return

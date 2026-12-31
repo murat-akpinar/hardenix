@@ -223,8 +223,11 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
       yaratıyor, unapply sıkılaştırma argümanlarını içinden çıkarıyor. Silinirse reboot'tan önce kurulan kernel
       argümanları `/proc/cmdline`'dan alıyor. Rocky VM 2026-12-31, `kernel-install add`: dosya varken ilk
       argümanlar, silinince `audit=1 audit_backlog_limit=8192` geri geldi.
-- [ ] **Bilinen küçük artıklar:** ufw açık Ubuntu'da ikinci apply `/etc/inet-filter.rules`'taki paket
-      sayaçlarını yeniliyor. Debian L2 `requiretty` ekliyor: `ssh host sudo …` reddediliyor, `ssh -t` çalışıyor
+- [x] **ufw açıkken her apply `/etc/inet-filter.rules`'ı yeniden yazıyordu** ✅ v1.20.6 — `set_nftables_loopback_traffic`
+      ufw'de olmayan `inet filter` tablosuna kural eklemeye çalışıyor, hep `error` veriyor ve canlı kuralları paket
+      sayaçlarıyla dosyaya döküyordu. Etkin ufw'de artık hariç. VM 2026-12-31, temiz disk, ufw açık, L1 apply → apply →
+      unapply: Ubuntu ve Debian'da iki apply arasında `/etc` farkı 0, dosya hiç oluşmuyor, ufw kuralı duruyor.
+- [ ] **Bilinen küçük artık:** Debian L2 `requiretty` ekliyor: `ssh host sudo …` reddediliyor, `ssh -t` çalışıyor
       (Web UI ve Ansible için engel; hariç tutulsun mu, W4'te karara bağlanacak).
 
 **VM turu 2026-12-30** (v1.17.1 L1: Ubuntu 24.04 + Rocky 9.9; v1.18.0 L2: Ubuntu, Debian 12, Rocky; hepsi
