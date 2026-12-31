@@ -124,6 +124,8 @@ Restoring /etc/pam.d alone left /var/lib/pam and the cac_* profiles behind. pam-
 The whole release is 2.7 GB unpacked. Where /tmp is in RAM, the default since Debian 13, a 2 GB machine ran out of space and --install failed.
 - *(unapply)* Restore boot file modes, packaged sysctl files and EL10 configs ([ddcb701](https://github.com/murat-akpinar/hardenix/commit/ddcb7019fcf0d77d5b70a308cf30322aa10bdbe8))
 - /boot: System.map, grub.cfg and grubenv stayed at mode 600 - Debian and Ubuntu: the remediation comments out lines in   /usr/lib/sysctl.d, which was not in the backup - rpm 4.19: rpm2archive writes to stdout, so the packaged config files   could not be put back and --unapply ended incomplete
+- *(unapply)* Restore edited config files of packages the hardening removed ([f03643f](https://github.com/murat-akpinar/hardenix/commit/f03643f92e9eb33e019c0cfe66318224031c810c))
+rpm keeps an edited config file of a removed package as <file>.rpmsave and the reinstall brings the shipped one, so settings outside backup.config_dirs were lost: the STIG baseline removes tuned, and the chosen tuned profile was gone.
 
 ### 📚 Documentation
 
