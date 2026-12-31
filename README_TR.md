@@ -86,10 +86,11 @@ Ayrıntılar: [Katmanlar ne yapar](docs/usage_TR.md#katmanlar-ne-yapar) · [Yede
 | AlmaLinux 8, 9, 10 | CIS Level 2 Server | CIS Level 1 Server | SSG |
 | Amazon Linux 2023 | CIS Level 2 Server | CIS Level 1 Server | SSG |
 | Fedora | OSPP | Standard | SSG |
-| openSUSE Leap 15 | CIS Level 2 Server | CIS Level 1 Server | SSG |
+| openSUSE Leap 16.0, 16.1 | General Purpose OS (STIG tabanlı) | level 2 ile aynı | SSG |
 | Arch Linux | sysctl + SSH hardening + Lynis audit | — | Bash fallback |
 
 > Debian 12, SSG'de CIS profili yokken seçilen ANSSI BP28'i kullanmayı sürdürüyor; Fedora profili OSPP kullanır.
+> SSG'de openSUSE Leap 16 için tek profil var ([neleri atlıyor](docs/usage_TR.md#opensuse-leap-16)).
 > Burada `--level 2` "sıkı baseline", `--level 1` "hafif baseline" anlamına gelir.
 
 Level 1 çoğu sunucuya uygundur; level 2 regülasyona tabi ortamlar içindir ve bazı

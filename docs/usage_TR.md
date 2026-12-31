@@ -133,6 +133,28 @@ En çok şeyi değiştiren seçenektir. Önce `--dry-run --level stig` çalışt
   etiket kuralı kalır; zararsızdır. Eklenen paketler de kalır; `libreswan` paketinin kendi sysctl
   ayarları ICMP yönlendirmelerini kapalı tutar.
 
+### openSUSE Leap 16
+
+SSG'de Leap 16 için tek profil var: STIG kurallarından derlenmiş "General Purpose
+Operating System". `--level 1` ve `--level 2` ikisi de onu kullanır. DISA STIG
+değildir, bu yüzden `--level stig` hata verip durur. Puanın %70 civarında kalması
+beklenir: birçok kuralın openSUSE için otomatik düzeltmesi yok.
+
+Profil, Leap'i bozan kuralları dışarıda bırakır; her birinin açıklaması
+`profiles/opensuse-leap-16.*.yml` içinde:
+
+| Kural | Neden |
+|-------|-------|
+| `sudoers_validate_passwd` | `/usr/etc/sudoers`'ı gizleyen bir `/etc/sudoers` oluşturur: kimsede sudo kalmaz |
+| `service_usbguard_enabled`, `package_usbguard_installed` | İlke yazılmaz, konsol klavyesi dahil her USB aygıtı engellenir |
+| `audit_rules_privileged_commands_ssh_keysign` | Leap'te olmayan bir dizini yazar; `auditd` açılmaz |
+| `audit_rules_system_shutdown` | Denetim hata verince kernel panic |
+| `require_singleuser_auth`, `require_emergency_target_auth` | İlkinin düzeltmesi çalışan apply'ı durdurur ve `rescue.service`'i bozar; ikincisi paketin unit dosyasını değiştirir |
+| `banner_etc_issue`, `dconf_gnome_login_banner_text` | Metin, makinenin ABD hükûmetine ait olduğunu söyler |
+
+Her ara sürümün kendi CVE feed'i olduğu için kendi profili de var. Yeni bir sürüm
+(16.2) yeni bir profil dosyası ister.
+
 ---
 
 ## Kullanım
@@ -412,7 +434,7 @@ değiştirilebilir). Yol çalışma dizinine göre değil sabit; böylece cron/s
 | `scan_<tarih>.html` | Görsel HTML raporu (oscap-report) |
 | `scan_<tarih>.arf` | Ham ARF/XML çıktısı |
 | `scan_<tarih>.json` | Özet: pass/fail sayıları, skor, failed rule listesi |
-| `cve_<tarih>.html` | `--scan-cve`'den CVE/OVAL raporu |
+| `cve_<tarih>.html` | `--scan-cve`'den CVE/OVAL raporu (Debian, openSUSE: yalnız kararları içeren `.xml`) |
 | `history.jsonl` | Tarama başına bir satır: skor, CVE sayısı, Lynis endeksi |
 
 Eski raporlar budanır: her türden (uyum taraması, dry-run, CVE, Lynis) en yeni 30

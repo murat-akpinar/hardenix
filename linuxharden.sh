@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.24.0"
+readonly SCRIPT_VERSION="1.25.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -75,7 +75,7 @@ PKG_MANAGER="" OSCAP_PKG="" SSG_PKG="" XML_PATH="" PROFILE_ID="" ARCH_FALLBACK="
 META_DISTRO="" META_VERSION=""   # meta.distro / meta.version — sanity-check --conf
 LYNIS_PKG=""            # packages.lynis (default: lynis) — for --install / --scan-lynis
 OVAL_URL=""             # scap.oval_url: vendor CVE/OVAL feed for --scan-cve
-BACKUP_DIRS="" EXCLUSION_RULES="" EXCLUSION_SERVICES="" EXCLUSION_PATHS=""
+ONE_BASELINE=false BACKUP_DIRS="" EXCLUSION_RULES="" EXCLUSION_SERVICES="" EXCLUSION_PATHS=""
 HOOK_PRE="" HOOK_POST="" HOOK_ROLLBACK=""
 
 # Set after parse_conf + setup_tailoring
@@ -621,6 +621,7 @@ profile_id = profiles.get(env) or ''
 # Never for stig: the report would call another baseline "STIG".
 if not profile_id and env != 'stig':
     profile_id = profiles.get('production') or ''
+    if profile_id: print('ONE_BASELINE=true')
 
 print(f'PKG_MANAGER={q(pkgs.get("manager",""))}')
 print(f'OSCAP_PKG={q(pkgs.get("oscap",""))}')
@@ -673,6 +674,12 @@ PYEOF
 
     if [[ -z "$XML_PATH" ]];   then log_error "Invalid .yml: missing scap.xml_path"; exit 1; fi
     if [[ -z "$PROFILE_ID" ]]; then log_error "Invalid .yml: missing scap.profiles.${ENV_PROFILE}"; exit 1; fi
+    # Debian 12, Fedora and openSUSE have no CIS profile: do not call theirs CIS.
+    [[ "$PROFILE_ID" == *_profile_cis* ]] || SEC_LEVEL_LABEL="${SEC_LEVEL_LABEL#CIS }"
+    if [[ "$ONE_BASELINE" == true ]]; then
+        log_warn "--level ${SEC_LEVEL}: $(basename "$CONF_FILE") has only one baseline — using the level 2 one."
+        SEC_LEVEL_LABEL="Level 2 (strict)"
+    fi
 }
 
 # ── Dependency Check ──────────────────────────────────────────────────────────
@@ -908,6 +915,23 @@ enable_pwquality() {
         || log_warn "Could not enable the pwquality PAM profile — check the order in /etc/pam.d/common-password."
 }
 
+# openSUSE keeps the packaged defaults outside /etc, and a file in /etc replaces the
+# packaged one completely. The remediation writes its one line into a new, otherwise
+# empty file, which drops every other default (login.defs, the time servers in
+# chrony.conf) or lacks the section header the line needs (system.conf). Start from the
+# packaged file instead. --unapply removes the copies: the backup has them as absent.
+seed_packaged_defaults() {
+    [[ "$PKG_MANAGER" == zypper ]] || return 0
+    local src dst
+    for dst in /etc/login.defs /etc/chrony.conf /etc/zypp/zypp.conf /etc/systemd/system.conf; do
+        case "$dst" in
+            /etc/systemd/*) src="/usr/lib/${dst#/etc/}" ;;
+            *)              src="/usr${dst}" ;;
+        esac
+        if [[ -f "$src" && ! -e "$dst" && ! -L "$dst" ]]; then cp "$src" "$dst" || return 1; fi
+    done
+}
+
 # The strict baselines comment out every sudoers entry with NOPASSWD, the whole
 # entry and not just the tag. An account with no other entry loses sudo even if it
 # has a password; on a cloud image that is everyone, and then neither --confirm nor
@@ -921,14 +945,18 @@ protect_sudo() {
     [[ ${#active[@]} -gt 0 && -f "$XML_PATH" ]] || return 0
     command -v sudo &>/dev/null && profile_selects "${active[@]}" || return 0
 
-    local u entries full lost=() keep=()
+    local u list entries full asks lost=() keep=()
     while IFS=: read -r u _; do
         [[ "$u" != root ]] || continue
-        entries=$(LC_ALL=C COLUMNS=4096 sudo -n -l -U "$u" 2>/dev/null | grep -E '^ +\(' || true)
+        list=$(LC_ALL=C COLUMNS=4096 sudo -n -l -U "$u" 2>/dev/null || true)
+        entries=$(grep -E '^ +\(' <<< "$list" || true)
         [[ -n "$entries" ]] || continue
         # A full entry without NOPASSWD, and a password to use it with.
         full=$(grep -v NOPASSWD <<< "$entries" | grep -E '^ +\((ALL|root)[ :)].* ALL$' || true)
-        if [[ -n "$full" ]] && has_password "$u"; then
+        # openSUSE: every account has "(ALL) ALL", but sudo asks for root's password.
+        asks=$u
+        if grep -qE '(^|[ ,])(targetpw|rootpw|runaspw)(,|$)' <<< "$list"; then asks=root; fi
+        if [[ -n "$full" ]] && has_password "$asks"; then
             keep+=("$u")
         elif grep -q NOPASSWD <<< "$entries"; then
             lost+=("$u")
@@ -2515,7 +2543,8 @@ run_install_deps() {
         apt-get) apt-get install -y "$py_pkg" ;;
         # python3: EL8 has only platform-python until it is asked for.
         dnf)     dnf install -y python3 "$py_pkg" ;;
-        zypper)  zypper install -y "$py_pkg" ;;
+        # python3: PyYAML alone brings only python3.13, without the python3 command.
+        zypper)  zypper install -y python3 "$py_pkg" ;;
         pacman)  pacman -S --noconfirm "$py_pkg" ;;
     esac
 
@@ -3087,6 +3116,96 @@ if not known or not have:
 PYEOF
 }
 
+# eval_suse_oval <results> <feed> — evaluated here and not by oscap, for two reasons
+# (measured 2026-12-31). The feed only counts packages signed with the Leap 15 key and
+# Leap 16 uses others: 0 CVEs with outdated packages installed. And oscap needs more
+# than 2 GB of memory for it. Same verdicts as oscap once any signature is accepted.
+eval_suse_oval() {
+    python3 - "$1" "$2" <<'PYEOF'
+import re, subprocess, sys
+import xml.etree.ElementTree as ET
+from xml.sax.saxutils import quoteattr
+
+def lname(e): return e.tag.rsplit('}', 1)[-1]
+def bad(what): sys.exit(f'  unknown content in the SUSE feed: {what!r}'[:200])
+
+fmt = '%{NAME}\t%{EPOCHNUM}:%{VERSION}-%{RELEASE}\t%{VERSION}\t%{ARCH}\n'
+have = {}
+for line in subprocess.run(['rpm', '-qa', '--qf', fmt], capture_output=True, text=True, check=True).stdout.splitlines():
+    name, evr, ver, arch = line.split('\t')
+    have.setdefault(name, []).append((evr, ver, arch))
+
+names, states, tests = {}, {}, {}
+for _, el in ET.iterparse(sys.argv[2]):
+    tag = lname(el)
+    if tag == 'rpminfo_object':
+        names[el.get('id')] = el[0].text
+    elif tag == 'rpminfo_state':
+        states[el.get('id')] = [(lname(c), c.get('operation'), c.text) for c in el]
+    elif tag == 'rpminfo_test':
+        ref = {lname(c): c for c in el}
+        tests[el.get('id')] = (el.get('check'), ref['object'].get('object_ref'), ref['state'].get('state_ref'))
+    elif tag != 'definition':
+        continue
+    el.clear()
+
+# A test on a package that is not installed is false. Compare versions for the rest.
+tests = {t: (check, have[names[o]], states[s]) for t, (check, o, s) in tests.items() if names[o] in have}
+pairs = sorted({(evr, val) for _, pkgs, st in tests.values() for kind, _, val in st if kind == 'evr' for evr, _, _ in pkgs})
+order = {}
+for i in range(0, len(pairs), 500):
+    part = pairs[i:i + 500]
+    for v in (v for p in part for v in p):     # it goes into an rpm macro, as root
+        if not re.fullmatch(r'[A-Za-z0-9.+~^:_-]+', v): bad(v)
+    lua = ''.join(f'print(rpm.vercmp("{a}","{b}").." ")' for a, b in part)
+    out = subprocess.run(['rpm', '--eval', '%{lua:' + lua + '}'], capture_output=True, text=True, check=True).stdout.split()
+    if len(out) != len(part): sys.exit('  rpm could not compare the versions')
+    order.update(zip(part, map(int, out)))
+
+def holds(pkg, kind, op, val):
+    evr, ver, arch = pkg
+    if kind == 'signature_keyid': return True
+    if (kind, op) == ('version', 'equals'): return ver == val
+    if (kind, op) == ('arch', 'pattern match'): return re.search(val, arch) is not None
+    if kind == 'evr' and op == 'less than': return order[evr, val] < 0
+    if kind == 'evr' and op == 'equals': return order[evr, val] == 0
+    if kind == 'evr' and op == 'greater than or equal': return order[evr, val] >= 0
+    bad(f'{kind} {op}')
+
+truth = {}
+for t, (check, pkgs, st) in tests.items():
+    hits = [all(holds(p, *c) for c in st) for p in pkgs]
+    if check == 'all': truth[t] = all(hits)
+    elif check == 'at least one': truth[t] = any(hits)
+    elif check == 'none satisfy': truth[t] = not any(hits)
+    else: bad(check)
+
+def met(el):
+    tag, op = lname(el), el.get('operator', 'AND')
+    if el.get('negate') in ('true', '1'): bad('negate')
+    if tag == 'criterion': return truth.get(el.get('test_ref'), False)
+    if tag != 'criteria' or op not in ('AND', 'OR'): bad(f'{tag} {op}')
+    return (all if op == 'AND' else any)([met(c) for c in el])
+
+known = 0
+with open(sys.argv[1], 'w') as res:
+    res.write('<results>\n')
+    for _, el in ET.iterparse(sys.argv[2]):
+        if lname(el) != 'definition':
+            continue
+        # No criteria: software Leap does not ship, nothing to compare.
+        top = [c for c in el if lname(c) == 'criteria']
+        verdict = 'not applicable' if not top else 'true' if met(top[0]) else 'false'
+        known += bool(top)
+        res.write(f'<definition definition_id={quoteattr(el.get("id"))} result="{verdict}"/>\n')
+        el.clear()
+    res.write('</results>\n')
+# Every definition also asks for the right release: no such test, wrong feed.
+if not known or not any(truth.get(t) for t, (_, _, st) in tests.items() if st[0][0] == 'version'):
+    sys.exit('  the SUSE feed is empty or for another release')
+PYEOF
+}
+
 scan_cve_oval() {
     if [[ -z "$OVAL_URL" ]]; then
         log_error "CVE scan unavailable: no OVAL feed configured for ${DISTRO_PRETTY}."
@@ -3114,6 +3233,9 @@ scan_cve_oval() {
     if [[ "$DISTRO_ID" == debian ]]; then
         report=""
         eval_debian_oval "$results" "$feed" &
+    elif [[ "$PKG_MANAGER" == zypper ]]; then
+        report=""
+        eval_suse_oval "$results" "$feed" &
     else
         oscap_wd oval eval --results "$results" --report "$report" "$feed" >/dev/null 2>&1 &
     fi
@@ -3123,7 +3245,7 @@ scan_cve_oval() {
     wait "$pid" 2>/dev/null || rc=$?
     if [[ -z "$report" && "$rc" -ne 0 ]]; then
         rm -f "$results"
-        log_error "CVE scan: the Debian feed could not be evaluated (exit ${rc})."; exit 1
+        log_error "CVE scan: the ${DISTRO_ID} feed could not be evaluated (exit ${rc})."; exit 1
     fi
     oscap_check "$rc" "CVE scan"
 
@@ -3792,6 +3914,10 @@ run_apply() {
     if [[ "$PKG_MANAGER" == dnf || "$PKG_MANAGER" == yum ]]; then kargs_before=$(kernel_args); fi
 
     enable_pwquality
+    if ! seed_packaged_defaults; then
+        log_error "Could not copy the packaged defaults to /etc — no fix was applied. Run --unapply to clean up."
+        exit 1
+    fi
 
     # Apply fixes. Two passes: oscap evaluates every rule before fixing any, so a
     # rule that only applies (or starts failing) because of an earlier fix — a
@@ -4336,16 +4462,18 @@ revert_hardening() {
     fi
     [[ "$configs_ok" == true ]] || REVERT_FAILED=true
 
-    # apt: grub.cfg is generated from the file just restored. The marker makes a
-    # second --unapply retry after a failed update-grub.
-    if [[ "$PKG_MANAGER" == "apt-get" ]] \
+    # apt, zypper: grub.cfg is generated from the file just restored. The marker makes
+    # a second --unapply retry after a failed run.
+    local mkgrub=(update-grub)
+    if [[ "$PKG_MANAGER" == zypper ]]; then mkgrub=(grub2-mkconfig -o /boot/grub2/grub.cfg); fi
+    if [[ "$PKG_MANAGER" == "apt-get" || "$PKG_MANAGER" == zypper ]] \
        && { [[ "$(grub_defaults)" != "$grub_before" ]] || [[ -f "${backup_dir}/grub_pending" ]]; }; then
-        if update-grub >/dev/null 2>&1; then
+        if "${mkgrub[@]}" >/dev/null 2>&1; then
             rm -f "${backup_dir}/grub_pending"
             log_info "GRUB configuration regenerated"
         else
             : > "${backup_dir}/grub_pending"
-            log_error "update-grub failed — the hardened kernel arguments are still in grub.cfg"
+            log_error "${mkgrub[0]} failed — the hardened boot settings are still in grub.cfg"
             REVERT_FAILED=true
         fi
     fi

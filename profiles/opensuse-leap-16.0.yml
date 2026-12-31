@@ -1,0 +1,124 @@
+meta:
+  distro: opensuse-leap
+  version: "16.0"
+  pretty_name: openSUSE Leap 16.0
+  arch_fallback: false
+
+packages:
+  manager: zypper
+  oscap: openscap-utils
+  ssg: scap-security-guide
+  lynis: lynis
+
+scap:
+  # The SLE 16 datastream does not apply to Leap: every rule is "notapplicable".
+  xml_path: /usr/share/xml/scap/ssg/content/ssg-opensuse16-ds.xml
+  # One feed per minor release, and the wrong one reports 0 CVEs — hence one
+  # profile file per minor release too.
+  oval_url: https://ftp.suse.com/pub/projects/security/oval/opensuse.leap.16.0.xml.gz
+  profiles:
+    # The only profile upstream has for Leap 16, so --level 1 uses it as well. Its ID
+    # says "stig", but DISA has no STIG for openSUSE: do not offer it as --level stig.
+    production: xccdf_org.ssgproject.content_profile_stig  # --level 2 and 1
+
+backup:
+  config_dirs:
+    - /etc/ssh
+    - /etc/sysctl.conf
+    - /etc/sysctl.d
+    - /usr/lib/sysctl.d     # the remediation comments out lines in packaged files
+    - /etc/security
+    - /etc/pam.d
+    - /etc/audit
+    - /etc/login.defs
+    - /etc/sudoers.d
+    - /etc/modprobe.d
+    - /etc/cron.d
+    - /etc/profile.d
+    - /etc/selinux/config   # config only — never raw-restore the policy store
+    # Extended 2026-08-15: measured on a VM, CIS remediation wrote 58
+    # files outside the old list, so --unapply could not revert them.
+    - /etc/sudoers
+    - /etc/profile
+    - /etc/issue
+    - /etc/issue.net
+    - /etc/motd
+    - /etc/fstab
+    - /etc/crontab
+    - /etc/cron.hourly
+    - /etc/cron.daily
+    - /etc/cron.weekly
+    - /etc/cron.monthly
+    - /etc/cron.allow
+    - /etc/cron.deny
+    - /etc/at.allow
+    - /etc/at.deny
+    - /etc/hosts.allow
+    - /etc/hosts.deny
+    - /etc/systemd
+    - /etc/default
+    - /etc/rsyslog.conf
+    - /etc/rsyslog.d
+    - /etc/logrotate.conf
+    - /etc/logrotate.d
+    - /etc/aide.conf
+    - /etc/bashrc
+    - /etc/authselect
+    - /etc/nsswitch.conf   # authselect turns it into a symlink
+    - /etc/dconf           # authselect links its settings here
+    - /etc/crypto-policies
+    - /etc/firewalld
+    - /etc/krb5.conf.d
+    - /etc/chrony.conf
+    # Written by the STIG baseline (measured 2026-12-31)
+    - /etc/chrony.d
+    - /etc/sssd
+    - /etc/zypp
+    - /etc/dnf/automatic.conf   # written even though Leap has no dnf-automatic
+    - /etc/NetworkManager/NetworkManager.conf
+    - /etc/NetworkManager/conf.d
+    # Not the whole directory: the other rules belong to the package that stays
+    - /etc/fapolicyd/fapolicyd.conf
+    - /etc/fapolicyd/rules.d/99-deny-everything.rules
+    - /etc/tmpfiles.d
+    - /etc/csh.cshrc
+    - /etc/aliases
+
+exclusions:
+  rules:
+    # Creates /etc/sudoers, which replaces /usr/etc/sudoers and every rule in it: nobody
+    # has sudo any more. Never apply it to a copy of the packaged file either: that one
+    # holds "ALL ALL=(ALL) ALL", safe only as long as sudo asks for root's password.
+    - xccdf_org.ssgproject.content_rule_sudoers_validate_passwd
+    # A quoting bug in the fix (SSG 0.1.83) runs `systemctl default`, which stops the
+    # apply itself, and leaves a rescue.service that does not start.
+    - xccdf_org.ssgproject.content_rule_require_singleuser_auth
+    # Edits the packaged unit in /usr/lib. The unit already asks for root's password.
+    - xccdf_org.ssgproject.content_rule_require_emergency_target_auth
+    # Watches a path Leap does not have (/usr/libexec/openssh). That one line makes
+    # audit-rules.service fail, and auditd does not start after a reboot.
+    - xccdf_org.ssgproject.content_rule_audit_rules_privileged_commands_ssh_keysign
+    # Turns usbguard on, but nothing writes its policy: an empty one blocks every USB
+    # device, the console keyboard included.
+    - xccdf_org.ssgproject.content_rule_package_usbguard_installed
+    - xccdf_org.ssgproject.content_rule_service_usbguard_enabled
+    # Kernel panic whenever auditing fails. Too much for a default baseline.
+    - xccdf_org.ssgproject.content_rule_audit_rules_system_shutdown
+    # The text says the machine belongs to the U.S. Government.
+    - xccdf_org.ssgproject.content_rule_banner_etc_issue
+    - xccdf_org.ssgproject.content_rule_dconf_gnome_login_banner_text
+    # If an NFS server is running, uncomment the lines below:
+    # - xccdf_org.ssgproject.content_rule_package_autofs_removed
+    # - xccdf_org.ssgproject.content_rule_service_autofs_disabled
+    # - xccdf_org.ssgproject.content_rule_package_nfs-utils_removed
+    # - xccdf_org.ssgproject.content_rule_package_rpcbind_removed
+    # - xccdf_org.ssgproject.content_rule_service_rpcbind_disabled
+    # - xccdf_org.ssgproject.content_rule_service_nfs_disabled
+    # - xccdf_org.ssgproject.content_rule_service_smb_disabled
+  services: []
+  paths:    []
+
+hooks:
+  pre_hardening:  ""
+  post_hardening: ""
+  on_rollback:    ""

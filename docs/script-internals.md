@@ -319,7 +319,7 @@ that fails it asks; `--yes`, so also the dead-man revert, goes on without the co
    valid signature, because `dnf` does not check one it only downloads. A failed download is reported and
    makes the revert incomplete. A conffile that was already missing before the apply
    stays missing (its package is in `packages.txt`).
-4. **Boot and group.** apt: `update-grub` when the restore changed `/etc/default/grub`
+4. **Boot and group.** apt: `update-grub`, zypper: `grub2-mkconfig`, when the restore changed `/etc/default/grub`
    (retried by the next `--unapply` if it fails). dnf: the arguments in
    `kernel_args.txt` are removed with `grubby`, replaced values come back, and an
    argument no longer present is left alone. The `/etc/kernel/cmdline` that `grubby`
@@ -352,7 +352,8 @@ Two engines, chosen by package manager:
 |--------|--------|-----|
 | `dnf`/`yum` (RHEL, Rocky, Alma, Fedora, Amazon) | `dnf updateinfo list cves --security`; dnf5: `updateinfo info --security --json` | Red Hat's OVAL feed over-reports on rebuilds; native errata are authoritative |
 | Debian | `eval_debian_oval()`: the OVAL feed against `dpkg` source versions | The feed names source packages; oscap looks for a binary of that name and reports 0 |
-| `apt-get` / `zypper` (Ubuntu, openSUSE) | `oscap oval eval` against `scap.oval_url` | Vendor OVAL (e.g. Canonical USN) is the authoritative source |
+| `apt-get` (Ubuntu) | `oscap oval eval` against `scap.oval_url` | Vendor OVAL (e.g. Canonical USN) is the authoritative source |
+| `zypper` (openSUSE) | `eval_suse_oval()` against `scap.oval_url` | oscap needs over 2 GB for the feed, and the feed rejects the Leap 16 signing keys |
 
 **Downloads** that run as root afterwards go over HTTPS on every redirect hop.
 `https_get()` (python3) enforces it for the SSG zip, which must also match the
@@ -365,7 +366,14 @@ the cache. Downloads are HTTPS-only (redirects included) and the decompressed fe
 is renamed into place, so a broken download is never cached. Ubuntu defines one
 `class="patch"` per USN; Debian and SUSE define one `class="vulnerability"` per
 CVE (Debian carries the CVE only as a `<reference source="CVE">`, SUSE's
-Important/Moderate are folded into High/Medium) — the summary reads both. On dnf,
+Important/Moderate are folded into High/Medium) — the summary reads both.
+
+`eval_suse_oval()` reads the feed twice with `iterparse` (16 MB of memory) and compares
+versions with `rpm.vercmp`. The feed only counts packages signed with the Leap 15 key,
+which made every Leap 16 verdict "false", so any signature is accepted. The verdicts
+matched oscap's on all 36 061 definitions of the 16.0 and 16.1 feeds (2026-12-31, with
+outdated packages installed). An unknown test type or the feed of another release is an
+error. On dnf,
 a failed `updateinfo` query is an error, not an empty "0 CVEs" report.
 
 Amazon Linux locks its repositories to the installed release, so a box that is behind
@@ -381,7 +389,7 @@ zero. Advisories that name no CVE end in `no-CVE` and are announced in a warning
 
 Results are summarized
 **CVE-centric** (severity-grouped; the advisory/USN shown as the fix reference),
-full detail in `cve_<ts>.html` (Debian: only the `.xml` verdicts). `class="patch"` advisories (USN/DSA) are listed
+full detail in `cve_<ts>.html` (Debian, openSUSE: only the `.xml` verdicts). `class="patch"` advisories (USN/DSA) are listed
 first, one row each (worst severity, CVE count), capped at 10 rows on a terminal:
 a kernel USN alone can fill the whole CVE budget. On apt, `third_party_packages()`
 then names installed packages that no `Origin: Ubuntu|Debian` list in
@@ -586,6 +594,14 @@ each apply would only dump the live ruleset to `/etc/inet-filter.rules`.
 the profile selects `sudo_remove_nopasswd` or `sudo_require_authentication`, it asks
 `sudo -l -U` which accounts keep a full entry without `NOPASSWD` and have a password.
 None, and root has no password either: the rule is excluded. Otherwise it warns.
+On openSUSE every account has `(ALL) ALL`, but with `targetpw` sudo asks for root's
+password, so there it is root's password that counts.
+
+`seed_packaged_defaults()` (zypper) runs before the first fix. openSUSE keeps its
+defaults in `/usr/etc`, and a file in `/etc` replaces the packaged one completely. A
+fix that writes one line to a missing `/etc/login.defs` or `/etc/chrony.conf` would
+drop all other defaults, time servers included. So the packaged file is copied first;
+`--unapply` removes the copy.
 
 `protect_ssh_keys()` follows it, on systems with `update-crypto-policies`. If the profile
 selects `configure_crypto_policy` (STIG: the FIPS policy, which refuses ed25519 and `sk-`

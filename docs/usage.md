@@ -134,6 +134,28 @@ It is the most invasive choice. Run `--dry-run --level stig` first and apply wit
   stays on the RHEL family; it is harmless. Added packages stay too, and `libreswan` ships
   sysctl defaults that keep ICMP redirects off.
 
+### openSUSE Leap 16
+
+SSG has one profile for Leap 16, "General Purpose Operating System", built from the
+STIG rules. `--level 1` and `--level 2` both use it. It is not a DISA STIG, so
+`--level stig` stops with an error. Expect a score around 70 %: many rules have no
+automatic fix for openSUSE.
+
+The profile leaves out rules that break a Leap system, each explained in
+`profiles/opensuse-leap-16.*.yml`:
+
+| Rule | Why |
+|------|-----|
+| `sudoers_validate_passwd` | Creates an `/etc/sudoers` that hides `/usr/etc/sudoers`: nobody has sudo any more |
+| `service_usbguard_enabled`, `package_usbguard_installed` | No policy is written, so every USB device is blocked, the console keyboard included |
+| `audit_rules_privileged_commands_ssh_keysign` | Names a directory Leap does not have; `auditd` then does not start |
+| `audit_rules_system_shutdown` | Kernel panic when auditing fails |
+| `require_singleuser_auth`, `require_emergency_target_auth` | The first fix stops the running apply and breaks `rescue.service`; the second edits a packaged unit |
+| `banner_etc_issue`, `dconf_gnome_login_banner_text` | The text says the machine belongs to the U.S. Government |
+
+Each minor release has its own profile, because each has its own CVE feed. A newer
+release (16.2) needs a new profile file.
+
 ---
 
 ## Usage
@@ -419,7 +441,7 @@ or systemd run writes where you expect and `--last` can find yesterday's scan:
 | `scan_<date>.html` | Visual HTML report (oscap-report) |
 | `scan_<date>.arf` | Raw ARF/XML output |
 | `scan_<date>.json` | Summary: pass/fail counts, score, failed rule list |
-| `cve_<date>.html` | CVE/OVAL report from `--scan-cve` |
+| `cve_<date>.html` | CVE/OVAL report from `--scan-cve` (Debian, openSUSE: `.xml` with the verdicts only) |
 | `history.jsonl` | One line per scan run: score, CVE count, Lynis index |
 
 Old reports are pruned: the newest 30 runs of each kind (compliance scan, dry run,

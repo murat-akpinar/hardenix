@@ -27,7 +27,7 @@ Projenin tek planlama dosyası. Eski `todo/plan.md`, `todo/lynis-plan.md`,
 | 5. Çalışma-zamanı tespiti (auditd/AIDE/fail2ban) | — | ⬜ P2 |
 | 6. Drift + uyarı (zamanlı tarama ✅, bildirim) | `--schedule` · `--unschedule` | 🟡 bildirim en sona bırakıldı |
 
-Ayrıca: 17 distro profili, tailoring + exclusions, hooks, dead-man switch
+Ayrıca: 18 distro profili, tailoring + exclusions, hooks, dead-man switch
 (`--deadman`/`--confirm`), `--yes`, `--min-score`, backup→apply→verify sözleşmesi,
 exact-restore unapply, Arch fallback, backup rotasyonu (`--keep`), SSH lockout uyarısı,
 sabit rapor yolu + `--last`, `--refresh-feed`, `--with-epel`, `--version`,
@@ -406,9 +406,8 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
 
 ### P1 — Distro & profil kapsamı
 
-- [ ] **17 profilin gerçek doğrulaması.** Ubuntu 24.04, Rocky 8, 9 ve 10, Debian 12 ve 13, Amazon Linux 2023 VM'de
-      koşturuldu; kalan 10 profil "yazıldı, denenmedi" (Alma 8 ve 10 konteynerde yalnız tarandı). En azından AlmaLinux 9 +
-      openSUSE Leap 15 → `--scan`.
+- [ ] **18 profilin gerçek doğrulaması.** Ubuntu 24.04, Rocky 8, 9 ve 10, Debian 12 ve 13, Amazon Linux 2023, Leap 16.1 VM'de
+      koşturuldu; kalan 10 profil "yazıldı, denenmedi" (Alma 8 ve 10 konteynerde yalnız tarandı). En azından AlmaLinux 9 → `--scan`.
 - [ ] **Profil ID'lerini datastream'e karşı önceden doğrula.** Çalışma anında
       `validate_profile()` (`oscap info --profiles`) yanlış ID'yi yakalayıp exit 1
       veriyor — ama yine ancak hedef makinede. Eksik olan: SSG sürüm yükseltmesinde
@@ -416,11 +415,11 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       **Script hazır:** `python3 -I scripts/check-profiles.py <ssg-*-ds.xml dizini>`; dizin, release
       zip'i `.sha512` ile doğrulanıp açılarak elde edilir. Eksik profil ID'si ya da datastream → exit 1,
       bilinmeyen hariç kural → uyarı. SSG 0.1.83 (2026-12-30): Alma 9, RHEL 9, Debian 12, Fedora,
-      Ubuntu 22.04/24.04 temiz; Leap 15 hatalı (aşağıda); Arch'ta datastream yok. **Kalan:** Rocky 9
+      Ubuntu 22.04/24.04 ve Leap 16 temiz; Arch'ta datastream yok. **Kalan:** Rocky 9
       (`ssg-rl9-ds.xml` yalnız Rocky paketinde; dosya dizine konursa o da denetlenir). CI'a bağlanmadı:
-      her push'ta büyük indirme ister ve Leap 15 yüzünden kırmızı olur.
+      her push'ta büyük indirme ister.
 - [x] **STIG profili desteği** ✅ v1.22.0 — `--level stig`: Ubuntu 22.04/24.04, RHEL/Rocky/Alma 9. Diğerlerinde
-      başka profile düşmez, exit 1. Leap 15'e eklenmedi (profili zaten kırık, aşağıda). FIPS kripto politikası ed25519
+      başka profile düşmez, exit 1. Leap'e eklenmedi (profili yok). FIPS kripto politikası ed25519
       anahtarını reddediyor, Rocky VM'de SSH kapandı → `protect_ssh_keys()`: RSA/ECDSA anahtarlı yönetici yoksa kural
       hariç. VM: Ubuntu 24.04 %46.2 → %95.9, Rocky 9.9 %38.0 → %96.3 (kripto kuralı hariçken %95.3); ikinci apply
       kalıcı değişiklik yapmadı, unapply + reboot sonrası yalnız eklenen paketlerin izi kaldı. Dead-man, fapolicyd
@@ -450,12 +449,20 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       çıkarıldı (destekleri bitti).
 - [ ] **dnf4'te "Fixing advisories" sayısı eksik:** `updateinfo list cves`, CVE'si olan satırda advisory adını yazmıyor; sayı
       yalnız CVE'siz advisory'leri gösteriyor (AL2023'te 143 CVE'ye karşı 0). CVE sayısı doğru.
-- [ ] **Desteği biten profil:** Leap 15 (15.6 EOL 2026-04): güncelle ya da kaldır.
 - [x] **Fedora 44/45'te profil bulunamıyordu** ✅ v1.12.1 — `fedora-40.yml` → `fedora.yml`. Upstream SSG 0.1.83
       `ssg-fedora-ds.xml` içinde `ospp` ve `standard` var. Fedora kutusunda denenmedi (VM yok). Aynı
       datastream'de artık `cis*` profilleri de var; geçilsin mi kararı açık.
-- [ ] **`opensuse-leap-15.yml` profil ID'leri SSG 0.1.83'te yok** (`cis_server_l1/l2`; sle15'te
-      yalnız ANSSI/PCI/STIG/standard…). Dağıtım paketinde olup olmadığına bakılmadı.
+- [x] **openSUSE Leap 15 → Leap 16.0 ve 16.1** ✅ v1.25.0 — Leap 15'in desteği bitti, profil ID'leri de SSG'de yoktu; profil silindi.
+      SSG'de Leap 16 için tek profil var (`ssg-opensuse16-ds.xml`, STIG tabanlı); `--level 1` de onu kullanıyor. SLE 16 içeriği
+      Leap'te tümüyle `notapplicable`. VM (Leap 16.1): %37.9 → %69.5 → geri alınca %41.2 (eklenen paketler yeni kuralları devreye sokuyor); 264 kuralın
+      çoğunun openSUSE düzeltmesi yok. İkinci apply bir şey değiştirmedi; reboot sonrası SSH, sudo, auditd ve chrony çalıştı;
+      dead-man reboot'tan sonra da geri aldı. Geriye yalnız eklenen paketlerin izi kaldı.
+      Yol boyunca bulunanlar: SSG'nin düzeltmeleri `/etc/sudoers`'ı yoktan yaratıp sudo'yu, `systemctl default` çalıştırıp apply'ı,
+      yanlış yol yazıp auditd'yi bozuyordu → 9 kural hariç. `/usr/etc` varsayılanları apply'dan önce `/etc`'ye kopyalanıyor.
+      SUSE feed'i eski imza anahtarını istediği için hep "0 CVE" çıkıyordu, oscap da 2 GB RAM'e sığmıyordu → `eval_suse_oval()`.
+      Denenmedi: Leap 16.0'da apply (konteynerde kurulum ve CVE taraması yapıldı), USB'li fiziksel makine.
+- [ ] **Leap 16 için SSG'ye bildirilecek hatalar:** `require_singleuser_auth` tırnak hatası, `sudoers_validate_passwd`'ın
+      `/usr/etc/sudoers`'ı yok sayması, `ssh-keysign` yolu. Düzelince profildeki hariç tutmalar kalkar.
 - [ ] **Rocky'de GitHub'dan SSG indirme yolu çalışamaz:** upstream zip'te `ssg-rl9-ds.xml` yok
       (0.1.83'te kontrol edildi), o dosya yalnız Rocky paketinde. AlmaLinux'unki var.
 - [x] **dnf: dağıtım dışı paket uyarısı** ✅ v1.21.0 — `third_party_packages_rpm()`, repo ID'si yerine RPM `Vendor`
@@ -466,8 +473,6 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
 - [ ] **dnf-automatic yolunu gerçek kutuda doğrula.** `report_auto_updates()`'in dnf
       dalı yalnız stub'la test edildi; Rocky 9.9 VM'de (temiz: "off") doğrulandı,
       "enabled"/"bayat" dalları denenmedi.
-- [ ] **Leap 15.6'da gerçek `--scan-cve`** (Debian 12: v1.18.0'da yapıldı). Sentetik results ile doğrulandı
-      (v1.5.1), gerçek kutuda değil — VM yok.
 
 ### P2 — Kalite / CI
 

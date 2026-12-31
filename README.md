@@ -86,10 +86,11 @@ Details: [What each layer does](docs/usage.md#what-each-layer-does) · [Backup &
 | AlmaLinux 8, 9, 10 | CIS Level 2 Server | CIS Level 1 Server | SSG |
 | Amazon Linux 2023 | CIS Level 2 Server | CIS Level 1 Server | SSG |
 | Fedora | OSPP | Standard | SSG |
-| openSUSE Leap 15 | CIS Level 2 Server | CIS Level 1 Server | SSG |
+| openSUSE Leap 16.0, 16.1 | General Purpose OS (STIG-based) | same as level 2 | SSG |
 | Arch Linux | sysctl + SSH hardening + Lynis audit | — | Bash fallback |
 
 > Debian 12 still uses ANSSI BP28, from before SSG had a CIS profile for it; the Fedora profile uses OSPP.
+> SSG has a single profile for openSUSE Leap 16 ([what it skips](docs/usage.md#opensuse-leap-16)).
 > Here `--level 2` means "strict baseline" and `--level 1` means "light baseline".
 
 Level 1 suits most servers; level 2 is for regulated environments and may restrict
