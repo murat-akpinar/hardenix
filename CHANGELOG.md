@@ -43,6 +43,8 @@ A severity word instead of a CVSS number, because dnf updateinfo gives nothing e
 - *(scan)* Add --schedule and --unschedule for a recurring systemd scan ([7a2dd48](https://github.com/murat-akpinar/hardenix/commit/7a2dd48ad8db08c7d7cfb4724d60e2d86619832c))
 - *(scan-cve)* Name packages from outside the distro on dnf systems ([a646560](https://github.com/murat-akpinar/hardenix/commit/a646560a888d80ae0a22fdb46ac45cb498b40223))
 - *(apply)* Add the DISA STIG baseline as --level stig ([1e5b6c7](https://github.com/murat-akpinar/hardenix/commit/1e5b6c7317a1a1792ec2847d1c87e932735e2923))
+- *(profiles)* Add Debian 13 and RHEL, Rocky and AlmaLinux 10 ([259d3c2](https://github.com/murat-akpinar/hardenix/commit/259d3c2931988dc24565b6278d1376ca7506f6f1))
+Debian 13 uses the CIS benchmark, which SSG now has for it. The EL10 profiles also support --level stig.
 
 ### 🐛 Bug Fixes
 
@@ -114,6 +116,10 @@ Restoring /etc/pam.d alone left /var/lib/pam and the cac_* profiles behind. pam-
 - *(apply)* Stop rewriting inet-filter.rules when ufw is active ([b745067](https://github.com/murat-akpinar/hardenix/commit/b745067fdb7d24eb338451f0bc7d0e38bea7e0f7))
 - *(scan)* Accept spaces in --report-dir ([9534768](https://github.com/murat-akpinar/hardenix/commit/9534768cc0e0570b925011df4992d4840901e022))
 - *(unapply)* Keep the AppArmor local files of added packages ([9a492bd](https://github.com/murat-akpinar/hardenix/commit/9a492bd2d2bf58e0750d27285d694392cd8c96e8))
+- *(install)* Unpack only the needed file from the SSG release ([dba549a](https://github.com/murat-akpinar/hardenix/commit/dba549adc8b4ef44b47850d3b24a4fc40f240f67))
+The whole release is 2.7 GB unpacked. Where /tmp is in RAM, the default since Debian 13, a 2 GB machine ran out of space and --install failed.
+- *(unapply)* Restore boot file modes, packaged sysctl files and EL10 configs ([ddcb701](https://github.com/murat-akpinar/hardenix/commit/ddcb7019fcf0d77d5b70a308cf30322aa10bdbe8))
+- /boot: System.map, grub.cfg and grubenv stayed at mode 600 - Debian and Ubuntu: the remediation comments out lines in   /usr/lib/sysctl.d, which was not in the backup - rpm 4.19: rpm2archive writes to stdout, so the packaged config files   could not be put back and --unapply ended incomplete
 
 ### 📚 Documentation
 
