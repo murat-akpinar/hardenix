@@ -146,6 +146,7 @@ Bash took --min-score 08 or 090 as invalid octal and the gate passed at any scor
 The 22.04 profile named openscap-utils, a package 22.04 does not have, and its oscap 1.2.17 was rejected. Scans now run with it; --apply still needs 1.3+.
 - *(unapply)* Restore every config file the remediation writes ([30fa4ee](https://github.com/murat-akpinar/hardenix/commit/30fa4ee449b28eab54e6dc71865e79ecacc2ed29))
 Compare each profile's SSG fixes with its backup list and add what was missing, postfix main.cf above all. Paths that are only tightened go to perms.jsonl. Exclude the rules that delete Kerberos keytabs and that send root's mail to a placeholder address. Keep the postfix, AIDE and ufw config an install script wrote when the apply added the package.
+- *(unapply)* Keep the defaults file of an exim4 the apply installed ([5a7bd83](https://github.com/murat-akpinar/hardenix/commit/5a7bd835eb0daaab043ceca0268f9208632428cf))
 
 ### 📚 Documentation
 
