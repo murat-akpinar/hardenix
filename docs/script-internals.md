@@ -323,7 +323,9 @@ that fails it asks; `--yes`, so also the dead-man revert, goes on without the co
 4. **Boot and group.** apt: `update-grub` when the restore changed `/etc/default/grub`
    (retried by the next `--unapply` if it fails). dnf: the arguments in
    `kernel_args.txt` are removed with `grubby`, replaced values come back, and an
-   argument no longer present is left alone. `sugroup` is removed if the apply
+   argument no longer present is left alone. The `/etc/kernel/cmdline` that `grubby`
+   creates stays, with the original arguments: without it, a kernel installed before the
+   next reboot would copy the hardened ones from `/proc/cmdline`. `sugroup` is removed if the apply
    created it (`sugroup_created`) and it has no members.
 5. **Services.** Re-enable what was enabled before and is not now (unmask first —
    hardening may have masked it). Disable only what the *remediation* enabled

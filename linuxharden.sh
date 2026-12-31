@@ -1405,6 +1405,8 @@ record_kernel_args() {
 
 # Newest first, so a value changed twice unwinds to the original. An argument
 # that is no longer there was changed by someone else: leave it.
+# grubby creates /etc/kernel/cmdline; it stays on purpose. Without it a kernel
+# installed before the next reboot copies the hardened /proc/cmdline.
 restore_kernel_args() {
     local new old current opts rc=0
     while IFS=$'\t' read -r new old; do

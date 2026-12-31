@@ -219,8 +219,11 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
 - [x] **Küçükler** ✅ v1.18.0 — `--scan` Lynis üzerinden `/etc/lvm`'ye yedek yazıyordu (LVM geçici kopyaya
       yönlendirildi); unapply apply'ın açtığı timer/socket'leri kapatmıyordu; OOM ile ölen oscap yalnız
       "süre aşımı" deniyordu.
-- [ ] **Bilinen küçük artıklar:** Rocky'de `grubby`'nin yarattığı `/etc/kernel/cmdline` unapply'da kalıyor
-      (içeriği ilk argümanlarla aynı). ufw açık Ubuntu'da ikinci apply `/etc/inet-filter.rules`'taki paket
+- [x] **Rocky'de unapply sonrası kalan `/etc/kernel/cmdline`** ✅ bilerek kalıyor (kod değişmedi) — `grubby`
+      yaratıyor, unapply sıkılaştırma argümanlarını içinden çıkarıyor. Silinirse reboot'tan önce kurulan kernel
+      argümanları `/proc/cmdline`'dan alıyor. Rocky VM 2026-12-31, `kernel-install add`: dosya varken ilk
+      argümanlar, silinince `audit=1 audit_backlog_limit=8192` geri geldi.
+- [ ] **Bilinen küçük artıklar:** ufw açık Ubuntu'da ikinci apply `/etc/inet-filter.rules`'taki paket
       sayaçlarını yeniliyor. Debian L2 `requiretty` ekliyor: `ssh host sudo …` reddediliyor, `ssh -t` çalışıyor
       (Web UI ve Ansible için engel; hariç tutulsun mu, W4'te karara bağlanacak).
 
