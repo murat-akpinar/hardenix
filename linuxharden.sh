@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.28.2"
+readonly SCRIPT_VERSION="1.28.3"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -3976,7 +3976,7 @@ run_fix_cve() {
     fi
 
     log_warn "${#pkgs[@]} package(s) have a security update available:"
-    printf '    • %s\n' "${pkgs[@]}" | head -40
+    printf '    • %s\n' "${pkgs[@]:0:40}"
     [[ ${#pkgs[@]} -gt 40 ]] && echo "    … (+$(( ${#pkgs[@]} - 40 )) more)"
     echo ""
 
