@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.28.1"
+readonly SCRIPT_VERSION="1.28.2"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1619,11 +1619,12 @@ pkg_owns() {
     esac &>/dev/null
 }
 
-# pkg_generated <path> — written by an install script, so dpkg does not list it, but the
-# package that stays is broken without it. Not /etc/audit: hardening adds its own rules there.
+# pkg_generated <path> — written by an install script, so dpkg does not list it, but it
+# belongs to a package that stays. Not /etc/audit: hardening adds its own rules there.
 pkg_generated() {
     case "$1" in
         /etc/postfix/main.cf|/etc/aide/*|/etc/ufw/*) pkg_owns "${1%/*}" ;;
+        /etc/default/exim4) pkg_owns /etc/exim4 ;;
         *) return 1 ;;
     esac
 }

@@ -58,7 +58,7 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
       Apply'ın değiştirdiği paket dosyası eskisi gibi siliniyor (`security/pwquality.conf`). VM 2026-12-30, temiz disk,
       apply → unapply → apply → apply → unapply: Ubuntu L1 67.8 → 98.0 → 67.7 → 98.0 → 98.0 → 67.7; Debian L2 46.9 →
       93.5 → 60.3 → 93.5 → 93.5 → 60.3; Rocky L1 57.3 → 98.1 → 59.5 → 98.1 → 98.1 → 59.5. Rocky'de `sudo` çalışıyor.
-      Kapsam dışı: paketin kurulumda ürettiği, kaydı olmayan dosya (Debian `/etc/default/exim4`) yine siliniyor.
+      Kapsam dışı: paketin kurulumda ürettiği, kaydı olmayan dosya (Debian `/etc/default/exim4`) yine siliniyor → v1.28.2.
 - [x] **`--unapply`, yedek anında hiç olmayan dizindeki sıkılaştırma dosyalarını bırakıyordu** ✅ v1.20.3 — auditd'yi
       apply kurunca `/etc/audit/rules.d/*.rules` (`immutable.rules` dahil) kalıyordu. Dizin artık aynı dosya döngüsünden
       geçiyor; pakete ait dosya, apply değiştirmiş olsa da kalıyor. Yalnız `pkg_pristine()` yetmedi: Ubuntu L2'de
@@ -443,12 +443,15 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       EL10'da `rpm2archive` stdout'a yazdığı için unapply yarım kalıyordu, Debian/Ubuntu'da `/usr/lib/sysctl.d`
       yedeklenmiyordu (v1.22.2).
 - [x] **Yedek listesinde olmayan, apply'ın yazdığı yollar** ✅ v1.28.1 — bütün profillerin SSG düzeltmeleri yedek listesiyle karşılaştırıldı.
-      Unapply geri almıyordu: `/etc/postfix/main.cf` (17 profil), Debian 12'de `/etc/securetty` ve `/etc/apparmor.d`, ayrıca AIDE, GDM, BIND,
+      Unapply geri almıyordu: `/etc/postfix/main.cf` (16 profil), Debian 12'de `/etc/securetty` ve `/etc/apparmor.d`, ayrıca AIDE, GDM, BIND,
       libuser, `sysconfig/sshd`. Yalnız izni sıkılaşanlar (`crypttab`, `nftables`…) `perms.jsonl`'de. İki kural hariç: EL8 STIG `/etc/*.keytab`'ı
       siliyordu, Debian 12 L2, Leap ve EL9/10 STIG root postasını `change_me@localhost`'a yolluyordu. Unapply, apply'ın kurduğu ufw'nin
       `ufw.conf`'unu da siliyordu → `pkg_generated()`. VM (2026-12-31): Debian 12/13, Ubuntu 22.04/24.04, Rocky 9 L2, Rocky 8 STIG, Leap 16.1.
-      Debian 13'te ufw'nin son düzeltmesi yalnız aynı yedekten tekrar unapply ile denendi. Denenmedi: Alma, RHEL, Amazon, Fedora, Rocky 10, GDM'li masaüstü.
-- [ ] **Unapply, apply'ın kurduğu exim4'ün `/etc/default/exim4` dosyasını siliyor** (Debian 12 ve 13). Etkisine bakılmadı.
+      Denenmedi: Alma, RHEL, Amazon, Fedora, Rocky 10, GDM'li masaüstü.
+- [x] **Unapply, apply'ın kurduğu exim4'ün `/etc/default/exim4` dosyasını siliyordu** ✅ v1.28.2 — exim4 dosyasız da çalışıyor; kaybolan,
+      apply'dan sonra oraya yazılan ayardı ve Debian 13'te `dpkg-reconfigure` dosyayı geri getirmiyor → `pkg_generated()`. VM (2026-12-31), L2,
+      önce → sonra → geri alınca: Debian 12 %47.1 → %93.4 → %40.5, Debian 13 %63.7 → %97.0 → %56.4. Dosya ve sonradan eklenen satır kaldı,
+      dry-run ve ikinci apply `/etc`'de bir şey değiştirmedi. Debian 13'te `ufw.conf` da tam döngüde yerinde kaldı.
 - [ ] **Debian 12 CIS'e geçsin mi?** SSG 0.1.83'te `cis_level1/2_server` var. Mevcut makinelerin baseline'ını değiştirir.
 - [x] **Yeni profiller: RHEL/Rocky/Alma 8 ve Amazon Linux 2023** ✅ v1.24.0 — EL8'de `--level stig` de var. AL2023'te yok:
       STIG profili yalnız Amazon'un 0.1.80 paketinde, upstream 0.1.83'te bulunmuyor. VM, önce → sonra → geri alınca:

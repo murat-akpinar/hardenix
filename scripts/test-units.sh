@@ -202,6 +202,8 @@ check "dnf unknown severity"   0 "Invented" cve_dnf
 
 check "generated: postfix"     0 "keep."   generated "/etc/postfix" /etc/postfix/main.cf
 check "generated: ufw"         0 "keep."   generated "/etc/ufw" /etc/ufw/user.rules
+check "generated: exim4"       0 "keep."   generated "/etc/exim4" /etc/default/exim4
+check "generated: no exim4"    0 "delete." generated "/etc/default" /etc/default/exim4
 check "generated: no package"  0 "delete." generated "" /etc/ufw/ufw.conf
 check "generated: audit rules" 0 "delete." generated "/etc/audit" /etc/audit/audit.rules
 

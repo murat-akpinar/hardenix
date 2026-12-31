@@ -309,8 +309,8 @@ that fails it asks; `--yes`, so also the dead-man revert, goes on without the co
    given back, owner and group must still match, and no symlink is followed. So do the `/etc` paths the
    hardening only tightens (`crypttab`, `ipsec.*`, `iptables`, `nftables`, `shells`, apt sources): as
    `config_dirs` entries, an edit made after the apply would be lost.
-   Config an install script wrote for a package the apply added (postfix `main.cf`, `/etc/aide`, `/etc/ufw`)
-   stays too (`pkg_generated()`): `dpkg` does not list it, and the package is broken without it.
+   Config an install script wrote for a package the apply added (postfix `main.cf`, `/etc/aide`, `/etc/ufw`,
+   `/etc/default/exim4`) stays too (`pkg_generated()`): `dpkg` does not list it, but it belongs to the package.
 2. **SELinux contexts.** On enforcing systems (RHEL family) a tar/cp restore
    mislabels files, which can freeze boot; `restorecon -RF` is run over every
    restored path.
