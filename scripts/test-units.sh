@@ -47,6 +47,15 @@ audit_rules() { # <installed packages> <install exit code>
     pkg_install() { return "$RC"; }
     INSTALLED=$1 RC=$2; echo "[$(ensure_audit_rules 2>&1)]"
 }
+fcontext() { # <local before> <local after apply> <local at unapply> [semanage exit code]
+    fcontext_local() { echo "$WORK/fc"; }
+    semanage() { echo "semanage $*"; return "$SEM_RC"; }; restorecon() { :; }
+    local d before; d=$(mktemp -d "$WORK/fc.XXXXXX"); SEM_RC=${4:-0}
+    printf '%b' "$1" > "$WORK/fc"; before=$(fcontext_rules)
+    printf '%b' "$2" > "$WORK/fc"; record_fcontext "$d" "$before"
+    printf '%b' "$3" > "$WORK/fc"
+    [[ ! -f "$d/fcontext_added.txt" ]] || restore_fcontext "$d"
+}
 R=xccdf_org.ssgproject.content_rule_
 tailor() { # <exclusions> [only-severity]
     XML_PATH="$WORK/ds.xml" PROFILE_ID=child EXCLUSION_RULES=$1 ONLY_SEVERITY=${2:-}
@@ -273,6 +282,16 @@ check "no exclusions"          0 "active=child file=[]" tailor ""
 check "tailoring"              0 "child off: low1." tailor "${R}low1"
 check "repeated exclusion"     0 "child off: high1 low1." tailor "${R}low1 ${R}high1  ${R}low1"
 check "typo in an exclusion"   0 "1 exclusion rule(s) not found" tailor "${R}low1 ${R}lwo"
+rule='/var/log/faillock(/.*)?    system_u:object_r:faillog_t:s0\n'
+check "added fcontext rule is removed" 0 "semanage fcontext -d /var/log/faillock(/.*)?" \
+    fcontext '' "# header\n$rule" "$rule"
+check "fcontext rule with a file type" 0 "semanage fcontext -d -f d /srv/x" \
+    fcontext '' '/srv/x -d system_u:object_r:a_t:s0\n' '/srv/x -d system_u:object_r:a_t:s0\n'
+check "changed fcontext rule gets its old type back" 0 "semanage fcontext -m -t a_t /srv/x" \
+    fcontext '/srv/x system_u:object_r:a_t:s0\n' '/srv/x system_u:object_r:b_t:s0\n' '/srv/x system_u:object_r:b_t:s0\n'
+check "fcontext rule changed by someone else stays" 0 "" \
+    fcontext '' "$rule" '/var/log/faillock(/.*)?    system_u:object_r:other_t:s0\n'
+check "failing semanage is reported" 1 "semanage fcontext -d" fcontext '' "$rule" "$rule" 1
 check "fix passes skip rpm -V" 0 "off: low1 rpm_verify_hashes rpm_verify_permissions rpm_verify_ownership rpm_verify_groupownership." \
     fix_tailor "${R}low1 ${R}rpm_verify_hashes"
 check "tailoring unwritable"   1 "nothing was changed" tailor_unwritable

@@ -340,7 +340,9 @@ that fails it asks; `--yes`, so also the dead-man revert, goes on without the co
    argument no longer present is left alone. The `/etc/kernel/cmdline` that `grubby`
    creates stays, with the original arguments: without it, a kernel installed before the
    next reboot would copy the hardened ones from `/proc/cmdline`. `sugroup` is removed if the apply
-   created it (`sugroup_created`) and it has no members.
+   created it (`sugroup_created`) and it has no members. SELinux file context rules in
+   `fcontext_added.txt` (SSG adds them with `semanage fcontext`) are deleted with it, and a
+   changed one gets its old type back; a rule changed again since is left alone.
 5. **Services.** Re-enable what was enabled before and is not now (unmask first —
    hardening may have masked it). Disable only what the *remediation* enabled
    (`services_enabled_after.txt` − `services_enabled.txt`) and is still enabled, so
@@ -541,6 +543,7 @@ Written by `create_backup()` before any mutation; consumed by `revert_hardening(
 ├── perms.jsonl             # modes under /var/log and /boot, of journalctl, home dot files and some /etc paths (0600)
 ├── packages_removed.txt    # what the remediation removed
 ├── kernel_args.txt         # dnf: added<TAB>replaced kernel arguments, only if any
+├── fcontext_added.txt      # SELinux: added<TAB>replaced local file context rules, only if any
 ├── sugroup_created         # marker, only if the apply created the group
 ├── services_enabled.txt    # enabled units (minus exclusions.services)
 ├── services_enabled_after.txt  # same, right after remediation

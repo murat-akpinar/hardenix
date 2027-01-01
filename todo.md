@@ -527,6 +527,14 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       Hardenix dışı kalanlar: Fedora'da audit `open` kurallarının (9) fix'i yok, `kernel_module_*_disabled` fix'i `blacklist`
       yazmıyor (4), `dnf-automatic` iki kuralı dnf5 paket adını tanımıyor. Debian 12'de `pam_unix_rounds` fix'i `pam-auth-update`
       reddedince uygulanamıyor (`--force` elle yapılan PAM değişikliklerini ezerdi); gerisi bölüm, grub parolası, uzak syslog, sudo.
+- [x] **`rpm_verify` değişikliğini kalan profillerde doğrula; `--unapply` SELinux fcontext kuralını bırakıyordu** ✅ v1.28.9
+      (2027-01-01) — VM: Amazon L2 %95.6, Fedora L1 %94.4, Rocky 9 L2 %97.3, Leap 16.1 L2 %69.6; Amazon, Fedora ve Rocky'de
+      ikinci apply bir şey değiştirmedi, Leap'te yalnız SELinux `commit_num` sayacı arttı. Bulunan hata: SSG'nin faillock fix'i
+      `semanage fcontext -a` yapıyor, unapply geri almıyordu (Leap'te görüldü) → `fcontext_added.txt`. Aynı kalıcı durum için
+      `setsebool -P` de aranabilirdi: dört VM'de `booleans.local` farkı çıkmadı. Denenmedi: fcontext düzeltmesi RHEL ailesi ve Fedora'da.
+- [ ] **Leap 16.1'de apply sonrası doğrulama taraması bir kez takıldı** (2027-01-01): `oscap` 17 dakikada 2 sn CPU, 72 iş
+      parçacığı `futex`'te, D-Bus bağlantısı açık. Öldürülünce araç "only the check failed" dedi; aynı makinede yeniden tarama
+      25 sn, temiz snapshot'tan ikinci tam döngüde de tekrar etmedi. Bugün sınır `--timeout` (3600 sn). Tekrar ederse `gdb` ile yığın al.
 - [x] **Rocky'de GitHub'dan SSG indirme yolu çalışamazdı** ✅ v1.25.3 — Rocky 8/9/10 ve Alma 8/10 dosyası upstream zip'te yok;
       araç 200 MB indirip "arşivde yok" diyordu. Artık indirmeden duruyor ve `dnf reinstall` komutunu yazıyor; tarama da kurulu pakette
       işe yaramayan `install` yerine bunu öneriyor (zypper'da `install --force`). Konteyner, dosya silinmişken: Rocky 9 30 sn → 2 sn,

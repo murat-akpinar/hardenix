@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.28.8"
+readonly SCRIPT_VERSION="1.28.9"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1653,6 +1653,49 @@ restore_kernel_args() {
         [[ -z "$old" ]] || opts+=(--args="$old")
         grubby --update-kernel=ALL "${opts[@]}" >/dev/null 2>&1 || rc=1
     done < <(tac "$1/kernel_args.txt")
+    return "$rc"
+}
+
+fcontext_local() {
+    local type
+    type=$(sed -n 's/^SELINUXTYPE=//p' /etc/selinux/config 2>/dev/null || true)
+    echo "/etc/selinux/${type:-targeted}/contexts/files/file_contexts.local"
+}
+fcontext_rules() { grep -v -e '^#' -e '^[[:space:]]*$' "$(fcontext_local)" 2>/dev/null || true; }
+
+# record_fcontext <dir> <before> — SSG's fixes run "semanage fcontext", which no
+# config archive restores. Append "added<TAB>replaced" for each local rule.
+record_fcontext() {
+    local new old key
+    while IFS= read -r new; do
+        [[ -n "$new" ]] || continue
+        key=$(awk '{ $NF = ""; print }' <<< "$new")   # path, and file type if any
+        old=$(awk -v k="$key" '{ l = $0; $NF = "" } $0 == k { print l; exit }' <<< "$2")
+        printf '%s\t%s\n' "$new" "$old" >> "$1/fcontext_added.txt"
+    done < <(fcontext_rules | grep -vxF -f <(printf '%s\n' "$2") || true)
+}
+
+# A rule that is no longer as the apply left it was changed by someone else.
+restore_fcontext() {
+    local new old path ftype context opts rc=0
+    while IFS=$'\t' read -r new old; do
+        grep -qxF -- "$new" <<< "$(fcontext_rules)" || continue
+        read -r path ftype context <<< "$new"
+        if [[ -z "$context" ]]; then ftype=""; fi
+        opts=(-d)
+        if [[ -n "$old" ]]; then
+            context=${old##* }; context=${context#*:*:}
+            opts=(-m -t "${context%%:*}")
+        fi
+        case "$ftype" in
+            "") ;;
+            --) opts+=(-f f) ;;
+            *)  opts+=(-f "${ftype#-}") ;;
+        esac
+        if ! semanage fcontext "${opts[@]}" "$path"; then rc=1; continue; fi
+        path=${path%'(/.*)?'}
+        if [[ -e "$path" ]]; then restorecon -RF "$path" || rc=1; fi
+    done < <(tac "$1/fcontext_added.txt")
     return "$rc"
 }
 
@@ -4260,9 +4303,10 @@ run_apply() {
         exit 1
     fi
 
-    local had_sugroup=false kargs_before=""
+    local had_sugroup=false kargs_before="" fcontext_before
     if sugroup_exists; then had_sugroup=true; fi
     if [[ "$PKG_MANAGER" == dnf || "$PKG_MANAGER" == yum ]]; then kargs_before=$(kernel_args); fi
+    fcontext_before=$(fcontext_rules)
 
     enable_pwquality
     ensure_audit_rules
@@ -4293,6 +4337,7 @@ run_apply() {
     backed_files > "${backup_dir}/files_after.txt" || true
     if [[ "$had_sugroup" == false ]] && sugroup_exists; then : > "${orig_dir:-$backup_dir}/sugroup_created"; fi
     record_kernel_args "${orig_dir:-$backup_dir}" "$kargs_before" || true
+    record_fcontext "${orig_dir:-$backup_dir}" "$fcontext_before" || true
     # Tell the original backup what this run enabled and created as well.
     if [[ -n "$orig_dir" ]]; then
         local merged
@@ -4842,6 +4887,14 @@ revert_hardening() {
             log_info "Kernel arguments restored"
         else
             log_error "grubby could not restore the kernel arguments"
+            REVERT_FAILED=true
+        fi
+    fi
+    if [[ -f "${backup_dir}/fcontext_added.txt" ]]; then
+        if restore_fcontext "$backup_dir"; then
+            log_info "SELinux file context rules restored"
+        else
+            log_error "Could not remove the SELinux file context rules the apply added — see 'semanage fcontext -l -C'"
             REVERT_FAILED=true
         fi
     fi
