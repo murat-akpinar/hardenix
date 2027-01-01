@@ -90,6 +90,9 @@ exclusions:
     # `sudo bash linuxharden.sh --unapply` from starting any command.
     - xccdf_org.ssgproject.content_rule_file_permissions_sudo
     - xccdf_org.ssgproject.content_rule_sudo_add_noexec
+    # requiretty refuses `ssh host sudo ...`, so automation without a terminal stops.
+    # The profile's use_pty rule stays: it already runs commands in their own terminal.
+    - xccdf_org.ssgproject.content_rule_sudo_add_requiretty
     # NOTE: Debian uses the ANSSI profile; the CIS firewall rule IDs are not
     # valid here. Firewall hardening can cut SSH access — always verify your
     # connection after applying.

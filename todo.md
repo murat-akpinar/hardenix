@@ -226,8 +226,10 @@ Sıralama **değer / efor** oranına göre. P0 = bir sonraki sürümde yapılmal
       ufw'de olmayan `inet filter` tablosuna kural eklemeye çalışıyor, hep `error` veriyor ve canlı kuralları paket
       sayaçlarıyla dosyaya döküyordu. Etkin ufw'de artık hariç. VM 2026-12-31, temiz disk, ufw açık, L1 apply → apply →
       unapply: Ubuntu ve Debian'da iki apply arasında `/etc` farkı 0, dosya hiç oluşmuyor, ufw kuralı duruyor.
-- [ ] **Bilinen küçük artık:** Debian L2 `requiretty` ekliyor: `ssh host sudo …` reddediliyor, `ssh -t` çalışıyor
-      (tty açmayan otomasyon için engel; Ansible ile denenmedi; hariç tutulsun mu, karar bekliyor).
+- [x] **Debian L2 `requiretty` ekliyordu** ✅ v1.28.7 (2027-01-01) — `ssh host sudo …` reddediliyordu. Kural
+      `debian-12.yml`'de hariç; profilin `use_pty` kuralı duruyor. Diğer profillerde kural seçili değil (SSG 0.1.83;
+      Rocky ve Alma 8/10 içeriği release'te yok, bakılmadı). Debian VM L2: 47.3 → 93.4 → unapply 40.6; tty'siz
+      `sudo` reboot'tan sonra da çalıştı; ikinci apply'da `/etc`, paket ve servis farkı yok.
 
 **VM turu 2026-12-30** (v1.17.1 L1: Ubuntu 24.04 + Rocky 9.9; v1.18.0 L2: Ubuntu, Debian 12, Rocky; hepsi
 reboot'lu, `--deadman 1` geri alması ve `--fix-cve` dahil). L2 skorları: Ubuntu 65.1 → 97.3 → 70.5,
