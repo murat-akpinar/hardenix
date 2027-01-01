@@ -76,6 +76,9 @@ Every flag, file and behaviour in detail. The short version is the
   If no account that can log in (SSH key, or password where `sshd` accepts one) would
   keep full `sudo` and root has no password (typical on cloud images), the rule is
   excluded; otherwise `--apply` and `--dry-run` name the accounts that are affected
+- **su lockout protection** — the CIS and STIG baselines let only one group use `su`. If
+  root has a password and no account that can log in keeps full `sudo` or stays in that
+  group, the su rule is excluded, so that root's password still leads to root
 - **Read-only means read-only** — every scan mode and `--dry-run` write nothing
   to the system
 - `--yes` for unattended runs, `--min-score <N>` to gate a pipeline

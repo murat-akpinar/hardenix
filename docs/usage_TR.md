@@ -76,6 +76,9 @@ Her bayrak, dosya ve davranış ayrıntısıyla. Kısa hâli
   alır. Giriş yapabilen (SSH anahtarı ya da `sshd` kabul ediyorsa parola) hiçbir hesapta tam
   `sudo` kalmıyorsa ve root'un parolası yoksa (bulut imajlarında olağan) kural hariç
   tutulur; aksi hâlde `--apply` ve `--dry-run` etkilenen hesapları adıyla yazar
+- **su kilitlenme koruması** — CIS ve STIG baseline'ları `su`'yu tek bir gruba bırakır.
+  Root'un parolası varsa ve giriş yapabilen hiçbir hesapta tam `sudo` ya da o grubun üyeliği
+  kalmıyorsa su kuralı hariç tutulur; böylece root parolasıyla root olunabilir
 - **Salt-okunur gerçekten salt-okunurdur** — tüm tarama modları ve `--dry-run`
   sisteme hiçbir şey yazmaz
 - Gözetimsiz çalıştırma için `--yes`, pipeline'ı kapıda durdurmak için `--min-score <N>`

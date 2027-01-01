@@ -648,6 +648,11 @@ keys), it reads each `~/.ssh/authorized_keys`. Three rules set it: `configure_cr
 `FIPS:STIG`). No account has both an RSA or ECDSA key and full sudo that survives the sudo rules still
 selected (`full_sudo()`, also used by `warn_ssh_lockout()`): all of them are excluded. Otherwise it warns if any account has an ed25519 or `sk-` key. It does not see `AuthorizedKeysCommand`.
 
+`protect_su()` follows. `use_pam_wheel_group_for_su` (CIS, group `var_pam_wheel_group_for_su`) and
+`use_pam_wheel_for_su` (EL STIG, `wheel`) leave `su` to one group, and `ensure_pam_wheel_group_empty`
+empties the CIS one. If root has a password, and some account can log in but none keeps full sudo or
+stays in the group, the su rule is excluded: `su` with root's password is then the only way to root.
+
 `protect_password_age()` comes next. The CIS, STIG and ANSSI rules for existing accounts
 (`accounts_password_set_max_life_existing`, `..._max_life_root`, `accounts_set_post_pw_existing`) run `chage`
 on `/etc/shadow`. If root or an account with sudo has a password that is older than the new limit, or

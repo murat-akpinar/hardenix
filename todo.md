@@ -21,8 +21,8 @@ yalnız incelemede görüldü, düzeltmeden önce yeniden üretilir. Satır numa
 
 - [x] **`protect_sudo` ve `protect_ssh_keys` ayrı yöneticileri "kurtuldu" sayabiliyordu** (v1.29.3): hesap başına tek
       ölçüt, hem girebiliyor (`can_login`) hem tam sudo'su kalıyor (`full_sudo`). SSH uyarısı da aynısını kullanıyor.
-- [ ] **Root'a geçiş yolu kalmayabiliyor:** `su` boş `sugroup`'a kısıtlanır, root SSH kapanır (`protect_sudo`, root
-      parolalı ya da sudo'suz makine). Biter: böyle makinede kural hariç.
+- [x] **Root'a geçiş yolu kalmayabiliyordu** (v1.29.4): `protect_su()` — root parolalıysa, giriş yapabilen hiçbir
+      hesapta tam sudo ya da su grubu üyeliği kalmıyorsa su kuralı hariç.
 - [ ] **LDAP/SSSD yöneticileri ve farklı `AuthorizedKeysFile` korumalara görünmüyor.** Biter: görülemeyen durumda uyarır.
 
 ### P1 — Geri alma ve dead-man
@@ -35,6 +35,8 @@ yalnız incelemede görüldü, düzeltmeden önce yeniden üretilir. Satır numa
 - [ ] **`create_backup()` eksik yedeği kabul ediyor:** `systemctl`/paket sorgusu başarısızken "Backup complete";
       boş servis listesiyle unapply her servisi kapatabilir. Biter: sorgu başarısızsa apply durur.
 - [ ] **Sistem hesaplarının kapatılan shell/parolası geri gelmiyor** (`no_shelllogin_for_systemaccounts` ve benzeri).
+- [ ] **`ensure_pam_wheel_group_empty` boşalttığı `sugroup` üyeleri geri gelmiyor:** `/etc/group` yedeklenmiyor
+      (yalnız grubu apply yarattıysa siliniyor). Kodda görüldü, VM'de denenmedi.
 - [ ] **Geri alma hataları yutuluyor:** servis `enable/disable/unmask` `|| true`; yedekteki `profile.yml` okunmuyor
       (`--conf` ile apply, düz `--unapply`); yarıda kesilen unapply GRUB'u yeniden üretmiyor; yalnız hardening'in
       koyduğu `sysctl` değeri reboot'a kadar canlı kalıyor.

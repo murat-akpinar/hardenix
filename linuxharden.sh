@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.29.3"
+readonly SCRIPT_VERSION="1.29.4"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1105,6 +1105,44 @@ protect_ssh_keys() {
         log_warn "No admin could log in with a key afterwards — excluded: ${rules[*]}"
         echo -e "  To apply it: add an RSA or ECDSA key for an admin, then re-run."
     fi
+}
+
+# The su rules leave su to one group, and CIS also empties that group. With no non-root
+# login that keeps sudo, su with root's password was the only way left to root: root SSH
+# login goes off too. Then keep su open.
+protect_su() {
+    local r rules=()
+    for r in use_pam_wheel_group_for_su use_pam_wheel_for_su; do
+        [[ "$EXCLUSION_RULES" != *"content_rule_${r}"* ]] && profile_selects "$r" || continue
+        rules+=("$r")
+    done
+    # No root password: su gives nothing to anyone, so the rule takes nothing away.
+    [[ ${#rules[@]} -gt 0 ]] && has_password root || return 0
+
+    local u home group=wheel emptied=false nopw=false key='.' lost=()
+    if [[ "${rules[0]}" == use_pam_wheel_group_for_su ]]; then
+        group=$(profile_value var_pam_wheel_group_for_su)
+        if [[ "$EXCLUSION_RULES" != *content_rule_ensure_pam_wheel_group_empty* ]] \
+                && profile_selects ensure_pam_wheel_group_empty; then emptied=true; fi
+    fi
+    if nopasswd_goes; then nopw=true; fi
+    if [[ "$FIPS_KEYS_ONLY" == true ]]; then key='^[^#]*(ssh-rsa|ecdsa-sha2-nistp[0-9]+) AAAA'; fi
+    while IFS=: read -r u _ _ _ _ home _; do
+        [[ "$u" != root ]] && can_login "$u" "$home" "$key" || continue
+        if full_sudo "$(LC_ALL=C COLUMNS=4096 sudo -n -l -U "$u" 2>/dev/null || true)" "$u" "$nopw"; then return 0; fi
+        if [[ "$emptied" == false && " $(id -nG "$u" 2>/dev/null || true) " == *" ${group} "* ]]; then return 0; fi
+        lost+=("$u")
+    done < <(getent passwd)
+    [[ ${#lost[@]} -gt 0 ]] || return 0
+
+    echo ""
+    log_warn "The baseline restricts su, and no account that can log in keeps sudo or stays in the su group."
+    echo -e "  Could only become root with su and root's password: ${BOLD}${lost[*]}${NC}"
+    for r in "${rules[@]}"; do
+        EXCLUSION_RULES="${EXCLUSION_RULES:+$EXCLUSION_RULES }xccdf_org.ssgproject.content_rule_${r}"
+    done
+    log_warn "Excluded: ${rules[*]}"
+    echo -e "  To apply it: give one of these accounts a sudo entry that asks for a password, then re-run."
 }
 
 # The "existing account" rules of CIS, STIG and ANSSI run chage on today's accounts. A
@@ -5224,7 +5262,7 @@ main() {
         fi
         check_dependencies
         validate_profile
-        if [[ "$MODE" == "apply" ]]; then limit_severity; protect_sudo; protect_ssh_keys; protect_password_age; fi
+        if [[ "$MODE" == "apply" ]]; then limit_severity; protect_sudo; protect_ssh_keys; protect_su; protect_password_age; fi
         setup_tailoring
     fi
 

@@ -76,6 +76,14 @@ two_admins() { # <protect function> — "pw" has password sudo and no key, "key"
     profile_selects() { :; }; crypto_policy_value() { echo FIPS; }
     "$1" 2>&1; echo "[${EXCLUSION_RULES//xccdf_org.ssgproject.content_rule_/}]"
 }
+su_rules() { # <selected rules> <groups of "admin"> <its sudo -l line> [accounts with a password]
+    XML_PATH=$ROOT/linuxharden.sh HOME_=$WORK/su SELECTED=$1 GROUPS_=$2 SUDO_=$3 PW=${4-root}
+    mkdir -p "$HOME_/.ssh"; echo "ssh-rsa AAAA x" > "$HOME_/.ssh/authorized_keys"
+    getent() { echo "admin:x:1000:1000::$HOME_:/bin/sh"; }; id() { echo "$GROUPS_"; }
+    sudo() { echo "$SUDO_"; }; has_password() { [[ " $PW " == *" $1 "* ]]; }
+    profile_selects() { [[ " $SELECTED " == *" $1 "* ]]; }; profile_value() { echo sugroup; }
+    protect_su >/dev/null 2>&1; echo "[${EXCLUSION_RULES//xccdf_org.ssgproject.content_rule_/}]"
+}
 password_admin() { # password sudo, no key, sshd takes passwords
     two_admins true >/dev/null; sshd() { printf 'permitrootlogin yes\npasswordauthentication yes\n'; }
     warn_ssh_lockout 2>&1
@@ -248,6 +256,16 @@ check "root login already off"        0 "done" lockout no
 check "sudo without a way in"          0 "[sudo_remove_nopasswd sudo_require_authentication]" two_admins protect_sudo
 check "password login counts as a way in" 0 "Still able to log in" password_admin
 check "key without surviving sudo"     0 "fips_custom_stig_sub_policy]" two_admins protect_ssh_keys
+G="use_pam_wheel_group_for_su ensure_pam_wheel_group_empty" SUDO_ALL="    (ALL : ALL) ALL" SUDO_NP="    (ALL) NOPASSWD: ALL"
+check "su: no sudo, root password"   0 "[use_pam_wheel_group_for_su]" su_rules "$G" admin ""
+check "su: root has no password"     0 "[]" su_rules "$G" admin "" ""
+check "su: password sudo stays"      0 "[]" su_rules "$G" admin "$SUDO_ALL" "root admin"
+check "su: sudo that will be removed" 0 "[use_pam_wheel_group_for_su]" su_rules "$G sudo_remove_nopasswd" admin "$SUDO_NP"
+check "su: NOPASSWD sudo stays"      0 "[]" su_rules "$G" admin "$SUDO_NP"
+check "su: group gets emptied"       0 "[use_pam_wheel_group_for_su]" su_rules "$G" "admin sugroup" ""
+check "su: group member stays"       0 "[]" su_rules use_pam_wheel_group_for_su "admin sugroup" ""
+check "su: wheel member (STIG)"      0 "[]" su_rules use_pam_wheel_for_su "admin wheel" ""
+check "su: not in wheel (STIG)"      0 "[use_pam_wheel_for_su]" su_rules use_pam_wheel_for_su admin ""
 check "defaults"               0 "mode=scan dry=false env=production format=html min= keep=5/30 timeout=60 deadman= from=." args --scan
 check "dry-run implies apply"  0 "mode=apply dry=true" args --dry-run
 check "schedule wants json"    0 "mode=schedule dry=false env=production format=json" args --schedule daily
