@@ -62,7 +62,7 @@ v1.28.3 öncesindeki testlerin hepsi bütün adımları içermiyordu; aşağıda
 | **Amazon Linux 2023** | L1 | %58.8 | **%97.5** | %60.9 | 1.24.0 |
 |  | L2 | %46.8 | **%95.6** | %48.7 | 1.24.0 |
 | **Fedora 45** | L1 | %38.0 | **%94.4** | %39.4 | 1.28.3 |
-|  | L2 | %9.6 | **%87.7** | %11.2 | 1.28.3 |
+|  | L2 | %9.6 | **%88.8** | — | 1.28.8 |
 | **openSUSE Leap 16.0** | L1 = L2 | %37.9 | **%70.1** | %40.6 | 1.28.4 |
 | **openSUSE Leap 16.1** | L1 = L2 | %37.9 | **%69.6** | %40.6 | 1.28.4 |
 
@@ -76,6 +76,13 @@ v1.28.3 öncesindeki testlerin hepsi bütün adımları içermiyordu; aşağıda
 - **Debian 12 L1 %86'da kalır**, çünkü profilinde (`standard`) yalnız 43 kural uygulanabiliyor. Beşi ayrı disk bölümü
   istiyor. Altıncısı `service_ntp_enabled` yanlış fail verir: NTP `ntpsec` olarak açık ve çalışıyor, `ntp.service` ise
   yalnız bir takma ad ve kontrol onu izlemiyor (v1.28.7).
+- **Fedora 45 L2 %89'da kalır** (v1.28.8): dokuz audit `open` kuralının SSG'de düzeltmesi yok, dört
+  `kernel_module_*` düzeltmesi kontrolün istediği `blacklist` satırını yazmıyor, iki `dnf-automatic`
+  kuralı dnf5'in paket adını tanımıyor, `rpm_verify_hashes` de bilerek düzeltilmiyor. Gerisi FIPS,
+  crypto policy, önyükleyici parolaları, chrony soketi ve dağıtım destek kontrolü.
+- **Debian 12 L2 %93'te kalır**: ayrı disk bölümleri, önyükleyici parolaları, uzak syslog ve üç sudo
+  kuralı sunucuya göre karar ister. SSG'de `sysctl_kernel_modules_disabled` düzeltmesi yok; `pam_unix`
+  rounds düzeltmesi de başka PAM dosyaları elle değiştirildikten sonra çalışamıyor.
 - Leap 16'da L1 ve L2 aynı profili kullanır.
 - Puanlar SCAP içeriğinin sürümüne (burada 0.1.82 / 0.1.83) ve imaja göre değişir.
 

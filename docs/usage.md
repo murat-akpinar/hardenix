@@ -27,6 +27,9 @@ Every flag, file and behaviour in detail. The short version is the
   *added* — and OpenSCAP itself — are kept: this reverts settings, it does not
   uninstall applications
 - `--dry-run` lists the failing rules by severity and changes nothing
+- The package verification rules (`rpm_verify_*`) are scanned but never fixed: their fix
+  reinstalls packages or resets their permissions, which undoes other hardening and hides
+  tampering. If one fails, `rpm -Va` shows which files differ
 - `--level 1` = basic, `--level 2` = strict (default)
 
 ### Vulnerability management — `--scan-cve` / `--fix-cve`

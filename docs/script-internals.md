@@ -629,6 +629,11 @@ Duplicates are removed, because oscap rejects a file that names a rule twice. If
 file cannot be written the run stops: the untailored profile would apply the excluded
 rules, including the ones excluded to prevent a lockout.
 
+The two remediation passes use a second file, written by the same `write_tailoring()`, which
+also deselects `NO_FIX_RULES` (`rpm_verify_*`). Their fix runs `dnf reinstall` or
+`rpm --restore`, and in the second pass that reverted the sysctl and banner fixes of the first
+one. The before and after scans keep the rules, so they still show as failed.
+
 `limit_severity()` (`--only-severity high`, apply and dry-run only) adds every selected
 rule of another severity to `EXCLUSION_RULES`. It runs before `protect_sudo()`, so the
 lockout checks skip rules that will not run. A severity it does not know counts as "not

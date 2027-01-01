@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.28.7"
+readonly SCRIPT_VERSION="1.28.8"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1196,41 +1196,23 @@ PYEOF
 
 # ── Tailoring File ────────────────────────────────────────────────────────────
 
-setup_tailoring() {
-    ACTIVE_PROFILE_ID="$PROFILE_ID"
-    TAILORING_FILE=""
+readonly TAILORED_ID="xccdf_linuxharden.custom_profile_tailored"
 
-    if [[ -z "$EXCLUSION_RULES" ]]; then return; fi
-    # oscap rejects a tailoring file that names a rule twice.
-    EXCLUSION_RULES=$(tr -s ' ' '\n' <<< "$EXCLUSION_RULES" | sort -u | paste -sd' ')
+# Scanned, never fixed: these fixes reinstall packages or "rpm --restore" them, which
+# undoes what other rules changed in packaged files (and hides real tampering).
+readonly NO_FIX_RULES="xccdf_org.ssgproject.content_rule_rpm_verify_hashes \
+xccdf_org.ssgproject.content_rule_rpm_verify_permissions \
+xccdf_org.ssgproject.content_rule_rpm_verify_ownership \
+xccdf_org.ssgproject.content_rule_rpm_verify_groupownership"
 
-    # Validate excluded rule IDs against the datastream — a typo would be
-    # silently ignored, so warn the user.
-    if [[ -f "$XML_PATH" ]]; then
-        local unknown=() known
-        # One pass: --only-severity excludes hundreds of rules.
-        known=$(grep -oFf <(tr -s ' ' '\n' <<< "$EXCLUSION_RULES" | sed 's/.*/id="&"/') "$XML_PATH" | sort -u || true)
-        for rule in $EXCLUSION_RULES; do
-            [[ "$known" == *"id=\"${rule}\""* ]] || unknown+=("$rule")
-        done
-        if [[ ${#unknown[@]} -gt 0 ]]; then
-            log_warn "${#unknown[@]} exclusion rule(s) not found in the datastream (will be ignored):"
-            for r in "${unknown[@]}"; do
-                echo "    • $r"
-            done
-        fi
-    fi
-
-    local tailored_id="xccdf_linuxharden.custom_profile_tailored"
-    ensure_tmpdir
-    local tfile="${TMP_DIR}/tailoring.xml"
-
-    if ! python3 - "$XML_PATH" "$PROFILE_ID" "$EXCLUSION_RULES" "$tfile" "$tailored_id" <<'PYEOF'
+# write_tailoring <excluded rules> <file> — the profile without those rules.
+write_tailoring() {
+    python3 - "$XML_PATH" "$PROFILE_ID" "$1" "$2" "$TAILORED_ID" <<'PYEOF'
 import sys
 from datetime import datetime, timezone
 
 xml_path, profile_id, excl_str, out_file, new_id = sys.argv[1:]
-excluded = [r for r in excl_str.split() if r]
+excluded = list(dict.fromkeys(excl_str.split()))   # oscap rejects a rule named twice
 
 if not excluded:
     sys.exit(0)
@@ -1257,13 +1239,42 @@ xml = f'''<?xml version="1.0" encoding="UTF-8"?>
 with open(out_file, 'w') as f:
     f.write(xml)
 PYEOF
-    then
+}
+
+setup_tailoring() {
+    ACTIVE_PROFILE_ID="$PROFILE_ID"
+    TAILORING_FILE=""
+
+    if [[ -z "$EXCLUSION_RULES" ]]; then return; fi
+    # oscap rejects a tailoring file that names a rule twice.
+    EXCLUSION_RULES=$(tr -s ' ' '\n' <<< "$EXCLUSION_RULES" | sort -u | paste -sd' ')
+
+    # Validate excluded rule IDs against the datastream — a typo would be
+    # silently ignored, so warn the user.
+    if [[ -f "$XML_PATH" ]]; then
+        local unknown=() known
+        # One pass: --only-severity excludes hundreds of rules.
+        known=$(grep -oFf <(tr -s ' ' '\n' <<< "$EXCLUSION_RULES" | sed 's/.*/id="&"/') "$XML_PATH" | sort -u || true)
+        for rule in $EXCLUSION_RULES; do
+            [[ "$known" == *"id=\"${rule}\""* ]] || unknown+=("$rule")
+        done
+        if [[ ${#unknown[@]} -gt 0 ]]; then
+            log_warn "${#unknown[@]} exclusion rule(s) not found in the datastream (will be ignored):"
+            for r in "${unknown[@]}"; do
+                echo "    • $r"
+            done
+        fi
+    fi
+
+    ensure_tmpdir
+    local tfile="${TMP_DIR}/tailoring.xml"
+    if ! write_tailoring "$EXCLUSION_RULES" "$tfile"; then
         # The original profile would apply the rules excluded to prevent a lockout.
         log_error "Could not write the tailoring file, so the excluded rules would run — nothing was changed."
         exit 1
     fi
     TAILORING_FILE="$tfile"
-    ACTIVE_PROFILE_ID="$tailored_id"
+    ACTIVE_PROFILE_ID="$TAILORED_ID"
     local count; count=$(echo "$EXCLUSION_RULES" | wc -w)
     log_info "Tailoring: ${count} rule(s) excluded"
 }
@@ -2219,6 +2230,8 @@ for s in ['high', 'medium', 'low', 'unknown']:
         col = SEV_COLOR.get(s, NC)
         parts.append(f"{col}{counts[s]} {s}{NC}")
 print(f"\n  {BOLD}Total: {total} failing rules{NC}  ({'  ·  '.join(parts)})")
+if any(short.startswith('rpm_verify_') for _, _, short, _ in failed):
+    print("  rpm_verify_*: --apply never fixes these; see which files differ with 'rpm -Va'.")
 PYEOF
 }
 
@@ -4240,6 +4253,13 @@ run_apply() {
         fi
     fi
 
+    ensure_tmpdir
+    local fix_tailoring="${TMP_DIR}/tailoring_fix.xml"
+    if ! write_tailoring "$EXCLUSION_RULES $NO_FIX_RULES" "$fix_tailoring"; then
+        log_error "Could not write the tailoring file for the fixes — no fix was applied."
+        exit 1
+    fi
+
     local had_sugroup=false kargs_before=""
     if sugroup_exists; then had_sugroup=true; fi
     if [[ "$PKG_MANAGER" == dnf || "$PKG_MANAGER" == yum ]]; then kargs_before=$(kernel_args); fi
@@ -4257,7 +4277,8 @@ run_apply() {
     echo ""
     local fix_pid pass
     for pass in 1 2; do
-        oscap_eval "${backup_dir}/remediation${pass}.arf" "true" >"${backup_dir}/fix.err" 2>&1 &
+        TAILORING_FILE="$fix_tailoring" ACTIVE_PROFILE_ID="$TAILORED_ID" \
+            oscap_eval "${backup_dir}/remediation${pass}.arf" "true" >"${backup_dir}/fix.err" 2>&1 &
         fix_pid=$!
         _spin "$fix_pid" "Applying fixes, pass ${pass}/2 — this may take several minutes..."
         rc=0

@@ -26,6 +26,9 @@ Her bayrak, dosya ve davranış ayrıntısıyla. Kısa hâli
   servis enable/disable durumu ve sıkılaştırmanın kaldırdığı paketler. Sıkılaştırmanın
   *eklediği* paketler — ve OpenSCAP'in kendisi — korunur: bu ayarları geri alır,
   uygulama silmez
+- Paket doğrulama kuralları (`rpm_verify_*`) taranır ama hiç düzeltilmez: düzeltmeleri paketi
+  yeniden kurar ya da izinlerini sıfırlar; bu da diğer sıkılaştırmayı geri alır ve kurcalama
+  izini siler. Fail verirse hangi dosyaların farklı olduğunu `rpm -Va` gösterir
 - `--dry-run` başarısız kuralları severity'ye göre listeler, hiçbir şey değiştirmez
 - `--level 1` = temel, `--level 2` = sıkı (varsayılan)
 

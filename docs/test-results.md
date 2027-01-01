@@ -63,7 +63,7 @@ Runs recorded before v1.28.3 did not all include every step; the sections below 
 | **Amazon Linux 2023** | L1 | 58.8 % | **97.5 %** | 60.9 % | 1.24.0 |
 |  | L2 | 46.8 % | **95.6 %** | 48.7 % | 1.24.0 |
 | **Fedora 45** | L1 | 38.0 % | **94.4 %** | 39.4 % | 1.28.3 |
-|  | L2 | 9.6 % | **87.7 %** | 11.2 % | 1.28.3 |
+|  | L2 | 9.6 % | **88.8 %** | — | 1.28.8 |
 | **openSUSE Leap 16.0** | L1 = L2 | 37.9 % | **70.1 %** | 40.6 % | 1.28.4 |
 | **openSUSE Leap 16.1** | L1 = L2 | 37.9 % | **69.6 %** | 40.6 % | 1.28.4 |
 
@@ -77,6 +77,13 @@ Runs recorded before v1.28.3 did not all include every step; the sections below 
 - **Debian 12 L1 stops at 86 %** because its profile (`standard`) has only 43 rules that apply. Five ask for
   separate partitions. The sixth, `service_ntp_enabled`, is a false fail: NTP is enabled and running as
   `ntpsec`, and `ntp.service` is only an alias that the check does not follow (v1.28.7).
+- **Fedora 45 L2 stops at 89 %** (v1.28.8): nine audit `open` rules have no fix in SSG, four
+  `kernel_module_*` fixes do not write the `blacklist` line the check wants, the two `dnf-automatic`
+  rules do not know dnf5's package name, and `rpm_verify_hashes` is not fixed on purpose. The rest are
+  FIPS, crypto policy, boot loader passwords, chrony's socket and the vendor check.
+- **Debian 12 L2 stops at 93 %**: separate partitions, boot loader passwords, remote syslog and three
+  sudo rules need a decision per site. SSG has no fix for `sysctl_kernel_modules_disabled`, and its
+  fix for `pam_unix` rounds cannot run after other PAM files were edited.
 - L1 and L2 use the same profile on Leap 16.
 - Scores depend on the SCAP content version (0.1.82 / 0.1.83 here) and on the image.
 

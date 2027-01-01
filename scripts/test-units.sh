@@ -62,6 +62,15 @@ assert all(x.get('selected') == 'false' for x in s)
 print(p.get('extends'), 'off:', ' '.join(x.get('idref').split('_rule_')[1] for x in s) + '.')
 PY
 }
+fix_tailor() { # <exclusions> — what the remediation passes leave out
+    XML_PATH="$WORK/ds.xml" PROFILE_ID=child
+    write_tailoring "$1 $NO_FIX_RULES" "$TMP_DIR/fix.xml"
+    python3 - "$TMP_DIR/fix.xml" <<'PY'
+import sys, xml.etree.ElementTree as ET
+s = ET.parse(sys.argv[1]).getroot().findall('.//{http://checklists.nist.gov/xccdf/1.2}select')
+print('off:', ' '.join(x.get('idref').split('_rule_')[1] for x in s) + '.')
+PY
+}
 tailor_unwritable() { mkdir "$TMP_DIR/tailoring.xml"; tailor "${R}low1"; }
 fix_cve_list() { # <number of pending packages>
     PKG_MANAGER=stub; require_native_profile() { :; }; pkg_lock_check() { :; }
@@ -264,6 +273,8 @@ check "no exclusions"          0 "active=child file=[]" tailor ""
 check "tailoring"              0 "child off: low1." tailor "${R}low1"
 check "repeated exclusion"     0 "child off: high1 low1." tailor "${R}low1 ${R}high1  ${R}low1"
 check "typo in an exclusion"   0 "1 exclusion rule(s) not found" tailor "${R}low1 ${R}lwo"
+check "fix passes skip rpm -V" 0 "off: low1 rpm_verify_hashes rpm_verify_permissions rpm_verify_ownership rpm_verify_groupownership." \
+    fix_tailor "${R}low1 ${R}rpm_verify_hashes"
 check "tailoring unwritable"   1 "nothing was changed" tailor_unwritable
 check "only high"              0 "1 of 3 rules; left out: 1 low, 1 invented" tailor "" high
 check "only high + exclusion"  0 "child off: high1 low1 odd1." tailor "${R}high1" high

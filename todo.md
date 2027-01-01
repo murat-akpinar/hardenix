@@ -519,6 +519,14 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       `service_ntp_enabled` yanlış fail: SSG `multi-user.target` altında `ntp.service` arıyor, etkin birim `ntpsec.service` (`ntp` takma ad).
       Skor için symlink eklenmedi. VM (Debian 12, L1): NTP `active`; unapply `systemd-timesyncd`'yi geri kurdu, açık ve senkron.
       SSG'ye bildirilebilir (bildirilmedi).
+- [x] **Fedora 45 ve Debian 12 L2'de kalan fail'ler** ✅ v1.28.8 (2027-01-01) — hata bizdeydi: ikinci remediation geçişinde SSG'nin
+      `rpm_verify_hashes` fix'i `dnf reinstall` yapıp ilk geçişin `/usr/lib` düzeltmelerini (yama, core_pattern, banner) siliyordu.
+      `rpm_verify_*` artık taranıyor, düzeltilmiyor. Aynı yerde: RHEL ailesi, Fedora ve Leap profilleri `/usr/lib/sysctl.d` ve/veya
+      `/usr/lib/issue`'yu yedeklemiyordu. VM: Fedora L2 %87.2 → %88.8, Alma 9 L2 %97.3; ikinci apply değişiklik yapmadı, unapply
+      `/usr/lib` dosyalarını geri getirdi. Denenmedi: Rocky (mirror erişilemedi), Leap, Amazon, RHEL, Fedora L1.
+      Hardenix dışı kalanlar: Fedora'da audit `open` kurallarının (9) fix'i yok, `kernel_module_*_disabled` fix'i `blacklist`
+      yazmıyor (4), `dnf-automatic` iki kuralı dnf5 paket adını tanımıyor. Debian 12'de `pam_unix_rounds` fix'i `pam-auth-update`
+      reddedince uygulanamıyor (`--force` elle yapılan PAM değişikliklerini ezerdi); gerisi bölüm, grub parolası, uzak syslog, sudo.
 - [x] **Rocky'de GitHub'dan SSG indirme yolu çalışamazdı** ✅ v1.25.3 — Rocky 8/9/10 ve Alma 8/10 dosyası upstream zip'te yok;
       araç 200 MB indirip "arşivde yok" diyordu. Artık indirmeden duruyor ve `dnf reinstall` komutunu yazıyor; tarama da kurulu pakette
       işe yaramayan `install` yerine bunu öneriyor (zypper'da `install --force`). Konteyner, dosya silinmişken: Rocky 9 30 sn → 2 sn,

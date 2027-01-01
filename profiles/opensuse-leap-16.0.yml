@@ -42,6 +42,9 @@ backup:
     - /etc/profile
     - /etc/issue
     - /etc/issue.net
+    # where /etc/issue is a link into /usr/lib, the banner is written there
+    - /usr/lib/issue
+    - /usr/lib/issue.net
     - /etc/motd
     - /etc/fstab
     - /etc/crontab
