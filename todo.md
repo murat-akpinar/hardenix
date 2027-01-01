@@ -32,8 +32,8 @@ yalnız incelemede görüldü, düzeltmeden önce yeniden üretilir. Satır numa
       yerinde kalıyor, yarım çalıştırma `files_pending.txt` ile ayrılıyor.
 - [x] **Dead-man script'i çalıştırıldığı yerden çağırıyordu** (v1.29.7): geri alma `/var/lib/linuxharden/deadman/`
       altındaki root'a özel script + profil kopyasından çalışıyor; checkout silinip reboot edilse de geri alıyor.
-- [ ] **Yarıda ölen ilk apply'da açılan servisler açık kalıyor,** geri alma "başarılı" diyor (`services_enabled_after.txt`).
-      Ölen ikinci apply'da da aynısı: açtığı servis, kernel argümanı, fcontext kuralı ve `sugroup` asıl yedeğe yazılmıyor.
+- [x] **Yarıda ölen apply'da açılan servisler açık kalıyordu** (v1.29.8): ilk değişiklikten önceki hal diske yazılıyor
+      (`pending_*`); servis, kernel argümanı, fcontext kuralı ve `sugroup` kaydını `--unapply` ya da sonraki apply çıkarıyor.
 - [ ] **`create_backup()` eksik yedeği kabul ediyor:** `systemctl`/paket sorgusu başarısızken "Backup complete";
       boş servis listesiyle unapply her servisi kapatabilir. Biter: sorgu başarısızsa apply durur.
 - [ ] **Sistem hesaplarının kapatılan shell/parolası geri gelmiyor** (`no_shelllogin_for_systemaccounts` ve benzeri).

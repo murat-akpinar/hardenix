@@ -337,7 +337,12 @@ that fails it asks; `--yes`, so also the dead-man revert, goes on without the co
    hardening may have masked it). Disable only what the *remediation* enabled
    (`services_enabled_after.txt` − `services_enabled.txt`) and is still enabled, so
    a service installed after the apply is never touched; backups without the
-   after-list skip this half. Lists come from `enabled_services()`
+   after-list skip this half. The state before the first change is also on disk
+   (`pending_services.txt` and its siblings for kernel arguments, fcontext rules and
+   `sugroup`). An apply that finishes the remediation turns it into the lists above
+   and removes it; if the apply died, `--unapply` or the next apply does, so
+   whatever was added since it started counts as the apply's work, a service
+   you enabled yourself after the crash included. Lists come from `enabled_services()`
    (`list-unit-files --state=enabled`); before v1.10.1 they came from
    `list-units --state=enabled`, which is always empty — older backups restore
    no service state.
@@ -520,6 +525,7 @@ Written by `create_backup()` before any mutation; consumed by `revert_hardening(
 ├── sugroup_created         # marker, only if the apply created the group
 ├── services_enabled.txt    # enabled units (minus exclusions.services)
 ├── services_enabled_after.txt  # same, right after remediation
+├── pending_*               # only while an apply is unfinished: state before it
 ├── files_before.txt        # files and links under config_dirs
 ├── files_after.txt         # same, right after remediation and the post hook
 ├── files_pending.txt       # only while a repeated apply is unfinished: files before it

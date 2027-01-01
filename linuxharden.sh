@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.29.7"
+readonly SCRIPT_VERSION="1.29.8"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1770,6 +1770,44 @@ add_to_file_list() {
     [[ -f "$base" ]] || base="$2/files_before.txt"
     only_in "$2/files_after.txt" "$base" >> "$1/files_after.txt"
     rm -f "$1/files_pending.txt"
+}
+
+# note_before <dir> <backup_dir> — before the first change: what record_changes
+# compares against. It is on disk because the apply may die before it gets there.
+# An earlier dead run's note stays: what that run added is not recorded yet.
+note_before() {
+    local dir="$1"
+    [[ ! -f "$dir/pending_services.txt" ]] || return 0
+    rm -f "$dir/pending_kargs.txt" "$dir/pending_nosugroup"
+    if [[ "$PKG_MANAGER" == dnf || "$PKG_MANAGER" == yum ]]; then
+        kernel_args > "$dir/pending_kargs.txt" || return 1
+    fi
+    if ! sugroup_exists; then : > "$dir/pending_nosugroup" || return 1; fi
+    fcontext_rules > "$dir/pending_fcontext.txt" || return 1
+    # Last, and in one step: its presence says the note is complete.
+    cp "$2/services_enabled.txt" "$dir/pending_services.tmp" \
+        && mv "$dir/pending_services.tmp" "$dir/pending_services.txt"
+}
+
+# record_changes <dir> — what was added since the note goes on the lists --unapply
+# reads. Called when the remediation ends, or by --unapply if it never did.
+record_changes() {
+    local dir="$1" now
+    [[ -f "$dir/pending_services.txt" ]] || return 0
+    now=$(enabled_services) || return 1
+    # An empty "before" is a failed query: every service would look added.
+    if [[ -s "$dir/pending_services.txt" ]]; then
+        { cat "$dir/services_enabled_after.txt" 2>/dev/null || true
+          only_in <(printf '%s\n' "$now") "$dir/pending_services.txt"
+        } | sort -u > "$dir/services_enabled_after.tmp" \
+            && mv "$dir/services_enabled_after.tmp" "$dir/services_enabled_after.txt" || return 1
+    fi
+    if [[ -f "$dir/pending_nosugroup" ]] && sugroup_exists; then : > "$dir/sugroup_created" || return 1; fi
+    if [[ -f "$dir/pending_kargs.txt" ]]; then
+        record_kernel_args "$dir" "$(cat "$dir/pending_kargs.txt")" || return 1
+    fi
+    record_fcontext "$dir" "$(cat "$dir/pending_fcontext.txt")" || return 1
+    rm -f "$dir/pending_services.txt" "$dir/pending_kargs.txt" "$dir/pending_fcontext.txt" "$dir/pending_nosugroup"
 }
 
 # record_removed <backup_dir> [orig_dir] — the packages this apply removed, so
@@ -4351,10 +4389,10 @@ run_apply() {
         exit 1
     fi
 
-    local had_sugroup=false kargs_before="" fcontext_before
-    if sugroup_exists; then had_sugroup=true; fi
-    if [[ "$PKG_MANAGER" == dnf || "$PKG_MANAGER" == yum ]]; then kargs_before=$(kernel_args); fi
-    fcontext_before=$(fcontext_rules)
+    if ! note_before "${orig_dir:-$backup_dir}" "$backup_dir"; then
+        log_error "Could not record the state before the fixes — no fix was applied."
+        exit 1
+    fi
 
     enable_pwquality
     ensure_audit_rules
@@ -4377,24 +4415,15 @@ run_apply() {
         wait "$fix_pid" 2>/dev/null || rc=$?
         if oscap_failed "$rc"; then break; fi
     done
-    # What the remediation enabled = after − before. --unapply disables only
-    # that set (also after oscap failed), never a service installed and enabled
-    # after the apply.
+    # The backup of a repeated apply keeps its own list, for --unapply --from.
     enabled_services > "${backup_dir}/services_enabled_after.txt" || true
     record_removed "$backup_dir" "$orig_dir" || true
     backed_files > "${backup_dir}/files_after.txt" || true
-    if [[ "$had_sugroup" == false ]] && sugroup_exists; then : > "${orig_dir:-$backup_dir}/sugroup_created"; fi
-    record_kernel_args "${orig_dir:-$backup_dir}" "$kargs_before" || true
-    record_fcontext "${orig_dir:-$backup_dir}" "$fcontext_before" || true
-    # Tell the original backup what this run enabled and created as well.
-    if [[ -n "$orig_dir" ]]; then
-        local merged
-        merged=$( { cat "${orig_dir}/services_enabled_after.txt" 2>/dev/null || true
-                    only_in "${backup_dir}/services_enabled_after.txt" "${backup_dir}/services_enabled.txt"
-                  } | sort -u || true)
-        printf '%s\n' "$merged" > "${orig_dir}/services_enabled_after.txt"
-        add_to_file_list "$orig_dir" "$backup_dir"
-    fi
+    # --unapply disables only what the apply enabled, never a service installed and
+    # enabled after it. Also recorded after oscap failed.
+    record_changes "${orig_dir:-$backup_dir}" \
+        || log_warn "Could not record what the apply added — --unapply will try again."
+    if [[ -n "$orig_dir" ]]; then add_to_file_list "$orig_dir" "$backup_dir"; fi
     # System already (partly) changed: a requested dead-man switch must still
     # arm, or a remote box that just locked us out has no way back.
     if oscap_failed "$rc" && [[ -n "$DEADMAN_MIN" ]]; then arm_deadman "$DEADMAN_MIN" || true; fi
@@ -4784,6 +4813,15 @@ revert_hardening() {
     REVERT_FAILED=false
     local grub_before; grub_before=$(grub_defaults)
 
+    # Before anything is restored: a dead apply's changes are told from the state now.
+    if [[ -f "${backup_dir}/pending_services.txt" ]]; then
+        log_warn "An apply did not finish — what was added since it started is undone as its work."
+        if ! record_changes "$backup_dir"; then
+            log_error "Could not work out what that apply added — its services may stay enabled."
+            REVERT_FAILED=true
+        fi
+    fi
+
     # Restore config files to their EXACT backed-up state. Plain `tar x` only
     # overwrites/adds files, so anything the hardening *created* in a backed-up
     # directory (e.g. /etc/modprobe.d/cramfs.conf, new /etc/sysctl.d drop-ins)
@@ -5029,6 +5067,7 @@ revert_hardening() {
         if [[ -f "${backup_dir}/services_enabled_after.txt" ]]; then
             while read -r svc; do
                 [[ -z "$svc" ]] && continue
+                log_info "Disabling: $svc"
                 systemctl disable --now "$svc" 2>/dev/null || true
             done < <(only_in "${backup_dir}/services_enabled_after.txt" "${backup_dir}/services_enabled.txt" \
                      | grep -xFf "$current")

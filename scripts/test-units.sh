@@ -51,6 +51,29 @@ file_list() {
         if apply_created "$o" "/e/$f"; then printf '%s ' "$f"; fi
     done; echo .
 }
+# dead_apply <died | rerun> — an apply dies after enabling b.service and changing the
+# rest; then a second apply finishes (rerun), or not. Prints what --unapply would read.
+dead_apply() {
+    local o b; o=$(mktemp -d "$TMP_DIR/o.XXXXXX"); b=$(mktemp -d "$TMP_DIR/b.XXXXXX")
+    PKG_MANAGER=dnf SVC="a.service" KARGS="ro" FC="" GROUP=false
+    enabled_services() { printf '%s\n' $SVC; }
+    kernel_args() { printf '%s\n' $KARGS; }
+    fcontext_rules() { printf '%s' "$FC"; }
+    sugroup_exists() { [[ "$GROUP" == true ]]; }
+    enabled_services > "$o/services_enabled.txt"
+    note_before "$o" "$o"
+    SVC="a.service b.service" KARGS="ro audit=1" FC="/x system_u:object_r:a_t:s0" GROUP=true
+    if [[ "$1" == rerun ]]; then
+        enabled_services > "$b/services_enabled.txt"
+        note_before "$o" "$b"
+        SVC="a.service b.service c.timer"
+    fi
+    record_changes "$o"
+    echo "services=$(only_in "$o/services_enabled_after.txt" "$o/services_enabled.txt" | tr '\n' ' ')"
+    echo "kargs=$(cut -f1 "$o/kernel_args.txt") fc=$(cut -f1 "$o/fcontext_added.txt")"
+    [[ ! -f "$o/sugroup_created" ]] || echo sugroup
+    echo "notes=$(find "$o" -name 'pending_*' | wc -l)"
+}
 args() { parse_args "$@"; echo "mode=$MODE dry=$DRY_RUN env=$ENV_PROFILE format=$REPORT_FORMAT min=$MIN_SCORE keep=$BACKUP_KEEP/$REPORT_KEEP timeout=$OSCAP_TIMEOUT deadman=$DEADMAN_MIN from=$UNAPPLY_FROM."; }
 conf() { # <file> <mode> <level>
     parse_args "--$2" --level "$3"; CONF_FILE=$1; parse_conf
@@ -456,6 +479,11 @@ check "generated: audit rules" 0 "delete." generated "/etc/audit" /etc/audit/aud
 # --unapply deletes a file it does not hold only if an apply made it.
 check "file list: died apply"   0 "first dead second ." file_list died
 check "file list: then a full"  0 "first dead second ." file_list rerun
+
+check "died apply: services"     0 "services=b.service " dead_apply died
+check "died apply: kargs, fc"    0 "kargs=audit=1 fc=/x system_u:object_r:a_t:s0" dead_apply died
+check "died apply: sugroup"      0 $'sugroup\nnotes=0' dead_apply died
+check "died apply: then a full"  0 "services=b.service c.timer " dead_apply rerun
 
 check "dead-man: checkout gone" 0 "the profile" deadman_moved
 
