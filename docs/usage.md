@@ -142,7 +142,7 @@ separate baseline, not "level 3": use it when a contract or regulation asks for 
 It is the most invasive choice. Run `--dry-run --level stig` first and apply with `--deadman`:
 
 - **SSH keys (RHEL family):** the FIPS crypto policy makes SSH refuse ed25519 and security-key
-  (`sk-`) keys. If no admin has an RSA or ECDSA key, the rule is excluded and the run says so.
+  (`sk-`) keys. If no admin has an RSA or ECDSA key, every rule that sets it is excluded and the run says so.
 - **Programs (RHEL family):** `fapolicyd` blocks programs that did not come from a package, for
   every user but root. `usbguard` blocks USB devices plugged in later.
 - **sssd (Ubuntu):** the baseline installs and enables `sssd` without a login domain, so

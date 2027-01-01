@@ -141,8 +141,8 @@ SSG diğer dağıtımlar için STIG yayımlamıyor; orada bu seçenek başka pro
 En çok şeyi değiştiren seçenektir. Önce `--dry-run --level stig` çalıştırın, `--deadman` ile uygulayın:
 
 - **SSH anahtarları (RHEL ailesi):** FIPS kripto politikası yüzünden SSH, ed25519 ve güvenlik
-  anahtarı (`sk-`) türlerini reddeder. Hiçbir yöneticinin RSA ya da ECDSA anahtarı yoksa kural
-  hariç tutulur ve bu ekrana yazılır.
+  anahtarı (`sk-`) türlerini reddeder. Hiçbir yöneticinin RSA ya da ECDSA anahtarı yoksa politikayı
+  yazan bütün kurallar hariç tutulur ve bu ekrana yazılır.
 - **Programlar (RHEL ailesi):** `fapolicyd`, paketten gelmeyen programları root dışındaki
   kullanıcılar için engeller. `usbguard`, sonradan takılan USB aygıtlarını engeller.
 - **sssd (Ubuntu):** profil `sssd`'yi oturum alanı (domain) tanımlamadan kurup açar; siz tanımlayana

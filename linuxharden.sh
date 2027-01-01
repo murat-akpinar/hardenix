@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.28.9"
+readonly SCRIPT_VERSION="1.28.10"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1046,11 +1046,15 @@ PYEOF
 # 2026-12-31: STIG on Rocky 9 shut out the only admin of the test box mid-apply.
 # Nobody left with a key FIPS accepts and sudo: exclude the rule. Otherwise warn.
 protect_ssh_keys() {
-    local r=configure_crypto_policy
-    [[ "$EXCLUSION_RULES" != *"content_rule_${r}"* && -f "$XML_PATH" ]] || return 0
-    command -v update-crypto-policies &>/dev/null && profile_selects "$r" || return 0
-    # The Amazon Linux CIS profiles select the rule with DEFAULT. An unknown value warns.
-    [[ "$(crypto_policy_value)" != DEFAULT ]] || return 0
+    [[ -f "$XML_PATH" ]] && command -v update-crypto-policies &>/dev/null || return 0
+    local r rules=()
+    # Every selected rule whose fix sets the system policy. EL9 STIG has one that hardcodes FIPS:STIG.
+    for r in configure_crypto_policy crypto_policy_not_overridden fips_custom_stig_sub_policy; do
+        [[ "$EXCLUSION_RULES" != *"content_rule_${r}"* ]] && profile_selects "$r" || continue
+        # The Amazon Linux CIS profiles set DEFAULT. An unknown value warns.
+        [[ "$r" != fips_custom_stig_sub_policy && "$(crypto_policy_value)" == DEFAULT ]] || rules+=("$r")
+    done
+    [[ ${#rules[@]} -gt 0 ]] || return 0
 
     local u home keys affected=() lost=() keep=()
     while IFS=: read -r u _ _ _ _ home _; do
@@ -1072,8 +1076,10 @@ protect_ssh_keys() {
     if [[ ${#keep[@]} -gt 0 ]]; then
         echo -e "  Still able to log in, with sudo: ${BOLD}${keep[*]}${NC} (with the RSA or ECDSA key)"
     else
-        EXCLUSION_RULES="${EXCLUSION_RULES:+$EXCLUSION_RULES }xccdf_org.ssgproject.content_rule_${r}"
-        log_warn "No admin could log in with a key afterwards — rule excluded."
+        for r in "${rules[@]}"; do
+            EXCLUSION_RULES="${EXCLUSION_RULES:+$EXCLUSION_RULES }xccdf_org.ssgproject.content_rule_${r}"
+        done
+        log_warn "No admin could log in with a key afterwards — excluded: ${rules[*]}"
         echo -e "  To apply it: add an RSA or ECDSA key for an admin, then re-run."
     fi
 }

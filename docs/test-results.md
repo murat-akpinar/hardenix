@@ -85,6 +85,8 @@ Runs recorded before v1.28.3 did not all include every step; the sections below 
   sudo rules need a decision per site. SSG has no fix for `sysctl_kernel_modules_disabled`, and its
   fix for `pam_unix` rounds cannot run after other PAM files were edited.
 - L1 and L2 use the same profile on Leap 16.
+- **AlmaLinux 9 STIG with only an ed25519 admin key** ends at 95.3 % (v1.28.10): the three rules that set
+  the FIPS crypto policy are left out. Up to v1.28.9 one of them was still applied and SSH refused the key.
 - Scores depend on the SCAP content version (0.1.82 / 0.1.83 here) and on the image.
 
 ## Only the high-severity rules
@@ -111,6 +113,7 @@ The timer ran out without `--confirm` and the machine reverted itself on:
 | Ubuntu 24.04, Rocky Linux 9, Debian 12 | L2 |
 | AlmaLinux 8, AlmaLinux 10, Fedora 45 | L1 |
 | AlmaLinux 9 | L2, and STIG with fapolicyd running |
+| AlmaLinux 8, 9 and 10 | STIG, after a reboot; the SELinux file context rule was removed (v1.28.9) |
 | openSUSE Leap 16.0, 16.1 | L1 = L2, on a hardened and rebooted machine |
 
 ## CVE scan and fix

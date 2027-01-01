@@ -672,9 +672,10 @@ package `audit-rules`, which `audit` only recommends, and the AlmaLinux 10 cloud
 lacks it. No SSG rule installs it, so every audit rule would fail to apply.
 
 `protect_ssh_keys()` follows `protect_sudo()`, on systems with `update-crypto-policies`. If the profile
-selects `configure_crypto_policy` (STIG: the FIPS policy, which refuses ed25519 and `sk-`
-keys), it reads each `~/.ssh/authorized_keys`. No account with sudo has an RSA or ECDSA
-key: the rule is excluded. Otherwise it warns if any account has an ed25519 or `sk-` key. It does not see `AuthorizedKeysCommand`.
+selects a rule that sets a non-DEFAULT policy (STIG: FIPS, which refuses ed25519 and `sk-`
+keys), it reads each `~/.ssh/authorized_keys`. Three rules set it: `configure_crypto_policy`,
+`crypto_policy_not_overridden` (EL9, EL10) and `fips_custom_stig_sub_policy` (EL9, hardcoded
+`FIPS:STIG`). No account with sudo has an RSA or ECDSA key: all of them are excluded. Otherwise it warns if any account has an ed25519 or `sk-` key. It does not see `AuthorizedKeysCommand`.
 
 `warn_firewalld()` covers the opposite case on dnf/zypper systems: firewalld is
 off and `service_firewalld_enabled` is not excluded, so the apply may turn it on.

@@ -47,6 +47,13 @@ audit_rules() { # <installed packages> <install exit code>
     pkg_install() { return "$RC"; }
     INSTALLED=$1 RC=$2; echo "[$(ensure_audit_rules 2>&1)]"
 }
+ssh_rules() { # <rules the profile selects> <policy value> — one admin, ed25519 key only
+    XML_PATH=$PWD/linuxharden.sh HOME_=$WORK/ssh SELECTED=$1 VALUE=$2
+    mkdir -p "$HOME_/.ssh"; echo "ssh-ed25519 AAAA x" > "$HOME_/.ssh/authorized_keys"
+    command() { :; }; getent() { echo "admin:x:1000:1000::$HOME_:/bin/sh"; }
+    profile_selects() { [[ " $SELECTED " == *" $1 "* ]]; }; crypto_policy_value() { echo "$VALUE"; }
+    protect_ssh_keys >/dev/null 2>&1; echo "[${EXCLUSION_RULES//xccdf_org.ssgproject.content_rule_/}]"
+}
 fcontext() { # <local before> <local after apply> <local at unapply> [semanage exit code]
     fcontext_local() { echo "$WORK/fc"; }
     semanage() { echo "semanage $*"; return "$SEM_RC"; }; restorecon() { :; }
@@ -283,6 +290,9 @@ check "tailoring"              0 "child off: low1." tailor "${R}low1"
 check "repeated exclusion"     0 "child off: high1 low1." tailor "${R}low1 ${R}high1  ${R}low1"
 check "typo in an exclusion"   0 "1 exclusion rule(s) not found" tailor "${R}low1 ${R}lwo"
 rule='/var/log/faillock(/.*)?    system_u:object_r:faillog_t:s0\n'
+check "ed25519 admin: every FIPS policy rule excluded" 0 "[configure_crypto_policy crypto_policy_not_overridden fips_custom_stig_sub_policy]" \
+    ssh_rules "configure_crypto_policy crypto_policy_not_overridden fips_custom_stig_sub_policy" FIPS
+check "a DEFAULT policy rule stays" 0 "[]" ssh_rules "configure_crypto_policy" DEFAULT
 check "added fcontext rule is removed" 0 "semanage fcontext -d /var/log/faillock(/.*)?" \
     fcontext '' "# header\n$rule" "$rule"
 check "fcontext rule with a file type" 0 "semanage fcontext -d -f d /srv/x" \

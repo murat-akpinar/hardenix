@@ -85,6 +85,8 @@ v1.28.3 öncesindeki testlerin hepsi bütün adımları içermiyordu; aşağıda
   rounds düzeltmesi de başka PAM dosyaları elle değiştirildikten sonra çalışamıyor.
 - Leap 16'da L1 ve L2 aynı profili kullanır.
 - Puanlar SCAP içeriğinin sürümüne (burada 0.1.82 / 0.1.83) ve imaja göre değişir.
+- **Yalnız ed25519 yönetici anahtarı olan AlmaLinux 9'da STIG** %95.3'te kalır (v1.28.10): FIPS kripto
+  politikasını yazan üç kural dışarıda bırakılır. v1.28.9'a kadar biri yine uygulanıyor, SSH anahtarı reddediyordu.
 
 ## Yalnız yüksek önemdeki kurallar
 
@@ -110,6 +112,7 @@ paketleri birebir geri getirdi.
 | Ubuntu 24.04, Rocky Linux 9, Debian 12 | L2 |
 | AlmaLinux 8, AlmaLinux 10, Fedora 45 | L1 |
 | AlmaLinux 9 | L2 ve fapolicyd çalışırken STIG |
+| AlmaLinux 8, 9 ve 10 | STIG, reboot'tan sonra; SELinux dosya etiketi kuralı silindi (v1.28.9) |
 | openSUSE Leap 16.0, 16.1 | L1 = L2, sıkılaştırılmış ve yeniden başlatılmış makinede |
 
 ## CVE tarama ve düzeltme

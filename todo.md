@@ -532,6 +532,12 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       ikinci apply bir şey değiştirmedi, Leap'te yalnız SELinux `commit_num` sayacı arttı. Bulunan hata: SSG'nin faillock fix'i
       `semanage fcontext -a` yapıyor, unapply geri almıyordu (Leap'te görüldü) → `fcontext_added.txt`. Aynı kalıcı durum için
       `setsebool -P` de aranabilirdi: dört VM'de `booleans.local` farkı çıkmadı. Denenmedi: fcontext düzeltmesi RHEL ailesi ve Fedora'da.
+- [x] **EL9 STIG, ed25519 anahtarlı tek yöneticiyi SSH'ın dışında bırakıyordu** ✅ v1.28.10 (2027-01-01) — `protect_ssh_keys()`
+      yalnız `configure_crypto_policy`'yi hariç tutuyordu; `fips_custom_stig_sub_policy` politikayı yine `FIPS:STIG` yapıyordu
+      (log "kural hariç" derken). `crypto_policy_not_overridden` da eklendi (EL9, EL10). Alma 9 VM: politika `DEFAULT`, reboot sonrası
+      anahtarla giriş ve sudo çalıştı, %95.3. Bütün profillerde politika yazan kurallar Alma 8/9/10 datastream'lerinden tarandı;
+      CIS'inkiler `DEFAULT:*` yazıyor. Aynı turda v1.28.9'un fcontext düzeltmesi Alma 8/9/10 STIG'de dead-man + reboot ile
+      doğrulandı. Denenmedi: Rocky ve RHEL (aynı kod), RSA anahtarlı yöneticiyle kuralların uygulanması.
 - [ ] **Leap 16.1'de apply sonrası doğrulama taraması bir kez takıldı** (2027-01-01): `oscap` 17 dakikada 2 sn CPU, 72 iş
       parçacığı `futex`'te, D-Bus bağlantısı açık. Öldürülünce araç "only the check failed" dedi; aynı makinede yeniden tarama
       25 sn, temiz snapshot'tan ikinci tam döngüde de tekrar etmedi. Bugün sınır `--timeout` (3600 sn). Tekrar ederse `gdb` ile yığın al.
