@@ -204,6 +204,7 @@ CLAUDE.md makes English the language of everything that lands in the repo, with 
 ### 🧪 Testing
 
 - *(profiles)* Check profile and rule ids against ssg datastreams ([7f38b0f](https://github.com/murat-akpinar/hardenix/commit/7f38b0f8aef4a07c65178a6e09ed7803b56870e3))
+- Record the alma 9 stig run with an rsa admin key ([9e420ea](https://github.com/murat-akpinar/hardenix/commit/9e420ea5375a3f95d157e3941cd632d41b54085e))
 
 ### ⚙️ Miscellaneous Tasks
 
