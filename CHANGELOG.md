@@ -157,6 +157,7 @@ Compare each profile's SSG fixes with its backup list and add what was missing, 
 - *(profiles)* Leave requiretty out of debian 12 level 2 ([c2e9dc5](https://github.com/murat-akpinar/hardenix/commit/c2e9dc5cca2d1d05342577cf9baeebdc64c70804))
 - *(apply)* Never remediate rpm_verify rules and back up /usr/lib files ([7d03aa4](https://github.com/murat-akpinar/hardenix/commit/7d03aa40a6aa3b0dbc4730d2ab518e100fd6df06))
 SSG fixes those rules with dnf reinstall or rpm --restore. In the second remediation pass that reverted the sysctl and banner fixes of the first one. The scans still report the rules.
+- *(unapply)* Remove selinux file context rules the apply added ([f30f4f8](https://github.com/murat-akpinar/hardenix/commit/f30f4f8b0ef99e5d7a411e0c2124cfbe51af5074))
 
 ### 📚 Documentation
 
