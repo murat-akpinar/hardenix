@@ -54,6 +54,19 @@ ssh_rules() { # <rules the profile selects> <policy value> — one admin, ed2551
     profile_selects() { [[ " $SELECTED " == *" $1 "* ]]; }; crypto_policy_value() { echo "$VALUE"; }
     protect_ssh_keys >/dev/null 2>&1; echo "[${EXCLUSION_RULES//xccdf_org.ssgproject.content_rule_/}]"
 }
+lockout() { # <PermitRootLogin now> — run without any SSH_* variable, as under sudo
+    unset SSH_CONNECTION SSH_CLIENT SSH_TTY
+    local now=$1
+    sshd() { echo "permitrootlogin $now"; }; profile_selects() { return 0; }; getent() { :; }
+    warn_ssh_lockout 2>&1; echo done
+}
+lockout_admin() { # an admin with a key, sudo from sudoers.d, in no admin group
+    HOME_=$WORK/lockout; mkdir -p "$HOME_/.ssh"; echo "ssh-rsa AAAA x" > "$HOME_/.ssh/authorized_keys"
+    getent() { [[ $1 == passwd ]] && echo "admin:x:1000:1000::$HOME_:/bin/sh"; }
+    sshd() { echo "permitrootlogin yes"; }; profile_selects() { return 0; }; id() { echo admin; }
+    sudo() { echo "    (ALL) NOPASSWD: ALL"; }
+    warn_ssh_lockout 2>&1
+}
 aging() { # <max value> <shadow line>... — "admin" has sudo, "user" does not, D<n> = n days ago
     XML_PATH=$ROOT/linuxharden.sh VALUE=$1; shift
     local today=$(( $(date +%s) / 86400 )) l; : > "$TMP_DIR/shadow"
@@ -216,6 +229,9 @@ echo 'packages: {}' > "$WORK/no-manager.yml"
 echo 'packages: {manager: apt' > "$WORK/broken.yml"
 
 # ── parse_args ────────────────────────────────────────────────────────────────
+check "lockout warning without SSH_*" 0 "No account survives this" lockout yes
+check "sudoers.d admin survives"      0 "Still able to log in" lockout_admin
+check "root login already off"        0 "done" lockout no
 check "defaults"               0 "mode=scan dry=false env=production format=html min= keep=5/30 timeout=60 deadman= from=." args --scan
 check "dry-run implies apply"  0 "mode=apply dry=true" args --dry-run
 check "schedule wants json"    0 "mode=schedule dry=false env=production format=json" args --schedule daily

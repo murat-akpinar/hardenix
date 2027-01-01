@@ -47,7 +47,6 @@ Her bayrak, dosya ve davranış ayrıntısıyla. Kısa hâli
 ### Güvenlik
 
 > **Uzaktan apply'dan önce kontrol et (v1.28.10'da açık sorunlar):**
-> - SSH kilitlenme uyarısı `sudo` altında çıkmaz; `sudo` `SSH_CONNECTION`'ı siler.
 > - Yönetici kontrolleri LDAP/SSSD hesaplarını ve farklı `AuthorizedKeysFile` ayarını görmez.
 >
 > `--deadman` kullan ve konsol erişimini elinde tut.
@@ -64,10 +63,11 @@ Her bayrak, dosya ve davranış ayrıntısıyla. Kısa hâli
   (örn. `unattended-upgrades`) tutmadığını kontrol eder; biri bile tutmazsa sistem
   değişmeden durur.
 - **SSH lockout uyarısı** — baseline `PermitRootLogin no` yapıyor; yani SSH'tan root
-  olarak girdiğin kutuyu sıkılaştırmak, girdiğin kapıyı kapatıyor. `--apply` ve
-  `--dry-run` bunu prompt'tan önce **kuralın adıyla** söylüyor ve `sudo`/`wheel`
-  üyesi **ve** SSH anahtarı olan root dışı bir hesap kalıyor mu diye bakıyor.
-  Kalmıyorsa geriye tek yolun konsol olduğunu açıkça yazıyor.
+  olarak girdiğin kutuyu sıkılaştırmak, girdiğin kapıyı kapatıyor. root girişi hâlâ
+  açıksa `--apply` ve `--dry-run` bunu prompt'tan önce **kuralın adıyla** söylüyor
+  (konsoldan çalıştırsan da: `sudo` oturumun SSH olup olmadığını gizliyor) ve
+  `sudo` yetkisi **ve** SSH anahtarı olan root dışı bir hesap kalıyor mu diye
+  bakıyor. Kalmıyorsa geriye tek yolun konsol olduğunu açıkça yazıyor.
 - **Çalışan servis koruması** — aktif servisleri (**web, DNS, e-posta, FTP,
   proxy**, LDAP, SNMP, DHCP, TFTP, rsync, CUPS, NFS/SMB, autofs) tespit edip onları kaldıracak veya durduracak kuralları hariç tutmayı önerir; açık bir ufw güvenlik duvarı da aynı şekilde korunur
 - **Güvenlik duvarı uyarısı** — firewalld kapalıysa ve baseline onu açabilecekse

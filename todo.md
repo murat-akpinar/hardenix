@@ -19,8 +19,6 @@ yalnız incelemede görüldü, düzeltmeden önce yeniden üretilir. Satır numa
 
 ### P0 — Kilitlenme
 
-- [ ] **SSH kilitlenme uyarısı `sudo` altında çalışmıyor** (doğrulandı). `sudo` `SSH_CONNECTION`'ı siliyor,
-      `warn_ssh_lockout()` hemen dönüyor. Biter: `sudo bash linuxharden.sh --apply` uyarıyı basar.
 - [ ] **`protect_sudo` ve `protect_ssh_keys` ayrı yöneticileri "kurtuldu" sayabiliyor:** biri sudo'yu, diğeri anahtarı
       tutar, ikisi de kullanılamaz. Biter: aynı hesap hem girebiliyor hem root olabiliyor olmalı.
 - [ ] **Root'a geçiş yolu kalmayabiliyor:** `su` boş `sugroup`'a kısıtlanır, root SSH kapanır (`protect_sudo`, root

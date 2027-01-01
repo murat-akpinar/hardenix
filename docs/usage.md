@@ -47,7 +47,6 @@ Every flag, file and behaviour in detail. The short version is the
 ### Safety
 
 > **Check before a remote apply (open issues in v1.28.10):**
-> - The SSH lockout warning does not appear under `sudo`, which drops `SSH_CONNECTION`.
 > - The admin checks do not see LDAP/SSSD accounts or a non-default `AuthorizedKeysFile`.
 >
 > Use `--deadman` and keep console access.
@@ -62,10 +61,11 @@ Every flag, file and behaviour in detail. The short version is the
   the backup, that `/etc` is writable and that no other process holds the package
   manager (e.g. `unattended-upgrades`); any failure stops it with the system unchanged.
 - **SSH lockout warning** — the baseline sets `PermitRootLogin no`, so hardening a
-  box you reached as root over SSH closes the door you came in through. `--apply`
-  and `--dry-run` say so by name before the prompt, and check whether any non-root
-  account with `sudo`/`wheel` **and** an SSH key would survive it. If none would,
-  they say the console is the only way back.
+  box you reach as root over SSH closes the door you come in through. While root
+  login is still on, `--apply` and `--dry-run` say so by name before the prompt
+  (also from the console: `sudo` hides whether the session is SSH), and check
+  whether any non-root account with `sudo` rights **and** an SSH key would survive
+  it. If none would, they say the console is the only way back.
 - **Running-service protection** — detects active services (**web,
   DNS, mail, FTP, proxy**, LDAP, SNMP, DHCP, TFTP, rsync, CUPS, NFS/SMB, autofs) and
   offers to exclude the rules that would remove or disable them; an enabled ufw

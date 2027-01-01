@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.29.1"
+readonly SCRIPT_VERSION="1.29.2"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1134,45 +1134,41 @@ protect_password_age() {
 
 has_password() { [[ "$(LC_ALL=C passwd -S "$1" 2>/dev/null | awk '{print $2}')" =~ ^(P|PS)$ ]]; }
 
-# Applying a CIS baseline over SSH closes the door you came in through: the
-# baseline sets PermitRootLogin to no. Nothing here blocks that — disabling
-# direct root login is the point of the tool, not a defect — but the operator
-# has to be told by name, before the prompt, and told whether any way back in
-# survives it. Measured 2026-08-15: --apply --level 1 locked root out of both
-# test boxes; recovery needed the console.
+# Applying a CIS baseline can close the door you came in through: the baseline
+# sets PermitRootLogin to no. Nothing here blocks that — disabling direct root
+# login is the point of the tool, not a defect — but the operator has to be told
+# by name, before the prompt, and told whether any way back in survives it.
+# Measured 2026-08-15: --apply --level 1 locked root out of both test boxes;
+# recovery needed the console. No check for an SSH session: sudo drops
+# SSH_CONNECTION, and the rule turns root SSH login off wherever it runs from.
 # Prints only; the existing "Continue?" in run_apply() is the gate, so --yes
 # still goes through untouched.
 warn_ssh_lockout() {
-    [[ -n "${SSH_CONNECTION:-}${SSH_CLIENT:-}${SSH_TTY:-}" ]] || return 0
-    [[ "$EXCLUSION_RULES" != *sshd_disable_root_login* ]] || return 0
+    [[ "$EXCLUSION_RULES" != *sshd_disable_root_login* ]] && profile_selects sshd_disable_root_login || return 0
 
-    # sshd -T is the effective config; if root login is already off we did not
-    # get here as root over SSH and there is nothing to lose.
+    # sshd -T is the effective config; if root login is already off there is nothing to lose.
     local cur=""
     cur=$(sshd -T 2>/dev/null | awk '/^permitrootlogin/{print $2; exit}' || true)
     [[ -z "$cur" ]] && cur=$(awk '/^[[:space:]]*PermitRootLogin/{print $2; exit}' /etc/ssh/sshd_config 2>/dev/null || true)
     [[ "$cur" == "no" ]] && return 0
 
-    # A usable way back in = a non-root account with an admin group AND a key.
-    local admin_group="wheel"
-    getent group sudo >/dev/null 2>&1 && admin_group="sudo"
-    local admins=() u uid home
-    while IFS=: read -r u _ uid _ _ home _; do
-        [[ "$uid" =~ ^[0-9]+$ ]] || continue
-        [[ "$uid" -ge 1000 && "$uid" -lt 65534 ]] || continue
-        [[ " $(id -nG "$u" 2>/dev/null || true) " == *" $admin_group "* ]] || continue
-        [[ -s "${home}/.ssh/authorized_keys" ]] || continue
+    # A usable way back in = a non-root account with sudo AND a key. Ask sudo, not
+    # the group list: cloud images grant it in sudoers.d.
+    local admins=() u home
+    while IFS=: read -r u _ _ _ _ home _; do
+        [[ "$u" != root && -s "${home}/.ssh/authorized_keys" ]] || continue
+        grep -qE '^ +\(' <<< "$(LC_ALL=C sudo -n -l -U "$u" 2>/dev/null || true)" || continue
         admins+=("$u")
     done < <(getent passwd)
 
     echo ""
-    log_warn "This session is over SSH, and the baseline disables root SSH login."
+    log_warn "The baseline disables root SSH login."
     echo -e "  Rule ${BOLD}sshd_disable_root_login${NC} sets ${BOLD}PermitRootLogin no${NC} (currently: ${BOLD}${cur:-unset}${NC})."
-    echo -e "  ${BOLD}This login will stop working after the apply.${NC}"
+    echo -e "  ${BOLD}Logging in as root over SSH will stop working after the apply.${NC}"
     if [[ ${#admins[@]} -gt 0 ]]; then
-        echo -e "  Still able to log in: ${BOLD}${admins[*]}${NC} (${admin_group} + SSH key)"
+        echo -e "  Still able to log in: ${BOLD}${admins[*]}${NC} (sudo + SSH key)"
     else
-        log_error "No account survives this: no non-root user has both ${admin_group} and an SSH key."
+        log_error "No account survives this: no non-root user has both sudo and an SSH key."
         echo -e "  ${BOLD}The console will be the only way back into this machine.${NC}"
     fi
     if [[ -z "$DEADMAN_MIN" ]]; then
