@@ -213,6 +213,7 @@ The exit-code contract shipped in v1.2.1 — both READMEs and script-internals c
 - *(scan)* Explain why debian 12 level 1 stops at 86 % ([11ef30e](https://github.com/murat-akpinar/hardenix/commit/11ef30ebff65069e24fccd9fd922cced3672e409))
 - Link the ssg issues reported upstream ([608cf27](https://github.com/murat-akpinar/hardenix/commit/608cf278bc213dbd37f0afb146e2b17aaf150621))
 - Rewrite the backlog around one goal and state the known gaps ([f24d7c6](https://github.com/murat-akpinar/hardenix/commit/f24d7c6d40ed483922e13c61a061e02990e49632))
+- State that the dead-apply run added no fcontext rule ([44aa54d](https://github.com/murat-akpinar/hardenix/commit/44aa54dcbc557e902323872bd242609d36497d23))
 
 ### 🎨 Styling
 
