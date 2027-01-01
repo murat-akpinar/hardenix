@@ -168,6 +168,7 @@ sudo drops SSH_CONNECTION, so the warning never showed. It no longer asks whethe
 - *(apply)* Read sshd's key files and say which logins the lockout checks miss ([a0e1893](https://github.com/murat-akpinar/hardenix/commit/a0e18936c46140c30b18ea8571b88b7ecd3c137f))
 - *(unapply)* Keep later files when a repeated apply died midway ([ae7a20b](https://github.com/murat-akpinar/hardenix/commit/ae7a20b452dc2220ab4ef120ec326dc93e0b31bf))
 - *(apply)* Run the dead-man revert from a root-only copy ([1c25cac](https://github.com/murat-akpinar/hardenix/commit/1c25cacedff1a21bd4b3790bd8f42c721c7d8b48))
+- *(unapply)* Undo the services and settings of an apply that died ([30ea008](https://github.com/murat-akpinar/hardenix/commit/30ea0083b73ab946df4b76027b1801355007142e))
 
 ### 🚜 Refactor
 
