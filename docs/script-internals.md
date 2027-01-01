@@ -626,7 +626,7 @@ each apply would only dump the live ruleset to `/etc/inet-filter.rules`.
 `protect_sudo()` runs after profile validation, before the tailoring is written. If
 the profile selects `sudo_remove_nopasswd` or `sudo_require_authentication`, it asks
 `sudo -l -U` which accounts keep a full entry without `NOPASSWD`, have a password for it
-and can get in (`can_login()`: an `authorized_keys`, or their own password where `sshd -T` says
+and can get in (`can_login()`: a key in the files `sshd` reads, or their own password where `sshd -T` says
 `passwordauthentication yes` or there is no `sshd`). None, and root has no password either: the rule is excluded. Otherwise it warns.
 On openSUSE every account has `(ALL) ALL`, but with `targetpw` sudo asks for root's
 password, so there it is root's password that counts.
@@ -643,10 +643,16 @@ lacks it. No SSG rule installs it, so every audit rule would fail to apply.
 
 `protect_ssh_keys()` follows `protect_sudo()`, on systems with `update-crypto-policies`. If the profile
 selects a rule that sets a non-DEFAULT policy (STIG: FIPS, which refuses ed25519 and `sk-`
-keys), it reads each `~/.ssh/authorized_keys`. Three rules set it: `configure_crypto_policy`,
+keys), it reads each account's key files (`user_keys()`: `AuthorizedKeysFile` from
+`sshd -T -C user=…`, `.ssh/authorized_keys` without it). Three rules set it: `configure_crypto_policy`,
 `crypto_policy_not_overridden` (EL9, EL10) and `fips_custom_stig_sub_policy` (EL9, hardcoded
 `FIPS:STIG`). No account has both an RSA or ECDSA key and full sudo that survives the sudo rules still
-selected (`full_sudo()`, also used by `warn_ssh_lockout()`): all of them are excluded. Otherwise it warns if any account has an ed25519 or `sk-` key. It does not see `AuthorizedKeysCommand`.
+selected (`full_sudo()`, also used by `warn_ssh_lockout()`): all of them are excluded. Otherwise it warns if any account has an ed25519 or `sk-` key.
+
+`warn_unseen_logins()` prints next to `warn_ssh_lockout()`, before the prompt and in `--dry-run`,
+what no guard checks: accounts from a running `sssd`, `nslcd`, `winbind` or `ypbind`, keys from
+`AuthorizedKeysCommand`, certificates from `TrustedUserCAKeys`, or an `sshd -T` that fails. It looks
+at running services, not `nsswitch.conf`: Rocky lists `sss` there without using it.
 
 `protect_su()` follows. `use_pam_wheel_group_for_su` (CIS, group `var_pam_wheel_group_for_su`) and
 `use_pam_wheel_for_su` (EL STIG, `wheel`) leave `su` to one group, and `ensure_pam_wheel_group_empty`

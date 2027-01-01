@@ -79,6 +79,10 @@ Her bayrak, dosya ve davranış ayrıntısıyla. Kısa hâli
 - **su kilitlenme koruması** — CIS ve STIG baseline'ları `su`'yu tek bir gruba bırakır.
   Root'un parolası varsa ve giriş yapabilen hiçbir hesapta tam `sudo` ya da o grubun üyeliği
   kalmıyorsa su kuralı hariç tutulur; böylece root parolasıyla root olunabilir
+- **Kilitlenme kontrollerinin göremedikleri** — yerel hesaplara ve `AuthorizedKeysFile`'ın
+  gösterdiği anahtar dosyalarına bakılır. Çalışan bir dizin servisi (SSSD, nslcd, winbind, NIS),
+  `AuthorizedKeysCommand` ya da `TrustedUserCAKeys` varsa `--apply` ve `--dry-run` bunların
+  kontrol edilmediğini söyler
 - **Salt-okunur gerçekten salt-okunurdur** — tüm tarama modları ve `--dry-run`
   sisteme hiçbir şey yazmaz
 - Gözetimsiz çalıştırma için `--yes`, pipeline'ı kapıda durdurmak için `--min-score <N>`

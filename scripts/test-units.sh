@@ -76,6 +76,19 @@ two_admins() { # <protect function> — "pw" has password sudo and no key, "key"
     profile_selects() { :; }; crypto_policy_value() { echo FIPS; }
     "$1" 2>&1; echo "[${EXCLUSION_RULES//xccdf_org.ssgproject.content_rule_/}]"
 }
+moved_keys() { # <AuthorizedKeysFile> — a key in ~/.ssh and one under keys/<user>
+    local h=$WORK/moved/home; mkdir -p "$h/.ssh" "$WORK/moved/keys"; echo "ssh-rsa AAAA old" > "$h/.ssh/authorized_keys"
+    echo "ssh-rsa AAAA new" > "$WORK/moved/keys/admin"
+    local line=${1//WORK/$WORK\/moved}
+    sshd() { echo "authorizedkeysfile $line"; }
+    user_keys admin "$h"; echo .
+}
+unseen() { # <active services> <sshd -T lines> [sshd -T exit code]
+    ACTIVE=$1 LINES_=$2 RC=${3:-0}
+    systemctl() { [[ " $ACTIVE " == *" ${!#} "* ]]; }
+    command() { :; }; sshd() { echo "$LINES_"; return "$RC"; }
+    echo "[$(warn_unseen_logins 2>&1)]"
+}
 su_rules() { # <selected rules> <groups of "admin"> <its sudo -l line> [accounts with a password]
     XML_PATH=$ROOT/linuxharden.sh HOME_=$WORK/su SELECTED=$1 GROUPS_=$2 SUDO_=$3 PW=${4-root}
     mkdir -p "$HOME_/.ssh"; echo "ssh-rsa AAAA x" > "$HOME_/.ssh/authorized_keys"
@@ -377,6 +390,16 @@ check "inactivity would lock"  0 "[accounts_password_set_max_life_existing accou
 check "unreadable limit"       0 "[accounts_password_set_max_life_existing accounts_password_set_max_life_root accounts_set_post_pw_existing]" aging "" 'admin:$y$x:D10:0:99999:7:::'
 check "only another account"   0 "expire at once: user" aging 365 'user:$y$x:D579:0:99999:7:::'
 check "other account: applied" 0 "[]" aging 365 'user:$y$x:D579:0:99999:7:::'
+
+check "keys: sshd's file only"   0 $'ssh-rsa AAAA new\n\n.' moved_keys "WORK/keys/%u"
+check "keys: relative to home"   0 "AAAA old" moved_keys ".ssh/authorized_keys .ssh/authorized_keys2"
+check "keys: %h token"           0 "AAAA old" moved_keys "%h/.ssh/authorized_keys"
+check "keys: none"               0 "." moved_keys "none"
+check "unseen: nothing"          0 "[]" unseen "" "authorizedkeyscommand none"
+check "unseen: directory"        0 "Directory accounts (sssd)" unseen "sssd" ""
+check "unseen: key command"      0 "AuthorizedKeysCommand" unseen "" "authorizedkeyscommand /usr/bin/x %u"
+check "unseen: SSH certificates" 0 "TrustedUserCAKeys" unseen "" "trustedusercakeys /etc/ssh/ca.pub"
+check "unseen: sshd unreadable"  0 "sshd -T failed" unseen "" "" 255
 
 # ── CVE summaries ─────────────────────────────────────────────────────────────
 check "OVAL counts"            0 $'cve_total=3\ncve_advisories=2\ncve_critical=0\ncve_high=1\ncve_medium=1\ncve_low=0\ncve_gate=0 1 1 0 1' cve_oval "$WORK/res.xml"

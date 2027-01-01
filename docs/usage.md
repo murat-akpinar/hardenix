@@ -79,6 +79,10 @@ Every flag, file and behaviour in detail. The short version is the
 - **su lockout protection** — the CIS and STIG baselines let only one group use `su`. If
   root has a password and no account that can log in keeps full `sudo` or stays in that
   group, the su rule is excluded, so that root's password still leads to root
+- **What the lockout checks cannot see** — they read local accounts and the key files named by
+  `AuthorizedKeysFile`. With a running directory service (SSSD, nslcd, winbind, NIS),
+  `AuthorizedKeysCommand` or `TrustedUserCAKeys`, `--apply` and `--dry-run` say that those are
+  not checked
 - **Read-only means read-only** — every scan mode and `--dry-run` write nothing
   to the system
 - `--yes` for unattended runs, `--min-score <N>` to gate a pipeline

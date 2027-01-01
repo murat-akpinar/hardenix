@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.29.4"
+readonly SCRIPT_VERSION="1.29.5"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -977,10 +977,52 @@ full_sudo() {
     [[ -n "$(grep -v NOPASSWD <<< "$full" || true)" ]] && has_password "$asks"
 }
 
+# user_keys <user> <home> — what is in the files sshd reads this account's keys from.
+# A key in ~/.ssh does not count when AuthorizedKeysFile points elsewhere.
+user_keys() {
+    local f files
+    read -ra files <<< "$(sshd -T -C "user=$1,host=localhost,addr=127.0.0.1" 2>/dev/null \
+        | awk '$1=="authorizedkeysfile"{$1=""; print; exit}' || true)"
+    [[ ${#files[@]} -gt 0 ]] || files=(.ssh/authorized_keys)
+    for f in "${files[@]}"; do
+        [[ "$f" != none ]] || continue
+        f=${f//'%h'/"$2"} f=${f//'%u'/"$1"}
+        f=${f//'%U'/"$(id -u "$1" 2>/dev/null || true)"}
+        [[ "$f" == /* ]] || f="$2/$f"
+        cat -- "$f" 2>/dev/null || true
+        echo
+    done
+}
+
+# The lockout guards list local accounts (getent does not enumerate directory ones) and
+# read key files. Say so where that is not every way in.
+warn_unseen_logins() {
+    local s cfg="" unseen=()
+    for s in sssd nslcd winbind ypbind; do
+        if systemctl is-active --quiet "$s" 2>/dev/null; then unseen+=("Directory accounts ($s) and their sudo rights"); fi
+    done
+    if command -v sshd &>/dev/null; then
+        if cfg=$(sshd -T 2>/dev/null); then
+            if grep -q '^authorizedkeyscommand ' <<< "$(grep -vx 'authorizedkeyscommand none' <<< "$cfg")"; then
+                unseen+=("Keys that AuthorizedKeysCommand hands to sshd")
+            fi
+            if grep -qE '^trustedusercakeys /' <<< "$cfg"; then unseen+=("SSH certificate logins (TrustedUserCAKeys)"); fi
+        else
+            unseen+=("The sshd configuration (sshd -T failed): key paths and password logins are guesses")
+        fi
+    fi
+    [[ ${#unseen[@]} -gt 0 ]] || return 0
+
+    echo ""
+    log_warn "The lockout checks cover local accounts and their key files only. Not checked:"
+    for s in "${unseen[@]}"; do echo "  - $s"; done
+    echo -e "  Make sure an admin can still log in and use sudo afterwards, or use ${BOLD}--deadman${NC}."
+}
+
 # can_login <user> <home> [key regex] — an SSH key, or its password where sshd takes one.
 # No sshd at all: the console takes it.
 can_login() {
-    grep -qsE "${3:-.}" "$2/.ssh/authorized_keys" && return 0
+    grep -qE "${3:-.}" <<< "$(user_keys "$1" "$2")" && return 0
     has_password "$1" || return 1
     ! command -v sshd &>/dev/null || [[ "$(sshd -T 2>/dev/null | awk '/^passwordauthentication/{print $2; exit}' || true)" == yes ]]
 }
@@ -1080,10 +1122,11 @@ protect_ssh_keys() {
     local u home keys nopw=false affected=() lost=() keep=()
     if nopasswd_goes; then nopw=true; fi
     while IFS=: read -r u _ _ _ _ home _; do
-        keys="${home}/.ssh/authorized_keys"
-        [[ "$u" != root && -s "$keys" ]] || continue    # root SSH login is turned off anyway
-        if grep -qE '^[^#]*(ssh-ed25519|sk-[a-z0-9@.-]+) AAAA' "$keys"; then affected+=("$u"); fi
-        if ! grep -qE '^[^#]*(ssh-rsa|ecdsa-sha2-nistp[0-9]+) AAAA' "$keys"; then
+        [[ "$u" != root ]] || continue    # root SSH login is turned off anyway
+        keys=$(user_keys "$u" "$home")
+        [[ -n "$keys" ]] || continue
+        if grep -qE '^[^#]*(ssh-ed25519|sk-[a-z0-9@.-]+) AAAA' <<< "$keys"; then affected+=("$u"); fi
+        if ! grep -qE '^[^#]*(ssh-rsa|ecdsa-sha2-nistp[0-9]+) AAAA' <<< "$keys"; then
             lost+=("$u")
         elif full_sudo "$(LC_ALL=C COLUMNS=4096 sudo -n -l -U "$u" 2>/dev/null || true)" "$u" "$nopw"; then
             keep+=("$u")
@@ -4217,6 +4260,7 @@ run_apply() {
 
         # The preview is exactly where a lockout should be previewed.
         warn_ssh_lockout
+        warn_unseen_logins
         warn_firewalld
         echo ""
         log_info "Run without --dry-run to apply the above fixes."
@@ -4229,6 +4273,7 @@ run_apply() {
     echo -e "  ${YELLOW}${BOLD}WARNING:${NC} System configuration will be modified."
     echo -e "  Backup → ${BOLD}${BACKUP_BASE}/${NC}"
     warn_ssh_lockout
+    warn_unseen_logins
     warn_firewalld
     echo ""
     confirm "Continue?" || { log_warn "Aborted."; exit 0; }

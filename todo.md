@@ -23,7 +23,8 @@ yalnız incelemede görüldü, düzeltmeden önce yeniden üretilir. Satır numa
       ölçüt, hem girebiliyor (`can_login`) hem tam sudo'su kalıyor (`full_sudo`). SSH uyarısı da aynısını kullanıyor.
 - [x] **Root'a geçiş yolu kalmayabiliyordu** (v1.29.4): `protect_su()` — root parolalıysa, giriş yapabilen hiçbir
       hesapta tam sudo ya da su grubu üyeliği kalmıyorsa su kuralı hariç.
-- [ ] **LDAP/SSSD yöneticileri ve farklı `AuthorizedKeysFile` korumalara görünmüyor.** Biter: görülemeyen durumda uyarır.
+- [x] **LDAP/SSSD yöneticileri ve farklı `AuthorizedKeysFile` korumalara görünmüyor** (v1.29.5): anahtar artık sshd'nin
+      okuduğu dosyalardan (`user_keys`) aranıyor; dizin servisi, `AuthorizedKeysCommand`, `TrustedUserCAKeys` için uyarı.
 
 ### P1 — Geri alma ve dead-man
 
