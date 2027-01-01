@@ -515,10 +515,11 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       Denenmedi: Leap 16.0'da apply (konteynerde kurulum ve CVE taraması yapıldı), USB'li fiziksel makine.
 - [ ] **Leap 16 için SSG'ye bildirilecek hatalar:** `require_singleuser_auth` tırnak hatası, `sudoers_validate_passwd`'ın
       `/usr/etc/sudoers`'ı yok sayması, `ssh-keysign` yolu. Düzelince profildeki hariç tutmalar kalkar.
+      Bildirildi (2027-01-01): `require_singleuser_auth` https://github.com/ComplianceAsCode/content/issues/15583, `ssh-keysign` https://github.com/ComplianceAsCode/content/issues/15584.
 - [x] **Debian 12 L1 neden %86'da kalıyor?** ✅ (2027-01-01) — hardenix hatası değil. Kalan 6 fail'in 5'i ayrı disk bölümü;
       `service_ntp_enabled` yanlış fail: SSG `multi-user.target` altında `ntp.service` arıyor, etkin birim `ntpsec.service` (`ntp` takma ad).
       Skor için symlink eklenmedi. VM (Debian 12, L1): NTP `active`; unapply `systemd-timesyncd`'yi geri kurdu, açık ve senkron.
-      SSG'ye bildirilebilir (bildirilmedi).
+      Bildirildi (2027-01-01): https://github.com/ComplianceAsCode/content/issues/15585.
 - [x] **Fedora 45 ve Debian 12 L2'de kalan fail'ler** ✅ v1.28.8 (2027-01-01) — hata bizdeydi: ikinci remediation geçişinde SSG'nin
       `rpm_verify_hashes` fix'i `dnf reinstall` yapıp ilk geçişin `/usr/lib` düzeltmelerini (yama, core_pattern, banner) siliyordu.
       `rpm_verify_*` artık taranıyor, düzeltilmiyor. Aynı yerde: RHEL ailesi, Fedora ve Leap profilleri `/usr/lib/sysctl.d` ve/veya
