@@ -28,7 +28,7 @@ flowchart TB
 ## The layered security model
 
 The engine covers the first three layers of a defense-in-depth stack; the later
-layers are roadmap (see `todo.md`):
+layers are out of scope (see `todo.md`):
 
 | Layer | What | How | Status |
 |-------|------|-----|--------|
@@ -36,7 +36,7 @@ layers are roadmap (see `todo.md`):
 | 1b. Second-opinion audit | Lynis hardening index, warnings | `--scan-lynis` (also inside `--scan`) | ✅ |
 | 2. Vulnerability visibility | Known CVEs in installed packages | `--scan-cve` via vendor OVAL feed or `dnf updateinfo` | ✅ |
 | 3. Patching | Install security updates only | `--fix-cve`, daily: `--auto-updates` | ✅ |
-| 4. Runtime detection | auditd / AIDE / fail2ban modules | FAZ 7 | 🔜 |
+| 4. Runtime detection | auditd / AIDE / fail2ban modules | not planned | — |
 | 5. Drift & alerting | Scheduled scans, trend; notifications 🔜 | `--schedule` (systemd timer) + `history.jsonl` | ✅ / 🔜 |
 
 hardenix deliberately stops there: network segmentation, SIEM, backups, and
@@ -106,12 +106,15 @@ hardenix/
 ## Design principles
 
 1. **Single-file engine.** No runtime dependencies beyond bash, python3, and the
-   distro's OpenSCAP packages; python3 replaces `bzip2`/`gzip`/XML tooling so the
+   distro's OpenSCAP packages (SCAP content is downloaded from GitHub where the
+   distro ships none); python3 replaces `bzip2`/`gzip`/XML tooling so the
    script works on minimal images.
 2. **Profiles are data, not code.** Distro differences (package names, SCAP
-   datastream path, profile IDs, OVAL feed URL) live in `profiles/*.yml`; the
-   script contains no distro-specific hardening logic except the Arch fallback.
-3. **Everything reversible.** Every mutating path has a recorded, tested inverse;
+   datastream path, profile IDs, OVAL feed URL, excluded rules) live in
+   `profiles/*.yml`. The script still carries a few distro workarounds of its own
+   (PAM quality on Debian, packaged defaults on openSUSE, the CVE evaluators) and
+   the Arch fallback.
+3. **Everything reversible.** Every mutating path has a recorded inverse (open gaps: `todo.md`);
    `--unapply` restores the *exact* pre-apply state (including deleting files the
    hardening created), keeping only installed applications.
 4. **Additive evolution.** Features arrive as new flags/modes phased in

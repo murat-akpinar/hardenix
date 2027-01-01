@@ -104,12 +104,12 @@ Gerçek sanal makinelerde, level 2'de `--apply` öncesi ve sonrası uyum puanı:
 |---------|----------|-----------|
 | Ubuntu 22.04 | 64.8 | **96.8** |
 | Ubuntu 24.04 | 64.3 | **97.3** |
-| Debian 12 | 47.1 | **93.4** |
+| Debian 12 | 47.3 | **93.4** |
 | Debian 13 | 63.7 | **97.0** |
-| Rocky Linux 8 / 9 / 10 | 49.7 / 46.0 / 46.2 | **97.0 / 97.3 / 96.8** |
+| Rocky Linux 8 / 9 / 10 | 49.7 / 46.2 / 46.2 | **97.0 / 97.3 / 96.8** |
 | AlmaLinux 8 / 9 / 10 | 49.9 / 46.6 / 47.1 | **97.0 / 97.0 / 97.3** |
 | Amazon Linux 2023 | 46.8 | **95.6** |
-| Fedora 45 | 9.6 | **87.7** |
+| Fedora 45 | 9.6 | **88.8** |
 | openSUSE Leap 16.0 / 16.1 | 37.9 / 37.9 | **70.1 / 69.6** |
 
 Tam döngüde makine sıkılaştırılır, yeniden başlatılır, tekrar sıkılaştırılır, geri alınır, bir daha yeniden başlatılır ve

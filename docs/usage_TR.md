@@ -47,6 +47,14 @@ Her bayrak, dosya ve davranış ayrıntısıyla. Kısa hâli
 
 ### Güvenlik
 
+> **Uzaktan apply'dan önce kontrol et (v1.28.10'da açık sorunlar):**
+> - CIS ve STIG mevcut hesaplara parola süresi koyar. Parolası sınırdan eski olan yöneticinin hesabı anında
+>   sona erer, anahtarla bile giremez. `sudo chage -l <kullanıcı>` ile bak, önce parolayı değiştir.
+> - SSH kilitlenme uyarısı `sudo` altında çıkmaz; `sudo` `SSH_CONNECTION`'ı siler.
+> - Yönetici kontrolleri LDAP/SSSD hesaplarını ve farklı `AuthorizedKeysFile` ayarını görmez.
+>
+> `--deadman` kullan ve konsol erişimini elinde tut.
+
 - **Dead-man switch** (`--deadman <dk>` / `--confirm`) — erişiminin sürdüğünü
   onaylamazsan otomatik geri alır. SSH üzerinden sıkılaştırmayı hayatta kalınabilir
   kılan şey budur.
@@ -438,6 +446,9 @@ SSH host private key'leri ve `sudoers` içerirler.
   ayırt edemez, onları da siler. Hardening'in eklediği paketlerin dosyaları da kalır;
   hardening'in değiştirdikleri apt ve dnf kullanan sistemlerde paketteki hâline döner
   (paket indirilir). openSUSE ve Arch'ta silinir ya da sıkılaştırılmış kalır.
+- **Sonradan yaptığın değişiklikler de geri alınır.** Yedeklenen yollardaki her dosya apply öncesi içeriğine döner;
+  apply'dan sonra senin yaptığın değişiklikler dahil (`/etc/fstab`, `/etc/default`, depo dosyaları). `--unapply`
+  apply'ı izleyen günler için bir geri alma, aylar sonra sıkılaştırmayı kaldırma yolu değil.
 - Parola yaşı (min/max/warn/inactive gün) geri yüklenir; parolalara dokunulmaz.
 - Hardening'in **kaldırdığı** paketler, değiştirilmiş config dosyalarıyla birlikte yeniden kurulur.
 - Servis enable/disable durumu geri yüklenir (masked unit'ler önce unmask edilir).

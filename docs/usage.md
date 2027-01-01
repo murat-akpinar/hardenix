@@ -47,6 +47,14 @@ Every flag, file and behaviour in detail. The short version is the
 
 ### Safety
 
+> **Check before a remote apply (open issues in v1.28.10):**
+> - CIS and STIG set password aging on existing accounts. An admin whose password is older than the limit is
+>   expired at once and cannot log in even with a key. Check with `sudo chage -l <user>`, change the password first.
+> - The SSH lockout warning does not appear under `sudo`, which drops `SSH_CONNECTION`.
+> - The admin checks do not see LDAP/SSSD accounts or a non-default `AuthorizedKeysFile`.
+>
+> Use `--deadman` and keep console access.
+
 - **Dead-man switch** (`--deadman <min>` / `--confirm`) — auto-reverts unless you
   confirm you still have access. This is what makes hardening over SSH survivable.
 - **Pre-flight checks** — before `--apply` touches anything it checks disk space for
@@ -443,6 +451,9 @@ Backup directories are root-only (0700): they hold the SSH host private keys and
   kept as well. If the hardening changed them, apt and dnf systems get the packaged
   version back (this downloads the package). On openSUSE and Arch they are removed
   or stay hardened.
+- **Later edits are rolled back too.** Every file in a backed-up path returns to its pre-apply content, including
+  your own changes made after the apply (`/etc/fstab`, `/etc/default`, repository files). `--unapply` is an undo
+  for the days after an apply, not a way to remove hardening months later.
 - Password aging (min/max/warn/inactive days) is restored; passwords are not touched.
 - Packages the hardening **removed** are reinstalled, with their edited config files.
 - Service enable/disable state is restored (masked units are unmasked first).
