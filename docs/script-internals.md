@@ -625,8 +625,9 @@ each apply would only dump the live ruleset to `/etc/inet-filter.rules`.
 
 `protect_sudo()` runs after profile validation, before the tailoring is written. If
 the profile selects `sudo_remove_nopasswd` or `sudo_require_authentication`, it asks
-`sudo -l -U` which accounts keep a full entry without `NOPASSWD` and have a password.
-None, and root has no password either: the rule is excluded. Otherwise it warns.
+`sudo -l -U` which accounts keep a full entry without `NOPASSWD`, have a password for it
+and can get in (`can_login()`: an `authorized_keys`, or their own password where `sshd -T` says
+`passwordauthentication yes` or there is no `sshd`). None, and root has no password either: the rule is excluded. Otherwise it warns.
 On openSUSE every account has `(ALL) ALL`, but with `targetpw` sudo asks for root's
 password, so there it is root's password that counts.
 
@@ -644,7 +645,8 @@ lacks it. No SSG rule installs it, so every audit rule would fail to apply.
 selects a rule that sets a non-DEFAULT policy (STIG: FIPS, which refuses ed25519 and `sk-`
 keys), it reads each `~/.ssh/authorized_keys`. Three rules set it: `configure_crypto_policy`,
 `crypto_policy_not_overridden` (EL9, EL10) and `fips_custom_stig_sub_policy` (EL9, hardcoded
-`FIPS:STIG`). No account with sudo has an RSA or ECDSA key: all of them are excluded. Otherwise it warns if any account has an ed25519 or `sk-` key. It does not see `AuthorizedKeysCommand`.
+`FIPS:STIG`). No account has both an RSA or ECDSA key and full sudo that survives the sudo rules still
+selected (`full_sudo()`, also used by `warn_ssh_lockout()`): all of them are excluded. Otherwise it warns if any account has an ed25519 or `sk-` key. It does not see `AuthorizedKeysCommand`.
 
 `protect_password_age()` comes next. The CIS, STIG and ANSSI rules for existing accounts
 (`accounts_password_set_max_life_existing`, `..._max_life_root`, `accounts_set_post_pw_existing`) run `chage`

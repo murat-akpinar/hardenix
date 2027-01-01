@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.29.2"
+readonly SCRIPT_VERSION="1.29.3"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -37,6 +37,7 @@ ASSUME_YES=false        # --yes / --non-interactive: skip confirmation prompts
 MIN_SCORE=""            # --min-score N: exit non-zero if scan score < N
 FAIL_ON=""              # --fail-on SEV: exit 2 if a pending CVE is at least this severe
 DEADMAN_MIN=""          # --deadman N: auto-revert N min after apply unless --confirm
+FIPS_KEYS_ONLY=false    # set by protect_ssh_keys() when the FIPS policy is going to run
 BACKUP_KEEP=5           # --keep N: backups to retain after an apply; 0 = keep all
 REPORT_KEEP=30          # --keep N also sets this: runs kept per report kind
 OSCAP_TIMEOUT=60        # --timeout N: minutes per oscap run before it is killed; 0 = none
@@ -965,6 +966,34 @@ seed_packaged_defaults() {
     done
 }
 
+# full_sudo <"sudo -l -U" output> <user> <true: NOPASSWD entries will be gone> — can the
+# account still become root through sudo? A restricted entry does not count.
+full_sudo() {
+    local full asks=$2
+    full=$(grep -E '^ +\((ALL|root)[ :)].* ALL$' <<< "$1" || true)
+    if [[ "$3" != true ]] && grep -q NOPASSWD <<< "$full"; then return 0; fi
+    # openSUSE: every account has "(ALL) ALL", but sudo asks for root's password.
+    if grep -qE '(^|[ ,])(targetpw|rootpw|runaspw)(,|$)' <<< "$1"; then asks=root; fi
+    [[ -n "$(grep -v NOPASSWD <<< "$full" || true)" ]] && has_password "$asks"
+}
+
+# can_login <user> <home> [key regex] — an SSH key, or its password where sshd takes one.
+# No sshd at all: the console takes it.
+can_login() {
+    grep -qsE "${3:-.}" "$2/.ssh/authorized_keys" && return 0
+    has_password "$1" || return 1
+    ! command -v sshd &>/dev/null || [[ "$(sshd -T 2>/dev/null | awk '/^passwordauthentication/{print $2; exit}' || true)" == yes ]]
+}
+
+# True while a rule that removes NOPASSWD sudo entries is still going to run.
+nopasswd_goes() {
+    local r
+    for r in sudo_remove_nopasswd sudo_require_authentication; do
+        [[ "$EXCLUSION_RULES" != *"content_rule_${r}"* ]] && profile_selects "$r" && return 0
+    done
+    return 1
+}
+
 # The strict baselines comment out every sudoers entry with NOPASSWD, the whole
 # entry and not just the tag. An account with no other entry loses sudo even if it
 # has a password; on a cloud image that is everyone, and then neither --confirm nor
@@ -978,19 +1007,14 @@ protect_sudo() {
     [[ ${#active[@]} -gt 0 && -f "$XML_PATH" ]] || return 0
     command -v sudo &>/dev/null && profile_selects "${active[@]}" || return 0
 
-    local u list entries full asks lost=() keep=()
-    while IFS=: read -r u _; do
+    local u home list entries lost=() keep=()
+    while IFS=: read -r u _ _ _ _ home _; do
         [[ "$u" != root ]] || continue
         list=$(LC_ALL=C COLUMNS=4096 sudo -n -l -U "$u" 2>/dev/null || true)
         entries=$(grep -E '^ +\(' <<< "$list" || true)
         [[ -n "$entries" ]] || continue
-        # A full entry without NOPASSWD, and a password to use it with.
-        full=$(grep -v NOPASSWD <<< "$entries" | grep -E '^ +\((ALL|root)[ :)].* ALL$' || true)
-        # openSUSE: every account has "(ALL) ALL", but sudo asks for root's password.
-        asks=$u
-        if grep -qE '(^|[ ,])(targetpw|rootpw|runaspw)(,|$)' <<< "$list"; then asks=root; fi
-        if [[ -n "$full" ]] && has_password "$asks"; then
-            keep+=("$u")
+        if full_sudo "$list" "$u" true; then
+            if can_login "$u" "$home"; then keep+=("$u"); fi
         elif grep -q NOPASSWD <<< "$entries"; then
             lost+=("$u")
         fi
@@ -1006,7 +1030,7 @@ protect_sudo() {
     if [[ ${#keep[@]} -gt 0 ]]; then
         echo -e "  Keeps sudo, but has to type a password: ${BOLD}${keep[*]}${NC}"
     elif has_password root; then
-        log_error "No account keeps full sudo access. Root can only log in with its password."
+        log_error "No account that can log in keeps full sudo access. Root can only log in with its password."
     else
         for r in "${active[@]}"; do
             EXCLUSION_RULES="${EXCLUSION_RULES:+$EXCLUSION_RULES }xccdf_org.ssgproject.content_rule_${r}"
@@ -1053,14 +1077,15 @@ protect_ssh_keys() {
     done
     [[ ${#rules[@]} -gt 0 ]] || return 0
 
-    local u home keys affected=() lost=() keep=()
+    local u home keys nopw=false affected=() lost=() keep=()
+    if nopasswd_goes; then nopw=true; fi
     while IFS=: read -r u _ _ _ _ home _; do
         keys="${home}/.ssh/authorized_keys"
         [[ "$u" != root && -s "$keys" ]] || continue    # root SSH login is turned off anyway
         if grep -qE '^[^#]*(ssh-ed25519|sk-[a-z0-9@.-]+) AAAA' "$keys"; then affected+=("$u"); fi
         if ! grep -qE '^[^#]*(ssh-rsa|ecdsa-sha2-nistp[0-9]+) AAAA' "$keys"; then
             lost+=("$u")
-        elif grep -qE '^ +\(' <<< "$(LC_ALL=C sudo -n -l -U "$u" 2>/dev/null || true)"; then
+        elif full_sudo "$(LC_ALL=C COLUMNS=4096 sudo -n -l -U "$u" 2>/dev/null || true)" "$u" "$nopw"; then
             keep+=("$u")
         fi
     done < <(getent passwd)
@@ -1072,6 +1097,7 @@ protect_ssh_keys() {
     if [[ ${#lost[@]} -gt 0 ]]; then echo -e "  Has no other SSH key: ${BOLD}${lost[*]}${NC}"; fi
     if [[ ${#keep[@]} -gt 0 ]]; then
         echo -e "  Still able to log in, with sudo: ${BOLD}${keep[*]}${NC} (with the RSA or ECDSA key)"
+        FIPS_KEYS_ONLY=true
     else
         for r in "${rules[@]}"; do
             EXCLUSION_RULES="${EXCLUSION_RULES:+$EXCLUSION_RULES }xccdf_org.ssgproject.content_rule_${r}"
@@ -1152,12 +1178,14 @@ warn_ssh_lockout() {
     [[ -z "$cur" ]] && cur=$(awk '/^[[:space:]]*PermitRootLogin/{print $2; exit}' /etc/ssh/sshd_config 2>/dev/null || true)
     [[ "$cur" == "no" ]] && return 0
 
-    # A usable way back in = a non-root account with sudo AND a key. Ask sudo, not
+    # A usable way back in = a non-root account with sudo AND a login. Ask sudo, not
     # the group list: cloud images grant it in sudoers.d.
-    local admins=() u home
+    local admins=() u home nopw=false key='.'
+    if nopasswd_goes; then nopw=true; fi
+    if [[ "$FIPS_KEYS_ONLY" == true ]]; then key='^[^#]*(ssh-rsa|ecdsa-sha2-nistp[0-9]+) AAAA'; fi
     while IFS=: read -r u _ _ _ _ home _; do
-        [[ "$u" != root && -s "${home}/.ssh/authorized_keys" ]] || continue
-        grep -qE '^ +\(' <<< "$(LC_ALL=C sudo -n -l -U "$u" 2>/dev/null || true)" || continue
+        [[ "$u" != root ]] && can_login "$u" "$home" "$key" || continue
+        full_sudo "$(LC_ALL=C COLUMNS=4096 sudo -n -l -U "$u" 2>/dev/null || true)" "$u" "$nopw" || continue
         admins+=("$u")
     done < <(getent passwd)
 
@@ -1166,9 +1194,9 @@ warn_ssh_lockout() {
     echo -e "  Rule ${BOLD}sshd_disable_root_login${NC} sets ${BOLD}PermitRootLogin no${NC} (currently: ${BOLD}${cur:-unset}${NC})."
     echo -e "  ${BOLD}Logging in as root over SSH will stop working after the apply.${NC}"
     if [[ ${#admins[@]} -gt 0 ]]; then
-        echo -e "  Still able to log in: ${BOLD}${admins[*]}${NC} (sudo + SSH key)"
+        echo -e "  Still able to log in: ${BOLD}${admins[*]}${NC} (sudo, and an SSH key or password login)"
     else
-        log_error "No account survives this: no non-root user has both sudo and an SSH key."
+        log_error "No account survives this: no non-root user has both full sudo and a way to log in over SSH."
         echo -e "  ${BOLD}The console will be the only way back into this machine.${NC}"
     fi
     if [[ -z "$DEADMAN_MIN" ]]; then

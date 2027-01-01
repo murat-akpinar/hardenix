@@ -64,8 +64,8 @@ Every flag, file and behaviour in detail. The short version is the
   box you reach as root over SSH closes the door you come in through. While root
   login is still on, `--apply` and `--dry-run` say so by name before the prompt
   (also from the console: `sudo` hides whether the session is SSH), and check
-  whether any non-root account with `sudo` rights **and** an SSH key would survive
-  it. If none would, they say the console is the only way back.
+  whether any non-root account would keep full `sudo` **and** can log in (SSH key, or
+  password where `sshd` accepts one). If none would, they say the console is the only way back.
 - **Running-service protection** — detects active services (**web,
   DNS, mail, FTP, proxy**, LDAP, SNMP, DHCP, TFTP, rsync, CUPS, NFS/SMB, autofs) and
   offers to exclude the rules that would remove or disable them; an enabled ufw
@@ -73,7 +73,8 @@ Every flag, file and behaviour in detail. The short version is the
 - **Firewall warning** — if firewalld is off and the baseline may turn it on,
   `--apply` and `--dry-run` list the listening ports that would become unreachable
 - **sudo lockout protection** — level 2 comments out every `NOPASSWD` sudoers entry.
-  If nobody could become root afterwards (typical on cloud images), the rule is
+  If no account that can log in (SSH key, or password where `sshd` accepts one) would
+  keep full `sudo` and root has no password (typical on cloud images), the rule is
   excluded; otherwise `--apply` and `--dry-run` name the accounts that are affected
 - **Read-only means read-only** — every scan mode and `--dry-run` write nothing
   to the system

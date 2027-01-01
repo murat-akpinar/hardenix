@@ -66,15 +66,16 @@ Her bayrak, dosya ve davranış ayrıntısıyla. Kısa hâli
   olarak girdiğin kutuyu sıkılaştırmak, girdiğin kapıyı kapatıyor. root girişi hâlâ
   açıksa `--apply` ve `--dry-run` bunu prompt'tan önce **kuralın adıyla** söylüyor
   (konsoldan çalıştırsan da: `sudo` oturumun SSH olup olmadığını gizliyor) ve
-  `sudo` yetkisi **ve** SSH anahtarı olan root dışı bir hesap kalıyor mu diye
-  bakıyor. Kalmıyorsa geriye tek yolun konsol olduğunu açıkça yazıyor.
+  tam `sudo` yetkisi kalacak **ve** giriş yapabilen (SSH anahtarı ya da `sshd` kabul ediyorsa
+  parola) root dışı bir hesap var mı diye bakıyor. Kalmıyorsa geriye tek yolun konsol olduğunu açıkça yazıyor.
 - **Çalışan servis koruması** — aktif servisleri (**web, DNS, e-posta, FTP,
   proxy**, LDAP, SNMP, DHCP, TFTP, rsync, CUPS, NFS/SMB, autofs) tespit edip onları kaldıracak veya durduracak kuralları hariç tutmayı önerir; açık bir ufw güvenlik duvarı da aynı şekilde korunur
 - **Güvenlik duvarı uyarısı** — firewalld kapalıysa ve baseline onu açabilecekse
   `--apply` ve `--dry-run`, erişilemez hale gelecek dinleyen portları listeler
 - **sudo kilitlenme koruması** — seviye 2, `NOPASSWD` içeren her sudoers satırını yoruma
-  alır. Sonrasında root olabilecek kimse kalmıyorsa (bulut imajlarında olağan) kural hariç
-  tutulur; kalıyorsa `--apply` ve `--dry-run` etkilenen hesapları adıyla yazar
+  alır. Giriş yapabilen (SSH anahtarı ya da `sshd` kabul ediyorsa parola) hiçbir hesapta tam
+  `sudo` kalmıyorsa ve root'un parolası yoksa (bulut imajlarında olağan) kural hariç
+  tutulur; aksi hâlde `--apply` ve `--dry-run` etkilenen hesapları adıyla yazar
 - **Salt-okunur gerçekten salt-okunurdur** — tüm tarama modları ve `--dry-run`
   sisteme hiçbir şey yazmaz
 - Gözetimsiz çalıştırma için `--yes`, pipeline'ı kapıda durdurmak için `--min-score <N>`

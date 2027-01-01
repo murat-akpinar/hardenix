@@ -64,7 +64,20 @@ lockout_admin() { # an admin with a key, sudo from sudoers.d, in no admin group
     HOME_=$WORK/lockout; mkdir -p "$HOME_/.ssh"; echo "ssh-rsa AAAA x" > "$HOME_/.ssh/authorized_keys"
     getent() { [[ $1 == passwd ]] && echo "admin:x:1000:1000::$HOME_:/bin/sh"; }
     sshd() { echo "permitrootlogin yes"; }; profile_selects() { return 0; }; id() { echo admin; }
-    sudo() { echo "    (ALL) NOPASSWD: ALL"; }
+    sudo() { echo "    (ALL) ALL"; }; has_password() { :; }
+    warn_ssh_lockout 2>&1
+}
+two_admins() { # <protect function> — "pw" has password sudo and no key, "key" has an RSA key and NOPASSWD sudo
+    XML_PATH=$ROOT/linuxharden.sh HOME_=$WORK/two; mkdir -p "$HOME_/key/.ssh"; echo "ssh-rsa AAAA x" > "$HOME_/key/.ssh/authorized_keys"
+    mkdir -p "$HOME_/ed/.ssh"; echo "ssh-ed25519 AAAA x" > "$HOME_/ed/.ssh/authorized_keys"
+    getent() { printf '%s:x:1000:1000::%s:/bin/sh\n' pw "$HOME_/pw" key "$HOME_/key" ed "$HOME_/ed"; }
+    sudo() { case ${!#} in pw) echo "    (ALL : ALL) ALL" ;; key) echo "    (ALL) NOPASSWD: ALL" ;; esac; }
+    command() { :; }; sshd() { echo "passwordauthentication no"; }; has_password() { [[ $1 == pw ]]; }
+    profile_selects() { :; }; crypto_policy_value() { echo FIPS; }
+    "$1" 2>&1; echo "[${EXCLUSION_RULES//xccdf_org.ssgproject.content_rule_/}]"
+}
+password_admin() { # password sudo, no key, sshd takes passwords
+    two_admins true >/dev/null; sshd() { printf 'permitrootlogin yes\npasswordauthentication yes\n'; }
     warn_ssh_lockout 2>&1
 }
 aging() { # <max value> <shadow line>... — "admin" has sudo, "user" does not, D<n> = n days ago
@@ -232,6 +245,9 @@ echo 'packages: {manager: apt' > "$WORK/broken.yml"
 check "lockout warning without SSH_*" 0 "No account survives this" lockout yes
 check "sudoers.d admin survives"      0 "Still able to log in" lockout_admin
 check "root login already off"        0 "done" lockout no
+check "sudo without a way in"          0 "[sudo_remove_nopasswd sudo_require_authentication]" two_admins protect_sudo
+check "password login counts as a way in" 0 "Still able to log in" password_admin
+check "key without surviving sudo"     0 "fips_custom_stig_sub_policy]" two_admins protect_ssh_keys
 check "defaults"               0 "mode=scan dry=false env=production format=html min= keep=5/30 timeout=60 deadman= from=." args --scan
 check "dry-run implies apply"  0 "mode=apply dry=true" args --dry-run
 check "schedule wants json"    0 "mode=schedule dry=false env=production format=json" args --schedule daily

@@ -19,8 +19,8 @@ yalnız incelemede görüldü, düzeltmeden önce yeniden üretilir. Satır numa
 
 ### P0 — Kilitlenme
 
-- [ ] **`protect_sudo` ve `protect_ssh_keys` ayrı yöneticileri "kurtuldu" sayabiliyor:** biri sudo'yu, diğeri anahtarı
-      tutar, ikisi de kullanılamaz. Biter: aynı hesap hem girebiliyor hem root olabiliyor olmalı.
+- [x] **`protect_sudo` ve `protect_ssh_keys` ayrı yöneticileri "kurtuldu" sayabiliyordu** (v1.29.3): hesap başına tek
+      ölçüt, hem girebiliyor (`can_login`) hem tam sudo'su kalıyor (`full_sudo`). SSH uyarısı da aynısını kullanıyor.
 - [ ] **Root'a geçiş yolu kalmayabiliyor:** `su` boş `sugroup`'a kısıtlanır, root SSH kapanır (`protect_sudo`, root
       parolalı ya da sudo'suz makine). Biter: böyle makinede kural hariç.
 - [ ] **LDAP/SSSD yöneticileri ve farklı `AuthorizedKeysFile` korumalara görünmüyor.** Biter: görülemeyen durumda uyarır.
