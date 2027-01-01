@@ -167,6 +167,7 @@ sudo drops SSH_CONNECTION, so the warning never showed. It no longer asks whethe
 - *(apply)* Keep su open when it is the only way to root ([77bb3e4](https://github.com/murat-akpinar/hardenix/commit/77bb3e4f3e79a1ab466d5448c9d60c7f104f1186))
 - *(apply)* Read sshd's key files and say which logins the lockout checks miss ([a0e1893](https://github.com/murat-akpinar/hardenix/commit/a0e18936c46140c30b18ea8571b88b7ecd3c137f))
 - *(unapply)* Keep later files when a repeated apply died midway ([ae7a20b](https://github.com/murat-akpinar/hardenix/commit/ae7a20b452dc2220ab4ef120ec326dc93e0b31bf))
+- *(apply)* Run the dead-man revert from a root-only copy ([1c25cac](https://github.com/murat-akpinar/hardenix/commit/1c25cacedff1a21bd4b3790bd8f42c721c7d8b48))
 
 ### 🚜 Refactor
 
