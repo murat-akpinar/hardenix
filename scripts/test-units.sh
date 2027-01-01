@@ -93,6 +93,17 @@ two_admins() { # <protect function> — "pw" has password sudo and no key, "key"
     profile_selects() { :; }; crypto_policy_value() { echo FIPS; }
     "$1" 2>&1; echo "[${EXCLUSION_RULES//xccdf_org.ssgproject.content_rule_/}]"
 }
+deadman_moved() { # arm, delete the checkout, load what the unit would run
+    local d=$TMP_DIR/dm; mkdir -p "$d/src" "$d/base" "$d/units"; echo "the profile" > "$d/src/my.yml"
+    sed -e "s|^readonly BACKUP_BASE=.*|readonly BACKUP_BASE=$d/base|" \
+        -e "s|^readonly DEADMAN_DIR=.*|readonly DEADMAN_DIR=$d/units|" "$WORK/lib.sh" > "$d/src/linuxharden.sh"
+    bash -c 'source "$1/src/linuxharden.sh"; trap - EXIT; systemctl() { :; }
+        DISTRO_ID=x DISTRO_VERSION=1 CONF_FILE=$1/src/my.yml; arm_deadman 15' _ "$d" >/dev/null 2>&1
+    rm -rf "$d/src"
+    local run; run=$(sed -n 's|^ExecStart=/bin/bash "\([^"]*\)" --unapply --yes$|\1|p' "$d/units/hardenix-deadman.service")
+    bash -c 'source "$1"; trap - EXIT; DISTRO_ID=x DISTRO_VERSION=1 DISTRO_VERSION_MAJOR=1
+        resolve_profile >/dev/null; cat "$CONF_FILE"' _ "$run"
+}
 moved_keys() { # <AuthorizedKeysFile> — a key in ~/.ssh and one under keys/<user>
     local h=$WORK/moved/home; mkdir -p "$h/.ssh" "$WORK/moved/keys"; echo "ssh-rsa AAAA old" > "$h/.ssh/authorized_keys"
     echo "ssh-rsa AAAA new" > "$WORK/moved/keys/admin"
@@ -445,6 +456,8 @@ check "generated: audit rules" 0 "delete." generated "/etc/audit" /etc/audit/aud
 # --unapply deletes a file it does not hold only if an apply made it.
 check "file list: died apply"   0 "first dead second ." file_list died
 check "file list: then a full"  0 "first dead second ." file_list rerun
+
+check "dead-man: checkout gone" 0 "the profile" deadman_moved
 
 echo "${passed} passed, ${failed} failed"
 [[ $failed -eq 0 ]]

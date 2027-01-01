@@ -233,13 +233,13 @@ exiting inside a redirected command leaves bash's saved copy of the relay open.
 ### Dead-man switch (`arm_deadman()` / `run_confirm()`)
 
 `hardenix-deadman.{service,timer}` in `/etc/systemd/system`, excluded from backups.
-With `--conf`, the profile is copied to `/var/lib/linuxharden/deadman.yml` (0600)
-and the revert uses that copy; `cancel_deadman()` removes it.
+The revert runs root-only copies (0600) in `/var/lib/linuxharden/deadman/`: the
+script, and the profile of this run (`--conf` or not) as `profiles/<id>-<version>.yml`.
+The checkout may be moved or deleted after `--apply`; `cancel_deadman()` removes the copies.
 Armed after the backup and **before** remediation (no timer, no apply); the countdown
 restarts when the apply ends. The deadline is absolute (`OnCalendar` + `Persistent`,
 because `daemon-reload` restarts `OnActiveSec`, which only covers a clock set back).
-Unit files survive a reboot; a deadline missed while down reverts at boot. The script
-must stay at the path it was run from.
+Unit files survive a reboot; a deadline missed while down reverts at boot.
 `RefuseManualStop=yes` keeps `needrestart` from killing a running revert.
 
 `--apply`, `--unapply`, `--uninstall` and `--confirm` share a `flock` on

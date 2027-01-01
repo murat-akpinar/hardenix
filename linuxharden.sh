@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.29.6"
+readonly SCRIPT_VERSION="1.29.7"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -64,6 +64,7 @@ readonly DEADMAN_DIR="/etc/systemd/system"
 readonly DEADMAN_STAMP="/var/lib/systemd/timers/stamp-hardenix-deadman.timer"
 readonly SCAN_UNIT="hardenix-scan"               # --schedule; lives in DEADMAN_DIR too
 readonly SCAN_DIR="${BACKUP_BASE}/scheduled"     # root-only script + profile it runs
+readonly DEADMAN_COPY="${BACKUP_BASE}/deadman"    # the same for the dead-man revert
 readonly SCAN_STAMP="/var/lib/systemd/timers/stamp-hardenix-scan.timer"
 readonly UPDATE_UNIT="hardenix-updates"          # --auto-updates on dnf/zypper; lives in DEADMAN_DIR too
 readonly UPDATE_APT_CONF="/etc/apt/apt.conf.d/hardenix-updates"   # letters sort last, so it wins
@@ -4486,18 +4487,16 @@ arm_before_changes() {
 # back. RefuseManualStop keeps needrestart from killing a running revert.
 arm_deadman() {
     local mins="$1"
-    local script; script="$(readlink -f "$0")"
-    script="${script//%/%%}"
     local unit="${DEADMAN_DIR}/${DEADMAN_UNIT}"
     local deadline; deadline=$(date -u -d "+${mins} min" '+%F %T UTC') || return 1
 
-    # The revert must use the same profile. A root-only copy: the original may be
-    # gone by then, or writable by someone who wants a root hook run.
-    local conf_arg="" conf_copy="${BACKUP_BASE}/deadman.yml"
-    if [[ -n "$LOCAL_CONF" ]]; then
-        (umask 077; cat "$CONF_FILE" > "$conf_copy") || return 1
-        conf_arg=" --conf \"${conf_copy}\""
-    fi
+    # The revert runs root-only copies: the checkout may be gone by then (/tmp and
+    # a reboot), or writable by someone who wants code run as root. The profile
+    # goes where the copy looks for it.
+    install -d -m 700 "$DEADMAN_COPY" "${DEADMAN_COPY}/profiles" \
+        && install -m 600 "${BASH_SOURCE[0]}" "${DEADMAN_COPY}/linuxharden.sh" \
+        && install -m 600 "$CONF_FILE" "${DEADMAN_COPY}/profiles/${DISTRO_ID}-${DISTRO_VERSION}.yml" \
+        || return 1
 
     # A revert that fired meanwhile is waiting for our lock: drop it.
     systemctl kill "${DEADMAN_UNIT}.service" 2>/dev/null || true
@@ -4505,7 +4504,7 @@ arm_deadman() {
     # Every step is checked: callers test this function, which turns set -e off.
     if printf '%s\n' '[Unit]' 'Description=hardenix dead-man revert' 'RefuseManualStop=yes' \
             '' '[Service]' 'Type=oneshot' 'Environment=HARDENIX_DEADMAN=1' \
-            "ExecStart=/bin/bash \"${script}\" --unapply --yes${conf_arg}" > "${unit}.service" \
+            "ExecStart=/bin/bash \"${DEADMAN_COPY}/linuxharden.sh\" --unapply --yes" > "${unit}.service" \
         && printf '%s\n' '[Unit]' 'Description=hardenix dead-man countdown' \
             '' '[Timer]' "OnCalendar=${deadline}" "OnActiveSec=${mins}min" \
             'Persistent=true' 'AccuracySec=1s' \
@@ -4536,7 +4535,8 @@ cancel_deadman() {
         systemctl kill "${DEADMAN_UNIT}.service" 2>/dev/null || true
     fi
     rm -f "${DEADMAN_DIR}/${DEADMAN_UNIT}.service" "${DEADMAN_DIR}/${DEADMAN_UNIT}.timer" \
-        "$DEADMAN_STAMP" "${BACKUP_BASE}/deadman.yml"
+        "$DEADMAN_STAMP"
+    rm -rf "$DEADMAN_COPY"
     systemctl daemon-reload 2>/dev/null || true
     systemctl reset-failed "${DEADMAN_UNIT}.service" 2>/dev/null || true
 }

@@ -112,6 +112,7 @@ The timer ran out without `--confirm` and the machine reverted itself on:
 | AlmaLinux 9 | L2, and STIG with fapolicyd running |
 | AlmaLinux 8, 9 and 10 | STIG, after a reboot; the SELinux file context rule was removed (v1.28.9) |
 | openSUSE Leap 16.0, 16.1 | L1 = L2, on a hardened and rebooted machine |
+| Ubuntu 24.04, Rocky Linux 9 | L1, checkout deleted (Ubuntu: run from `/tmp`), then a reboot (v1.29.7) |
 
 ## CVE scan and fix
 

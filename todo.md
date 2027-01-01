@@ -30,8 +30,8 @@ yalnız incelemede görüldü, düzeltmeden önce yeniden üretilir. Satır numa
 
 - [x] **Yarıda ölen ikinci apply'dan sonra `--unapply` sonradan eklenen dosyaları silebiliyordu** (v1.29.6): liste
       yerinde kalıyor, yarım çalıştırma `files_pending.txt` ile ayrılıyor.
-- [ ] **Dead-man script'i çalıştırıldığı yerden çağırıyor** (doğrulandı). `/tmp` + reboot ya da taşınan dizin = geri alma yok.
-      Biter: `arm_deadman()` `--schedule` gibi root'a özel kopya kullanır; reboot'lu VM testi.
+- [x] **Dead-man script'i çalıştırıldığı yerden çağırıyordu** (v1.29.7): geri alma `/var/lib/linuxharden/deadman/`
+      altındaki root'a özel script + profil kopyasından çalışıyor; checkout silinip reboot edilse de geri alıyor.
 - [ ] **Yarıda ölen ilk apply'da açılan servisler açık kalıyor,** geri alma "başarılı" diyor (`services_enabled_after.txt`).
       Ölen ikinci apply'da da aynısı: açtığı servis, kernel argümanı, fcontext kuralı ve `sugroup` asıl yedeğe yazılmıyor.
 - [ ] **`create_backup()` eksik yedeği kabul ediyor:** `systemctl`/paket sorgusu başarısızken "Backup complete";
