@@ -54,6 +54,15 @@ ssh_rules() { # <rules the profile selects> <policy value> — one admin, ed2551
     profile_selects() { [[ " $SELECTED " == *" $1 "* ]]; }; crypto_policy_value() { echo "$VALUE"; }
     protect_ssh_keys >/dev/null 2>&1; echo "[${EXCLUSION_RULES//xccdf_org.ssgproject.content_rule_/}]"
 }
+aging() { # <max value> <shadow line>... — "admin" has sudo, "user" does not, D<n> = n days ago
+    XML_PATH=$ROOT/linuxharden.sh VALUE=$1; shift
+    local today=$(( $(date +%s) / 86400 )) l; : > "$TMP_DIR/shadow"
+    for l in "$@"; do [[ $l =~ D([0-9]+) ]] && l=${l/D${BASH_REMATCH[1]}/$((today - BASH_REMATCH[1]))}; echo "$l" >> "$TMP_DIR/shadow"; done
+    getent() { cat "$TMP_DIR/shadow"; }; profile_value() { [[ $1 == var_accounts_* ]] && echo "$VALUE" || echo 45; }
+    sudo() { if [[ ${!#} == admin ]]; then echo "    (ALL : ALL) ALL"; fi; }
+    profile_selects() { :; }
+    protect_password_age; echo "[${EXCLUSION_RULES//xccdf_org.ssgproject.content_rule_/}]"
+}
 fcontext() { # <local before> <local after apply> <local at unapply> [semanage exit code]
     fcontext_local() { echo "$WORK/fc"; }
     semanage() { echo "semanage $*"; return "$SEM_RC"; }; restorecon() { :; }
@@ -306,6 +315,18 @@ check "only high + exclusion"  0 "child off: high1 low1 odd1." tailor "${R}high1
 check "no rule left"           1 'no rule of severity "critical"' tailor "" critical
 
 check "account file modes"     0 $'1\npasswd=644 shadow=640 target=600' account
+
+# ── Password aging ────────────────────────────────────────────────────────────
+check "old admin password"     0 "[accounts_password_set_max_life_existing accounts_password_set_max_life_root accounts_set_post_pw_existing]" aging 365 'admin:$y$x:D579:0:99999:7:::'
+check "old root password"      0 "[accounts_password_set_max_life_existing accounts_password_set_max_life_root accounts_set_post_pw_existing]" aging 365 'root:$y$x:D579:0:99999:7:::'
+check "expires within a week"  0 "[accounts_password_set_max_life_existing accounts_password_set_max_life_root accounts_set_post_pw_existing]" aging 365 'admin:$y$x:D360:0:99999:7:::'
+check "fresh admin password"   0 "[]" aging 365 'admin:$y$x:D10:0:99999:7:::'
+check "no password, key only"  0 "[]" aging 365 'admin:!:D579:0:99999:7:::'
+check "aging already in force" 0 "[]" aging 365 'admin:$y$x:D579:0:365:7:45::'
+check "inactivity would lock"  0 "[accounts_password_set_max_life_existing accounts_password_set_max_life_root accounts_set_post_pw_existing]" aging 365 'admin:$y$x:D579:0:365:7:::'
+check "unreadable limit"       0 "[accounts_password_set_max_life_existing accounts_password_set_max_life_root accounts_set_post_pw_existing]" aging "" 'admin:$y$x:D10:0:99999:7:::'
+check "only another account"   0 "expire at once: user" aging 365 'user:$y$x:D579:0:99999:7:::'
+check "other account: applied" 0 "[]" aging 365 'user:$y$x:D579:0:99999:7:::'
 
 # ── CVE summaries ─────────────────────────────────────────────────────────────
 check "OVAL counts"            0 $'cve_total=3\ncve_advisories=2\ncve_critical=0\ncve_high=1\ncve_medium=1\ncve_low=0\ncve_gate=0 1 1 0 1' cve_oval "$WORK/res.xml"

@@ -646,6 +646,12 @@ keys), it reads each `~/.ssh/authorized_keys`. Three rules set it: `configure_cr
 `crypto_policy_not_overridden` (EL9, EL10) and `fips_custom_stig_sub_policy` (EL9, hardcoded
 `FIPS:STIG`). No account with sudo has an RSA or ECDSA key: all of them are excluded. Otherwise it warns if any account has an ed25519 or `sk-` key. It does not see `AuthorizedKeysCommand`.
 
+`protect_password_age()` comes next. The CIS, STIG and ANSSI rules for existing accounts
+(`accounts_password_set_max_life_existing`, `..._max_life_root`, `accounts_set_post_pw_existing`) run `chage`
+on `/etc/shadow`. If root or an account with sudo has a password that is older than the new limit, or
+reaches it within 7 days, all of them are excluded; without that it would have to be changed at the next
+login, which a remote command cannot do, and later the account locks. Accounts without sudo are only named.
+
 `warn_firewalld()` covers the opposite case on dnf/zypper systems: firewalld is
 off and `service_firewalld_enabled` is not excluded, so the apply may turn it on.
 Before the prompt (and in `--dry-run`) it lists the listening ports the default

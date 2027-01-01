@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.29.0"
+readonly SCRIPT_VERSION="1.29.1"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1016,13 +1016,13 @@ protect_sudo() {
     fi
 }
 
-# crypto_policy_value — the policy the selected profile sets, e.g. DEFAULT or FIPS:OSPP.
-crypto_policy_value() {
-    python3 - "$XML_PATH" "$PROFILE_ID" <<'PYEOF'
+# profile_value <name> — what the selected profile sets the XCCDF variable to.
+profile_value() {
+    python3 - "$XML_PATH" "$PROFILE_ID" "$1" <<'PYEOF'
 import sys
 import xml.etree.ElementTree as ET
 NS = '{http://checklists.nist.gov/xccdf/1.2}'
-VAR = 'xccdf_org.ssgproject.content_value_var_system_crypto_policy'
+VAR = 'xccdf_org.ssgproject.content_value_' + sys.argv[3]
 selector, values = None, {}
 for _, el in ET.iterparse(sys.argv[1]):
     if el.tag == NS + 'Profile' and el.get('id') == sys.argv[2]:
@@ -1035,6 +1035,9 @@ for _, el in ET.iterparse(sys.argv[1]):
 print(values.get(selector) or '')
 PYEOF
 }
+
+# crypto_policy_value — e.g. DEFAULT or FIPS:OSPP.
+crypto_policy_value() { profile_value var_system_crypto_policy; }
 
 # The FIPS crypto policy (STIG, OSPP) makes sshd refuse ed25519 and sk- keys. Measured
 # 2026-12-31: STIG on Rocky 9 shut out the only admin of the test box mid-apply.
@@ -1075,6 +1078,57 @@ protect_ssh_keys() {
         done
         log_warn "No admin could log in with a key afterwards — excluded: ${rules[*]}"
         echo -e "  To apply it: add an RSA or ECDSA key for an admin, then re-run."
+    fi
+}
+
+# The "existing account" rules of CIS, STIG and ANSSI run chage on today's accounts. A
+# password older than the new limit expires at once, and an SSH key does not help: the
+# login runs no command until the password is changed, and after the inactivity period
+# the account is locked. Measured 2027-01-01 on Ubuntu 24.04.
+protect_password_age() {
+    local r rules=() max_new="" idle_new=""
+    for r in accounts_password_set_max_life_existing accounts_password_set_max_life_root accounts_set_post_pw_existing; do
+        [[ "$EXCLUSION_RULES" != *"content_rule_${r}"* ]] && profile_selects "$r" || continue
+        rules+=("$r")
+        # A value that is not a number counts as 0 days: every password is too old.
+        if [[ "$r" == accounts_set_post_pw_existing ]]; then
+            idle_new=$(profile_value var_account_disable_post_pw_expiration)
+            [[ "$idle_new" =~ ^[0-9]+$ ]] || idle_new=0
+        else
+            max_new=$(profile_value var_accounts_maximum_age_login_defs)
+            [[ "$max_new" =~ ^[0-9]+$ ]] || max_new=0
+        fi
+    done
+    [[ ${#rules[@]} -gt 0 ]] || return 0
+
+    local u hash last max idle today tighter admins=() others=()
+    today=$(( $(date +%s) / 86400 ))
+    while IFS=: read -r u hash last _ max _ idle _; do
+        # No password, no aging date, or a change already forced: nothing new happens.
+        [[ -n "$hash" && "$hash" != [\!*]* && "$last" =~ ^[1-9][0-9]*$ ]] || continue
+        tighter=false
+        if [[ -n "$max_new" ]] && { [[ -z "$max" ]] || (( max > max_new )); }; then max=$max_new tighter=true; fi
+        if [[ -n "$idle_new" ]] && { [[ -z "$idle" ]] || (( idle > idle_new )); }; then tighter=true; fi
+        # 7: the warning period, so that the admin is not shut out next week either.
+        [[ "$tighter" == true && -n "$max" ]] && (( today - last > max - 7 )) || continue
+        if [[ "$u" == root ]] || grep -qE '^ +\(' <<< "$(LC_ALL=C sudo -n -l -U "$u" 2>/dev/null || true)"; then
+            admins+=("$u")
+        else
+            others+=("$u")
+        fi
+    done < <(getent shadow)
+
+    if [[ ${#admins[@]} -gt 0 ]]; then
+        echo ""
+        log_warn "Password too old for the baseline's limit, the account would be shut out: ${admins[*]}"
+        for r in "${rules[@]}"; do
+            EXCLUSION_RULES="${EXCLUSION_RULES:+$EXCLUSION_RULES }xccdf_org.ssgproject.content_rule_${r}"
+        done
+        log_warn "Excluded: ${rules[*]}"
+        echo -e "  To apply them: change the password (passwd <user>), then re-run."
+    elif [[ ${#others[@]} -gt 0 ]]; then
+        echo ""
+        log_warn "These accounts have an old password and will expire at once: ${others[*]}"
     fi
 }
 
@@ -5146,7 +5200,7 @@ main() {
         fi
         check_dependencies
         validate_profile
-        if [[ "$MODE" == "apply" ]]; then limit_severity; protect_sudo; protect_ssh_keys; fi
+        if [[ "$MODE" == "apply" ]]; then limit_severity; protect_sudo; protect_ssh_keys; protect_password_age; fi
         setup_tailoring
     fi
 

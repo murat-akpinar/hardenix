@@ -47,13 +47,15 @@ Every flag, file and behaviour in detail. The short version is the
 ### Safety
 
 > **Check before a remote apply (open issues in v1.28.10):**
-> - CIS and STIG set password aging on existing accounts. An admin whose password is older than the limit is
->   expired at once and cannot log in even with a key. Check with `sudo chage -l <user>`, change the password first.
 > - The SSH lockout warning does not appear under `sudo`, which drops `SSH_CONNECTION`.
 > - The admin checks do not see LDAP/SSSD accounts or a non-default `AuthorizedKeysFile`.
 >
 > Use `--deadman` and keep console access.
 
+- **Password age** — CIS, STIG and ANSSI put an expiry on existing accounts. If root or an admin has a password
+  older than that (or within 7 days of it), those rules are left out and the accounts are named; they would
+  otherwise be shut out, key or not. Change the password and re-run to apply them. Other accounts with an old
+  password are only named: they do expire.
 - **Dead-man switch** (`--deadman <min>` / `--confirm`) — auto-reverts unless you
   confirm you still have access. This is what makes hardening over SSH survivable.
 - **Pre-flight checks** — before `--apply` touches anything it checks disk space for

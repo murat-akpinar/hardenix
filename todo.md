@@ -19,9 +19,6 @@ yalnız incelemede görüldü, düzeltmeden önce yeniden üretilir. Satır numa
 
 ### P0 — Kilitlenme
 
-- [ ] **Parola süresi kuralları mevcut yöneticiyi anında kilitliyor** (doğrulandı). `accounts_password_set_max_life_existing`
-      ve `accounts_set_post_pw_existing` CIS/STIG'de `chage` uyguluyor; parolası çok eskiyse anahtarla bile girilemiyor.
-      Biter: apply öncesi süresi dolacak yönetici varsa kurallar hariç tutulur ya da açıkça sorulur; VM'de denenmiş.
 - [ ] **SSH kilitlenme uyarısı `sudo` altında çalışmıyor** (doğrulandı). `sudo` `SSH_CONNECTION`'ı siliyor,
       `warn_ssh_lockout()` hemen dönüyor. Biter: `sudo bash linuxharden.sh --apply` uyarıyı basar.
 - [ ] **`protect_sudo` ve `protect_ssh_keys` ayrı yöneticileri "kurtuldu" sayabiliyor:** biri sudo'yu, diğeri anahtarı

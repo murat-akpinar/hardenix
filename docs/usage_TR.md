@@ -47,13 +47,15 @@ Her bayrak, dosya ve davranış ayrıntısıyla. Kısa hâli
 ### Güvenlik
 
 > **Uzaktan apply'dan önce kontrol et (v1.28.10'da açık sorunlar):**
-> - CIS ve STIG mevcut hesaplara parola süresi koyar. Parolası sınırdan eski olan yöneticinin hesabı anında
->   sona erer, anahtarla bile giremez. `sudo chage -l <kullanıcı>` ile bak, önce parolayı değiştir.
 > - SSH kilitlenme uyarısı `sudo` altında çıkmaz; `sudo` `SSH_CONNECTION`'ı siler.
 > - Yönetici kontrolleri LDAP/SSSD hesaplarını ve farklı `AuthorizedKeysFile` ayarını görmez.
 >
 > `--deadman` kullan ve konsol erişimini elinde tut.
 
+- **Parola yaşı** — CIS, STIG ve ANSSI mevcut hesaplara parola süresi koyar. root'un ya da bir yöneticinin
+  parolası bundan eskiyse (ya da 7 gün içinde dolacaksa) o kurallar dışarıda bırakılır ve hesaplar adıyla
+  yazılır; yoksa anahtarla bile giremezlerdi. Uygulamak için parolayı değiştirip yeniden çalıştır. Diğer eski
+  parolalı hesaplar yalnız adıyla yazılır: onların süresi dolar.
 - **Dead-man switch** (`--deadman <dk>` / `--confirm`) — erişiminin sürdüğünü
   onaylamazsan otomatik geri alır. SSH üzerinden sıkılaştırmayı hayatta kalınabilir
   kılan şey budur.
