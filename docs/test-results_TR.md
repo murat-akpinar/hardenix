@@ -143,6 +143,15 @@ Rocky Linux 9 ve Ubuntu 24.04'te L1 apply ve unapply; `--scan` ayrıca Debian 13
 
 VM'de denenmedi: `.rpmsave` geri yüklenirken `rpm -qc` hatası (yalnız birim testi).
 
+## Yarıda ölen apply, ardından biten bir apply (v1.29.11)
+
+İkinci apply'dan sonra `/etc/sysctl.d` altına bir dosya eklendi, sonra `--unapply`:
+
+- Rocky Linux 9, ilk apply fix'lerden önce durduruldu (`grubby` bozuk) ya da fix sırasında `kill -9` ile
+  öldürüldü: düzeltmeden önce eklenen dosya iki durumda da siliniyordu, düzeltmeden sonra kalıyor.
+- Ubuntu 24.04, ilk apply öldürüldü: dosya kaldı, ölen çalıştırmanın kaldırdığı yedi paket geri geldi.
+- İkisinde de, öldürme durumunda: apply öncesindeki her paket, açık servis ve config özeti geri geldi.
+
 ## `--unapply` sonrası ne kalıyor
 
 - Sıkılaştırmanın kurduğu paketler ve varsayılan dosyaları. Bu bilerek böyle.

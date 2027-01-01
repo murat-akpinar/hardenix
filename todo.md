@@ -28,9 +28,9 @@ yalnız incelemede görüldü, düzeltmeden önce yeniden üretilir. Satır numa
 
 ### P1 — Geri alma ve dead-man
 
-- [ ] **Fix'lerden önce duran bir apply, sonraki `--unapply`'ın eklenen dosyaları silmesine yol açabilir**
-      (2027-01-02, Rocky 9): `incomplete` işareti "no fix was applied" çıkışlarından önce yazılıyor; sonraki apply o
-      yedeği `latest` tutuyor, içinde `files_after.txt` yok. Uyarı VM'de görüldü, silme denenmedi. **Sırada bu.**
+- [x] **Fix'lerden önce duran ya da yarıda ölen ilk apply, sonraki `--unapply`'a eklenen dosyaları sildiriyordu**
+      (v1.29.11, Rocky 9'da silme görüldü): `incomplete` işareti artık ilk değişikliğin hemen önünde; ölen yedeğin
+      dosya ve kaldırılan paket listesini biten apply yazıyor. Ölen apply ile sonraki arasında eklenen dosya yine silinir.
 - [x] **Yarıda ölen ikinci apply'dan sonra `--unapply` sonradan eklenen dosyaları silebiliyordu** (v1.29.6): liste
       yerinde kalıyor, yarım çalıştırma `files_pending.txt` ile ayrılıyor.
 - [x] **Dead-man script'i çalıştırıldığı yerden çağırıyordu** (v1.29.7): geri alma `/var/lib/linuxharden/deadman/`

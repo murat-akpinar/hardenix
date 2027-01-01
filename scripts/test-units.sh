@@ -86,6 +86,18 @@ backup() { # <ok | fail | empty> for systemctl, then for the package query
         if ! create_backup >/dev/null; then echo refused; else echo accepted; fi
         [[ -L "$BACKUP_BASE/latest" ]] && echo latest || echo no-latest' _ "$TMP_DIR/lib.sh"
 }
+first_apply_died() { # the original backup has no lists: the first apply died, this one finishes
+    local o b; o=$(mktemp -d "$TMP_DIR/o.XXXXXX"); b=$(mktemp -d "$TMP_DIR/b.XXXXXX")
+    printf '/e/base\n' > "$o/files_before.txt"
+    printf '/e/base\n/e/dead\n' > "$b/files_before.txt"; printf '/e/base\n/e/dead\n/e/second\n' > "$b/files_after.txt"
+    add_to_file_list "$o" "$b"
+    for f in dead second later; do
+        if apply_created "$o" "/e/$f"; then printf '%s ' "$f"; fi
+    done; echo .
+    printf 'by-dead\nby-second\nkept\n' > "$o/packages.txt"; printf 'by-second\nkept\n' > "$b/packages.txt"
+    snapshot_packages() { echo kept; }
+    record_removed "$b" "$o"; echo "removed=$(tr '\n' ' ' < "$o/packages_removed.txt")"
+}
 removed_query_fails() { # the package query fails after the apply
     local b=$TMP_DIR; echo bash > "$b/packages.txt"; PKG_MANAGER=dnf; rpm() { return 1; }
     record_removed "$b" || echo failed
@@ -538,6 +550,8 @@ check "backup: systemctl fails"  0 $'refused\nno-latest' backup fail ok
 check "backup: no services"      0 $'refused\nno-latest' backup empty ok
 check "backup: rpm fails"        0 $'refused\nno-latest' backup ok fail
 check "backup: no packages"      0 $'refused\nno-latest' backup ok empty
+check "first apply died: later files stay" 0 "dead second ." first_apply_died
+check "first apply died: removed list"     0 "removed=by-dead by-second " first_apply_died
 check "removed list: rpm fails"  0 $'failed\nno-list' removed_query_fails
 
 # Inside `if`, `||` and `&&` bash ignores set -e: a failed step must still stop or report.

@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.29.10"
+readonly SCRIPT_VERSION="1.29.11"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1764,9 +1764,13 @@ hold_file_list() {
 }
 
 # add_to_file_list <orig_dir> <backup_dir> — what this run, and any dead one before
-# it, created goes on the original backup's list.
+# it, created goes on the original backup's list. No list (older backup, or its
+# apply died): all that exists now, or files added later would be deleted.
 add_to_file_list() {
-    [[ -f "$1/files_after.txt" ]] || return 0
+    if [[ ! -f "$1/files_after.txt" ]]; then
+        cp "$2/files_after.txt" "$1/files_after.txt"
+        return
+    fi
     local base="$1/files_pending.txt"
     [[ -f "$base" ]] || base="$2/files_before.txt"
     only_in "$2/files_after.txt" "$base" >> "$1/files_after.txt"
@@ -1813,16 +1817,19 @@ record_changes() {
 
 # record_removed <backup_dir> [orig_dir] — the packages this apply removed, so
 # --unapply leaves alone what something else removed later. No list (older
-# backup, or an apply that died) means reinstall everything that is missing.
+# backup, or an apply that died) means reinstall everything that is missing; the
+# next apply to finish writes the original backup's list.
 record_removed() {
     local now; now=$(mktemp)
     # No list is safer than one from a failed query: see above.
     if ! snapshot_packages > "$now" || [[ ! -s "$now" ]]; then rm -f "$now"; return 1; fi
     only_in "$1/packages.txt" "$now" > "$1/packages_removed.txt"
-    rm -f "$now"
     if [[ -n "${2:-}" && -f "$2/packages_removed.prev" ]]; then
         LC_ALL=C sort -u "$2/packages_removed.prev" "$1/packages_removed.txt" > "$2/packages_removed.txt"
+    elif [[ -n "${2:-}" ]]; then
+        only_in "$2/packages.txt" "$now" > "$2/packages_removed.txt"
     fi
+    rm -f "$now"
 }
 
 # The CIS su rule creates this group; /etc/group is not backed up.
@@ -4392,10 +4399,6 @@ run_apply() {
 
     arm_before_changes
 
-    # Before the first change: an apply that dies half-way must not let the next
-    # one mistake the half-hardened box for the original state.
-    echo "${SEC_LEVEL_LABEL} (incomplete)" > "$STATE_FILE"
-
     # On a repeated apply --unapply uses the original backup.
     local orig_dir; orig_dir=$(latest_backup_dir || true)
     if [[ "$orig_dir" == "$backup_dir" ]]; then orig_dir=""; fi
@@ -4421,6 +4424,12 @@ run_apply() {
         log_error "Could not record the state before the fixes — no fix was applied."
         exit 1
     fi
+
+    # Right before the first change, after every "no fix was applied" exit: an
+    # apply that dies half-way must not let the next one mistake the half-hardened
+    # box for the original state, and one that changed nothing must not keep its
+    # backup as that state.
+    echo "${SEC_LEVEL_LABEL} (incomplete)" > "$STATE_FILE"
 
     enable_pwquality
     ensure_audit_rules

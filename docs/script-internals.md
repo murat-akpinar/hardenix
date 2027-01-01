@@ -215,7 +215,7 @@ warn + confirm()                        # ASSUME_YES-aware
 → print_improvement(before, after) + remaining failing rules
 → run_hook(post_hardening)
 → echo level > STATE_FILE               # /var/lib/linuxharden/applied_level;
-                                        #   "<level> (incomplete)" from just before remediation
+                                        #   "<level> (incomplete)" from just before the first change
 → [--deadman N → arm_deadman(N) again: countdown restarts]
 ```
 
@@ -278,7 +278,9 @@ that fails it asks; `--yes`, so also the dead-man revert, goes on without the co
    that list (before v1.11.6, or a first apply that died) delete every file the backup
    does not hold and say so. A repeated apply keeps the list and notes what exists
    before it changes anything (`files_pending.txt`); if it dies, files newer than that
-   note are deleted too. Packages the apply added stay, so their files stay too
+   note are deleted too. The first apply to finish after a dead one writes the missing
+   list (everything that exists then) and `packages_removed.txt`, so later files
+   stay (before v1.29.11 no list was ever written). Packages the apply added stay, so their files stay too
    if they are exactly as shipped (`pkg_pristine()`: dpkg conffiles, the ucf registry,
    rpm digests). A package file the hardening wrote to is still deleted: Rocky's
    `/etc/authselect/*` belongs to `authselect-libs` and points at the hardening profile. Then originals are copied back with `cp -a`. A plain `tar x` would

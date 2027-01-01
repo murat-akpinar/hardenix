@@ -162,6 +162,15 @@ Rocky Linux 9 and Ubuntu 24.04, L1 apply and unapply; `--scan` also on Debian 13
 
 Not tried on a VM: a failing `rpm -qc` while restoring `.rpmsave` files (unit test only).
 
+## An apply that dies, then one that finishes (v1.29.11)
+
+A file added under `/etc/sysctl.d` after the second apply, then `--unapply`:
+
+- Rocky Linux 9, first apply stopped before any fix (`grubby` broken) or killed with `kill -9` during the
+  fixes: before the fix the added file was deleted in both cases, after it the file stays.
+- Ubuntu 24.04, first apply killed: the file stays and the seven packages the killed run removed came back.
+- Both, killed case: every package, enabled unit and config checksum from before the apply was back.
+
 ## What stays after `--unapply`
 
 - Packages the hardening installed, with their default files. This is deliberate.
