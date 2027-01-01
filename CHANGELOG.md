@@ -163,6 +163,7 @@ SSG fixes those rules with dnf reinstall or rpm --restore. In the second remedia
 The existing-account rules expire such a password at once, so an SSH key login runs no command. They are now excluded when root or a sudo account is affected.
 - *(apply)* Warn about the ssh lockout under sudo ([f04b58e](https://github.com/murat-akpinar/hardenix/commit/f04b58ec48abb41db873072f7adf04567d6a2000))
 sudo drops SSH_CONNECTION, so the warning never showed. It no longer asks whether the session is SSH, and it counts admins by sudo rights rather than the sudo/wheel group, which missed grants from sudoers.d.
+- *(apply)* Require one account that can both log in and use sudo ([bfa0cc7](https://github.com/murat-akpinar/hardenix/commit/bfa0cc741558228b39e615d1869bc4be0dd8174f))
 
 ### 🚜 Refactor
 
