@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.29.5"
+readonly SCRIPT_VERSION="1.29.6"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1749,7 +1749,26 @@ backed_files() {
 # anything newer (an app's drop-in, the admin's own file) is not ours. Backups
 # without the list (older, or an apply that died) restore the exact snapshot.
 apply_created() {
-    [[ ! -f "$1/files_after.txt" ]] || grep -qxF -- "$2" "$1/files_after.txt"
+    [[ ! -f "$1/files_after.txt" ]] || grep -qxF -- "$2" "$1/files_after.txt" \
+        || { [[ -f "$1/files_pending.txt" ]] && ! grep -qxF -- "$2" "$1/files_pending.txt"; }
+}
+
+# hold_file_list <orig_dir> <backup_dir> — a repeated apply, before its first change:
+# note what exists, so that if it dies, what it created is told from what was already
+# there. An earlier dead run's note stays: its leftovers are not in the list yet.
+hold_file_list() {
+    [[ -f "$1/files_after.txt" && ! -f "$1/files_pending.txt" ]] || return 0
+    cp "$2/files_before.txt" "$1/files_pending.tmp" && mv "$1/files_pending.tmp" "$1/files_pending.txt"
+}
+
+# add_to_file_list <orig_dir> <backup_dir> — what this run, and any dead one before
+# it, created goes on the original backup's list.
+add_to_file_list() {
+    [[ -f "$1/files_after.txt" ]] || return 0
+    local base="$1/files_pending.txt"
+    [[ -f "$base" ]] || base="$2/files_before.txt"
+    only_in "$2/files_after.txt" "$base" >> "$1/files_after.txt"
+    rm -f "$1/files_pending.txt"
 }
 
 # record_removed <backup_dir> [orig_dir] — the packages this apply removed, so
@@ -4310,15 +4329,13 @@ run_apply() {
     # one mistake the half-hardened box for the original state.
     echo "${SEC_LEVEL_LABEL} (incomplete)" > "$STATE_FILE"
 
-    # On a repeated apply --unapply uses the original backup. Set its file list
-    # aside until this run has added to it: if the run dies, a partial list would
-    # leave this run's files behind.
+    # On a repeated apply --unapply uses the original backup.
     local orig_dir; orig_dir=$(latest_backup_dir || true)
     if [[ "$orig_dir" == "$backup_dir" ]]; then orig_dir=""; fi
     if [[ -n "$orig_dir" ]]; then
-        rm -f "${orig_dir}/files_after.prev"    # stale: that run never finished
-        if [[ -f "${orig_dir}/files_after.txt" ]]; then
-            mv "${orig_dir}/files_after.txt" "${orig_dir}/files_after.prev"
+        if ! hold_file_list "$orig_dir" "$backup_dir"; then
+            log_error "Could not write to ${orig_dir} — no fix was applied."
+            exit 1
         fi
         rm -f "${orig_dir}/packages_removed.prev"
         if [[ -f "${orig_dir}/packages_removed.txt" ]]; then
@@ -4375,12 +4392,7 @@ run_apply() {
                     only_in "${backup_dir}/services_enabled_after.txt" "${backup_dir}/services_enabled.txt"
                   } | sort -u || true)
         printf '%s\n' "$merged" > "${orig_dir}/services_enabled_after.txt"
-        if [[ -f "${orig_dir}/files_after.prev" ]]; then
-            { cat "${orig_dir}/files_after.prev"
-              only_in "${backup_dir}/files_after.txt" "${backup_dir}/files_before.txt"
-            } > "${orig_dir}/files_after.txt"
-            rm -f "${orig_dir}/files_after.prev"
-        fi
+        add_to_file_list "$orig_dir" "$backup_dir"
     fi
     # System already (partly) changed: a requested dead-man switch must still
     # arm, or a remote box that just locked us out has no way back.
@@ -4416,10 +4428,7 @@ run_apply() {
     if [[ -n "$HOOK_POST" ]]; then    # what the hook created is ours too
         record_removed "$backup_dir" "$orig_dir" || true
         backed_files > "${backup_dir}/files_after.txt" || true
-        if [[ -n "$orig_dir" && -f "${orig_dir}/files_after.txt" ]]; then
-            only_in "${backup_dir}/files_after.txt" "${backup_dir}/files_before.txt" \
-                >> "${orig_dir}/files_after.txt"
-        fi
+        if [[ -n "$orig_dir" ]]; then add_to_file_list "$orig_dir" "$backup_dir"; fi
     fi
 
     # Record the applied level so the banner reflects the real state.
@@ -5063,6 +5072,8 @@ revert_hardening() {
             rm -f "$STATE_FILE" 2>/dev/null || true
         fi
     fi
+    # Reverted: a dead run's note is spent, and would list later files as its own.
+    if [[ "$REVERT_FAILED" == false ]]; then rm -f "${backup_dir}/files_pending.txt"; fi
     return 0
 }
 

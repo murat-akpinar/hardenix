@@ -271,8 +271,10 @@ that fails it asks; `--yes`, so also the dead-man revert, goes on without the co
    `/etc/modprobe.d/cramfs.conf`) are deleted: absent from the backup and listed in
    `files_after.txt`, so a file added after the apply (an app's
    `logrotate.d` entry, the admin's `sudoers.d` drop-in) stays. Backups without
-   that list (before v1.11.6, or an apply that died) delete every file the backup
-   does not hold and say so. Packages the apply added stay, so their files stay too
+   that list (before v1.11.6, or a first apply that died) delete every file the backup
+   does not hold and say so. A repeated apply keeps the list and notes what exists
+   before it changes anything (`files_pending.txt`); if it dies, files newer than that
+   note are deleted too. Packages the apply added stay, so their files stay too
    if they are exactly as shipped (`pkg_pristine()`: dpkg conffiles, the ucf registry,
    rpm digests). A package file the hardening wrote to is still deleted: Rocky's
    `/etc/authselect/*` belongs to `authselect-libs` and points at the hardening profile. Then originals are copied back with `cp -a`. A plain `tar x` would
@@ -520,6 +522,7 @@ Written by `create_backup()` before any mutation; consumed by `revert_hardening(
 ├── services_enabled_after.txt  # same, right after remediation
 ├── files_before.txt        # files and links under config_dirs
 ├── files_after.txt         # same, right after remediation and the post hook
+├── files_pending.txt       # only while a repeated apply is unfinished: files before it
 ├── packages.txt            # installed-package snapshot
 ├── before_revert_<ts>.tar.gz  # configs as --unapply found them (only after a revert)
 ├── manifest.conf           # distro, profile IDs, env, xml_path, rollback hook, prior level

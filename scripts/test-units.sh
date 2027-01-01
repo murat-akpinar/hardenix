@@ -34,6 +34,23 @@ check() {
 
 # ── Fixtures and wrappers that print the state a function leaves behind ───────
 cat > "$WORK/cases.sh" <<'EOF_CASES'
+# file_list <died runs> — apply, admin adds a file, dead applies, optional full one;
+# prints what --unapply may delete.
+file_list() {
+    local o b f; o=$(mktemp -d "$TMP_DIR/o.XXXXXX"); b=$(mktemp -d "$TMP_DIR/b.XXXXXX")
+    echo /e/base > "$o/files_before.txt"; printf '/e/base\n/e/first\n' > "$o/files_after.txt"
+    printf '/e/base\n/e/first\n/e/admin\n' > "$b/files_before.txt"
+    hold_file_list "$o" "$b"                          # this run dies and leaves /e/dead
+    if [[ "$1" == rerun ]]; then
+        printf '/e/base\n/e/first\n/e/admin\n/e/dead\n' > "$b/files_before.txt"
+        hold_file_list "$o" "$b"
+        printf '/e/base\n/e/first\n/e/admin\n/e/dead\n/e/second\n' > "$b/files_after.txt"
+        add_to_file_list "$o" "$b"
+    fi
+    for f in base first admin dead second; do
+        if apply_created "$o" "/e/$f"; then printf '%s ' "$f"; fi
+    done; echo .
+}
 args() { parse_args "$@"; echo "mode=$MODE dry=$DRY_RUN env=$ENV_PROFILE format=$REPORT_FORMAT min=$MIN_SCORE keep=$BACKUP_KEEP/$REPORT_KEEP timeout=$OSCAP_TIMEOUT deadman=$DEADMAN_MIN from=$UNAPPLY_FROM."; }
 conf() { # <file> <mode> <level>
     parse_args "--$2" --level "$3"; CONF_FILE=$1; parse_conf
@@ -424,6 +441,10 @@ check "generated: exim4"       0 "keep."   generated "/etc/exim4" /etc/default/e
 check "generated: no exim4"    0 "delete." generated "/etc/default" /etc/default/exim4
 check "generated: no package"  0 "delete." generated "" /etc/ufw/ufw.conf
 check "generated: audit rules" 0 "delete." generated "/etc/audit" /etc/audit/audit.rules
+
+# --unapply deletes a file it does not hold only if an apply made it.
+check "file list: died apply"   0 "first dead second ." file_list died
+check "file list: then a full"  0 "first dead second ." file_list rerun
 
 echo "${passed} passed, ${failed} failed"
 [[ $failed -eq 0 ]]

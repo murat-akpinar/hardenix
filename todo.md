@@ -28,11 +28,12 @@ yalnız incelemede görüldü, düzeltmeden önce yeniden üretilir. Satır numa
 
 ### P1 — Geri alma ve dead-man
 
-- [ ] **Yarıda ölen ikinci apply'dan sonra `--unapply` sonradan eklenen dosyaları silebiliyor** (doğrulandı).
-      `run_apply()` `files_after.prev`'i "bayat" diye siliyor. Biter: birim testi (apply, dosya ekle, ölen apply, apply, unapply).
+- [x] **Yarıda ölen ikinci apply'dan sonra `--unapply` sonradan eklenen dosyaları silebiliyordu** (v1.29.6): liste
+      yerinde kalıyor, yarım çalıştırma `files_pending.txt` ile ayrılıyor.
 - [ ] **Dead-man script'i çalıştırıldığı yerden çağırıyor** (doğrulandı). `/tmp` + reboot ya da taşınan dizin = geri alma yok.
       Biter: `arm_deadman()` `--schedule` gibi root'a özel kopya kullanır; reboot'lu VM testi.
 - [ ] **Yarıda ölen ilk apply'da açılan servisler açık kalıyor,** geri alma "başarılı" diyor (`services_enabled_after.txt`).
+      Ölen ikinci apply'da da aynısı: açtığı servis, kernel argümanı, fcontext kuralı ve `sugroup` asıl yedeğe yazılmıyor.
 - [ ] **`create_backup()` eksik yedeği kabul ediyor:** `systemctl`/paket sorgusu başarısızken "Backup complete";
       boş servis listesiyle unapply her servisi kapatabilir. Biter: sorgu başarısızsa apply durur.
 - [ ] **Sistem hesaplarının kapatılan shell/parolası geri gelmiyor** (`no_shelllogin_for_systemaccounts` ve benzeri).
