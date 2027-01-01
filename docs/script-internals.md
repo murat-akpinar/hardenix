@@ -27,10 +27,7 @@ main()
  ├─ [--unschedule → run_unschedule(); exit]
  ├─ check_pyyaml() + parse_conf()     # YAML → PKG_MANAGER, XML_PATH, PROFILE_ID,
  │                                    #   OVAL_URL, BACKUP_DIRS, EXCLUSION_*, HOOK_*
- │                                    #   ARCH_FALLBACK=true → MODE remapped to *_arch
- │                                    #   and parse_conf() returns early (see below)
- ├─ XCCDF prep — skipped for unapply/uninstall/scan-cve/fix-cve/auto-updates/scan-lynis, and
- │    skipped *entirely* when ARCH_FALLBACK (no SCAP datastream to validate):
+ ├─ XCCDF prep — skipped for unapply/uninstall/scan-cve/fix-cve/auto-updates/scan-lynis:
  │    ├─ detect_active_services()     # --apply only (scan must stay honest)
  │    ├─ check_dependencies()  ├─ validate_profile()
  │    ├─ limit_severity()             # --only-severity
@@ -89,15 +86,6 @@ Key dispatch subtleties:
   feed degrades to a warning instead of aborting the posture scan — and, worse,
   skipping the `--min-score` gate that runs last. Called directly they still
   hard-fail. With `--fail-on` a missing CVE result exits 1 at the end instead.
-- **Arch fallback**: `meta.arch_fallback: true` reroutes `scan`/`scan_compliance`/
-  `apply`/`unapply` to `run_*_arch` (basic sysctl + sshd hardening; no SSG content
-  exists for Arch) and, since `parse_conf()` returns immediately after remapping,
-  also skips the XCCDF prep block entirely — this is what lets `--scan`/`--apply`
-  run on Arch at all instead of aborting on the profile's empty `xml_path`.
-  `run_apply_arch()` shares `apply_guards()` and `arm_before_changes()` with
-  `run_apply()`: run lock, pre-flight, SSH-lockout warning, `confirm()`,
-  `--deadman`.
-
 ## Modes
 
 ### `--scan-compliance` / `--dry-run` (read-only)
@@ -450,7 +438,7 @@ stopped, or last run > 7 days ago → `log_warn`. On dnf and zypper `hardenix-up
 
 **`--fail-on <critical|high|medium|low>`** (`enforce_fail_on()`): exit 2 when a
 pending CVE is at least that severe. A severity, not a CVSS number: dnf gives only
-a word. `--scan` and `--scan-cve` only; any other mode, and Arch, exit 1.
+a word. `--scan` and `--scan-cve` only; any other mode exits 1.
 
 - With the flag set, the summary parsers append
   `cve_gate=<critical> <high> <medium> <low> <unrated>` to `POSTURE_STATS`, from the
@@ -477,8 +465,7 @@ new ABI package that `upgrade` keeps back, and `-t <codename>-security`, because
 once `-updates` carries a newer build than the security fix the candidate's
 `Inst` line no longer names a security pocket; `dnf updateinfo list security`, on
 dnf5 `updateinfo list --security --updates --json`;
-`zypper list-patches --category security`; Arch has no security channel →
-unsupported). A failed metadata refresh (apt: `Error-Mode=any`, since
+`zypper list-patches --category security`). A failed metadata refresh (apt: `Error-Mode=any`, since
 `apt-get update` otherwise exits 0) warns and still installs what is listed;
 with an empty list, or a failed query, it exits 1 instead of reporting "up to
 date". On dnf the refresh runs with `*.skip_if_unavailable=False`, so a skipped repo
@@ -583,7 +570,7 @@ it only removes hardenix's own old reports.
 
 `--scan`, `--scan-compliance`, `--scan-cve` and `--scan-lynis` append `timestamp` (UTC),
 `version`, `mode`, `level`, `score`, `cve_count` and `lynis_index` to
-`REPORT_DIR/history.jsonl`. Dry runs, applies and the Arch fallback modes do not.
+`REPORT_DIR/history.jsonl`. Dry runs, and applies do not.
 `prune_reports()` never matches the name.
 
 - The numbers come from `POSTURE_STATS`, created empty for every run, so an earlier
@@ -605,14 +592,13 @@ on a VM (58 files, 40 rules stuck) before the profiles were extended.
 
 Selected by trying, in order, `${DISTRO_ID}-${DISTRO_VERSION}.yml`,
 `${DISTRO_ID}-${DISTRO_VERSION_MAJOR}.yml` and plain `${DISTRO_ID}.yml` — or
-forced via `--conf`. The bare `${DISTRO_ID}.yml` is what rolling releases need:
-Arch ships no `VERSION_ID`, so both versioned candidates resolve to
-`arch-rolling.yml`, a name no profile has. Parsed by `parse_conf()` (python3 +
+forced via `--conf`. The bare `${DISTRO_ID}.yml` is for distros without a
+per-version profile (`fedora.yml`). Parsed by `parse_conf()` (python3 +
 PyYAML) into globals:
 
 | Section | Drives |
 |---------|--------|
-| `meta` | distro identity, `arch_fallback` |
+| `meta` | distro identity |
 | `packages` | package manager, oscap + SSG package names |
 | `scap.xml_path` | SCAP datastream location |
 | `scap.oval_url` | CVE feed for `--scan-cve` (OVAL engines only) |
@@ -763,7 +749,7 @@ per-severity banners cost three rows each that a short console cannot spare.
   (`bash <abs path>/linuxharden.sh`), never `basename "$0"` — that yields a bare
   `linuxharden.sh` whatever the invocation, and the tool is not on `$PATH`, so
   every hint used to print a command that failed with *command not found*. The
-  same rule killed a hardcoded `apt-get install --reinstall` on dnf/zypper/pacman
+  same rule killed a hardcoded `apt-get install --reinstall` on dnf/zypper
   systems, a `--install-lynis` hint that cannot succeed on RHEL without EPEL, and
   a manual SSG install snippet containing a literal `X.X.XX`. Package-manager
   commands in messages come from `$PKG_MANAGER` or sit inside a branch that has
@@ -790,8 +776,7 @@ per-severity banners cost three rows each that a short console cannot spare.
   oscap's stderr, even if a results file was written.
 - **A held package manager is caught up front** (`pkg_lock_holder()`: apt by the
   process holding `/var/lib/dpkg/lock*`, dnf/yum by process name — dnf keeps no
-  lock file open between transactions — zypper by `/run/zypp.pid`, pacman by
-  `db.lck`). Fatal for `--apply`, `--fix-cve`, `--install*`; **warning only** for
+  lock file open between transactions — zypper by `/run/zypp.pid`). Fatal for `--apply`, `--fix-cve`, `--install*`; **warning only** for
   `--unapply`/`--uninstall`, because the dead-man revert runs unattended and its
   config restore needs no package manager.
 - **Every `oscap` eval runs under a watchdog** (`oscap_wd()`: coreutils

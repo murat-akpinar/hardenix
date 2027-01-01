@@ -42,8 +42,7 @@ Every flag, file and behaviour in detail. The short version is the
 ### Audit — `--scan-lynis`
 
 - [Lynis](https://github.com/CISOfy/lynis) hardening index (0-100), warnings and
-  suggestions — an OpenSCAP-independent second opinion, and the only audit engine
-  available on Arch
+  suggestions — an OpenSCAP-independent second opinion
 
 ### Safety
 
@@ -99,7 +98,7 @@ sudo ./linuxharden.sh --install
 
 `--install` handles the following automatically:
 
-- Detects the distro and package manager (`apt-get` / `dnf` / `zypper` / `pacman`)
+- Detects the distro and package manager (`apt-get` / `dnf` / `zypper`)
 - Enables the `universe` repo on Ubuntu
 - Installs `openscap` and the appropriate SSG package for the distro
 - Downloads SCAP content from GitHub for distros whose repos are too old (e.g. Ubuntu 24.04 lacks `ssg-ubuntu2404-ds.xml` in `ssg-debderived` 0.1.71; Debian 13 has no `ssg-debian13-ds.xml`)
@@ -139,7 +138,7 @@ sudo ./linuxharden.sh --unapply                        # reverts it like any oth
 - The scores of that run cover only those rules. `--scan` still measures the whole baseline.
 - A `high` rule can need a lower one. On the RHEL family, `no_empty_passwords` stays failed until
   authselect manages PAM, which a `medium` rule sets up. The run lists such rules as failing.
-- It works with `--apply` and `--dry-run` only, not on Arch.
+- It works with `--apply` and `--dry-run` only.
 
 ### DISA STIG
 
@@ -284,7 +283,7 @@ want one of them on its own.
 |-----------|-------------|
 | `--format <type>` | `html` \| `json` \| `both` (default: html; json with `--schedule`) |
 | `--min-score <N>` | Exit `2` if the compliance score is below N (CI gate) |
-| `--fail-on <severity>` | Exit `2` if a pending CVE is at least `critical` \| `high` \| `medium` \| `low` (CI gate; `--scan`, `--scan-cve` and `--schedule` only, not on Arch) |
+| `--fail-on <severity>` | Exit `2` if a pending CVE is at least `critical` \| `high` \| `medium` \| `low` (CI gate; `--scan`, `--scan-cve` and `--schedule` only) |
 | `--full` | Print every finding instead of trimming the listing to the screen |
 | `--version` | Print the version and nothing else — one line, no root needed |
 
@@ -372,7 +371,6 @@ looking like a clean run. `--apply` exits `0` on success whether or not
 meta:
   distro: ubuntu
   version: "22.04"
-  arch_fallback: false
 
 packages:
   manager: apt-get
@@ -449,7 +447,7 @@ Backup directories are root-only (0700): they hold the SSH host private keys and
   Files added there after the apply are kept; backups made before v1.11.6 cannot
   tell them apart and remove them too. Files of packages the hardening added are
   kept as well. If the hardening changed them, apt and dnf systems get the packaged
-  version back (this downloads the package). On openSUSE and Arch they are removed
+  version back (this downloads the package). On openSUSE they are removed
   or stay hardened.
 - **Later edits are rolled back too.** Every file in a backed-up path returns to its pre-apply content, including
   your own changes made after the apply (`/etc/fstab`, `/etc/default`, repository files). `--unapply` is an undo
@@ -497,7 +495,6 @@ and `--scan-lynis` run appends one line, so you can follow a machine over time:
 
 `null` means that number was not measured (the layer did not run, or it failed),
 never zero. For example: `jq -r '[.timestamp, .score, .cve_count] | @tsv' history.jsonl`.
-Arch has no compliance score, and its `--scan` writes no line.
 
 Every root run also leaves a plain-text trace in `/var/lib/linuxharden/logs/run-<date>-<pid>.log`
 (root-only, newest 100 kept): version, arguments, each status line with a
@@ -631,7 +628,7 @@ sudo ./linuxharden.sh --auto-updates off     # removes what "on" set up
   for your reboot.
 - `off` keeps the `unattended-upgrades` package and the distro's own settings, so on Ubuntu,
   where updates are on by default, they stay on.
-- `--apply`, `--unapply` and `--uninstall` leave it alone. Not available on Arch.
+- `--apply`, `--unapply` and `--uninstall` leave it alone.
 
 > Pair this with [scheduled runs](#scheduled-scans) to catch the steady stream of new CVEs, and use
 > `--fail-on` / `--min-score` to gate deployments in CI.

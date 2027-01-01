@@ -87,7 +87,6 @@ Details: [What each layer does](docs/usage.md#what-each-layer-does) · [Backup &
 | Amazon Linux 2023 | CIS Level 2 Server | CIS Level 1 Server | SSG |
 | Fedora | OSPP | Standard | SSG |
 | openSUSE Leap 16.0, 16.1 | General Purpose OS (STIG-based) | same as level 2 | SSG |
-| Arch Linux | sysctl + SSH hardening + Lynis audit | — | Bash fallback |
 
 > Debian 12 still uses ANSSI BP28, from before SSG had a CIS profile for it; the Fedora profile uses OSPP.
 > SSG has a single profile for openSUSE Leap 16 ([what it skips](docs/usage.md#opensuse-leap-16)).
@@ -113,7 +112,7 @@ Compliance score at level 2, before and after `--apply`, on real virtual machine
 | openSUSE Leap 16.0 / 16.1 | 37.9 / 37.9 | **70.1 / 69.6** |
 
 In a full cycle the machine is hardened, rebooted, hardened again, reverted and rebooted, and its files are
-compared with the original. RHEL and Arch Linux have not been tested on a real machine.
+compared with the original. RHEL has not been tested on a real machine.
 Level 1, STIG, CVE and dead-man results: **[docs/test-results.md](docs/test-results.md)**
 
 ## Safe remote hardening (dead-man switch)
@@ -166,5 +165,4 @@ sudo ./linuxharden.sh --scan-cve --fail-on high
   use **`--apply --deadman <min>`** so the box reverts itself if you get locked out.
 - A **reboot is recommended** after `--unapply` for a complete rollback.
 - `--uninstall` reverts hardening **first**, then removes OpenSCAP packages.
-- Arch Linux has no SSG support; basic `sysctl` + SSH hardening is applied instead.
 - `--dry-run` and `--scan` / `--scan-cve` write nothing to the system and are safe to use.

@@ -112,8 +112,7 @@ hardenix/
 2. **Profiles are data, not code.** Distro differences (package names, SCAP
    datastream path, profile IDs, OVAL feed URL, excluded rules) live in
    `profiles/*.yml`. The script still carries a few distro workarounds of its own
-   (PAM quality on Debian, packaged defaults on openSUSE, the CVE evaluators) and
-   the Arch fallback.
+   (PAM quality on Debian, packaged defaults on openSUSE, the CVE evaluators).
 3. **Everything reversible.** Every mutating path has a recorded inverse (open gaps: `todo.md`);
    `--unapply` restores the *exact* pre-apply state (including deleting files the
    hardening created), keeping only installed applications.

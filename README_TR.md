@@ -87,7 +87,6 @@ Ayrıntılar: [Katmanlar ne yapar](docs/usage_TR.md#katmanlar-ne-yapar) · [Yede
 | Amazon Linux 2023 | CIS Level 2 Server | CIS Level 1 Server | SSG |
 | Fedora | OSPP | Standard | SSG |
 | openSUSE Leap 16.0, 16.1 | General Purpose OS (STIG tabanlı) | level 2 ile aynı | SSG |
-| Arch Linux | sysctl + SSH hardening + Lynis audit | — | Bash fallback |
 
 > Debian 12, SSG'de CIS profili yokken seçilen ANSSI BP28'i kullanmayı sürdürüyor; Fedora profili OSPP kullanır.
 > SSG'de openSUSE Leap 16 için tek profil var ([neleri atlıyor](docs/usage_TR.md#opensuse-leap-16)).
@@ -113,7 +112,7 @@ Gerçek sanal makinelerde, level 2'de `--apply` öncesi ve sonrası uyum puanı:
 | openSUSE Leap 16.0 / 16.1 | 37.9 / 37.9 | **70.1 / 69.6** |
 
 Tam döngüde makine sıkılaştırılır, yeniden başlatılır, tekrar sıkılaştırılır, geri alınır, bir daha yeniden başlatılır ve
-dosyaları ilk hâliyle karşılaştırılır. RHEL ve Arch Linux gerçek makinede denenmedi.
+dosyaları ilk hâliyle karşılaştırılır. RHEL gerçek makinede denenmedi.
 Level 1, STIG, CVE ve dead-man sonuçları: **[docs/test-results_TR.md](docs/test-results_TR.md)**
 
 ## Güvenli uzaktan sıkılaştırma (dead-man switch)
@@ -166,5 +165,4 @@ sudo ./linuxharden.sh --scan-cve --fail-on high
   sıkılaştırırken **`--apply --deadman <dk>`** kullan ki kilitlenirsen kutu kendini geri alsın.
 - `--unapply` sonrası tam geri dönüş için **reboot önerilir**.
 - `--uninstall` önce hardening'i geri alır, **sonra** OpenSCAP paketlerini kaldırır.
-- Arch Linux'ta SSG desteği olmadığından temel `sysctl` + SSH hardening uygulanır.
 - `--dry-run` ve `--scan` / `--scan-cve` sisteme hiçbir şey yazmaz, güvenle kullanılabilir.

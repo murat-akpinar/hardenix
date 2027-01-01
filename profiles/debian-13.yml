@@ -2,7 +2,6 @@ meta:
   distro: debian
   version: "13"
   pretty_name: Debian 13 (Trixie)
-  arch_fallback: false
 
 packages:
   manager: apt-get

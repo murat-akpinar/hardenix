@@ -2,7 +2,6 @@ meta:
   distro: fedora
   version: ""   # one profile for every release: SSG ships one Fedora datastream
   pretty_name: Fedora Linux
-  arch_fallback: false
 
 packages:
   manager: dnf

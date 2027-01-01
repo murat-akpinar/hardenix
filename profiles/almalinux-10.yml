@@ -2,7 +2,6 @@ meta:
   distro: almalinux
   version: "10"
   pretty_name: AlmaLinux 10
-  arch_fallback: false
 
 packages:
   manager: dnf

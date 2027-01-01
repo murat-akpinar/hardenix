@@ -42,8 +42,7 @@ Her bayrak, dosya ve davranış ayrıntısıyla. Kısa hâli
 ### Denetim — `--scan-lynis`
 
 - [Lynis](https://github.com/CISOfy/lynis) sıkılaştırma endeksi (0-100), uyarılar
-  ve öneriler — OpenSCAP'ten bağımsız bir ikinci görüş ve Arch'ta kullanılabilen
-  tek denetim motoru
+  ve öneriler — OpenSCAP'ten bağımsız bir ikinci görüş
 
 ### Güvenlik
 
@@ -98,7 +97,7 @@ sudo ./linuxharden.sh --install
 
 `--install` aşağıdakileri otomatik yapar:
 
-- Distro'yu tespit eder (`apt-get` / `dnf` / `zypper` / `pacman`)
+- Distro'yu tespit eder (`apt-get` / `dnf` / `zypper`)
 - Ubuntu'da `universe` reposunu etkinleştirir
 - `openscap` ve distro'ya uygun SSG paketini kurar
 - Ubuntu 24.04 ve Debian 13 gibi repo'su yetersiz sistemlerde SCAP içeriğini GitHub'dan indirir (`/usr/share/xml/scap/ssg/content/` altına koyar)
@@ -138,7 +137,7 @@ sudo ./linuxharden.sh --unapply                        # diğer apply'lar gibi g
 - `high` bir kural daha düşük bir kurala bağlı olabilir. RHEL ailesinde `no_empty_passwords`, PAM'i
   authselect yönetene kadar başarısız kalır; onu bir `medium` kural ayarlar. Böyle kurallar listede
   başarısız görünür.
-- Yalnız `--apply` ve `--dry-run` ile çalışır, Arch'ta yoktur.
+- Yalnız `--apply` ve `--dry-run` ile çalışır.
 
 ### DISA STIG
 
@@ -283,7 +282,7 @@ istediğinde bunlara başvur.
 |-----------|----------|
 | `--format <tip>` | `html` \| `json` \| `both` (varsayılan: html; `--schedule` ile json) |
 | `--min-score <N>` | Uyumluluk skoru N'in altındaysa `2` ile çık (CI barajı) |
-| `--fail-on <severity>` | Bekleyen bir CVE en az `critical` \| `high` \| `medium` \| `low` ise `2` ile çık (CI barajı; yalnız `--scan`, `--scan-cve` ve `--schedule`, Arch'ta yok) |
+| `--fail-on <severity>` | Bekleyen bir CVE en az `critical` \| `high` \| `medium` \| `low` ise `2` ile çık (CI barajı; yalnız `--scan`, `--scan-cve` ve `--schedule`) |
 | `--full` | Listeyi ekrana kırpmak yerine tüm bulguları yazdır |
 | `--version` | Yalnız sürümü yazdır — tek satır, root gerekmez |
 
@@ -369,7 +368,6 @@ verilsin ya da verilmesin, başarıda `0` döner.
 meta:
   distro: ubuntu
   version: "22.04"
-  arch_fallback: false
 
 packages:
   manager: apt-get
@@ -445,7 +443,7 @@ SSH host private key'leri ve `sudoers` içerirler.
   Apply'dan sonra oraya eklenen dosyalar korunur; v1.11.6 öncesi yedekler bunları
   ayırt edemez, onları da siler. Hardening'in eklediği paketlerin dosyaları da kalır;
   hardening'in değiştirdikleri apt ve dnf kullanan sistemlerde paketteki hâline döner
-  (paket indirilir). openSUSE ve Arch'ta silinir ya da sıkılaştırılmış kalır.
+  (paket indirilir). openSUSE'de silinir ya da sıkılaştırılmış kalır.
 - **Sonradan yaptığın değişiklikler de geri alınır.** Yedeklenen yollardaki her dosya apply öncesi içeriğine döner;
   apply'dan sonra senin yaptığın değişiklikler dahil (`/etc/fstab`, `/etc/default`, depo dosyaları). `--unapply`
   apply'ı izleyen günler için bir geri alma, aylar sonra sıkılaştırmayı kaldırma yolu değil.
@@ -491,7 +489,6 @@ altında da yalnız hardenix'in bu biçimde adlandırdığı dosyalar silinir.
 
 `null`, o sayının ölçülmediğini gösterir (katman çalışmadı ya da başarısız oldu), sıfır
 demek değildir. Örnek: `jq -r '[.timestamp, .score, .cve_count] | @tsv' history.jsonl`.
-Arch'ta uyum skoru yoktur ve `--scan` satır yazmaz.
 
 Root olarak her çalıştırma ayrıca `/var/lib/linuxharden/logs/run-<tarih>-<pid>.log`'a düz metin
 bir iz bırakır (yalnız root okur, en yeni 100 tutulur): sürüm, argümanlar, zaman
@@ -620,7 +617,7 @@ sudo ./linuxharden.sh --auto-updates off     # "on"un kurduğunu kaldırır
   kernel yaması senin reboot'unu bekler.
 - `off`, `unattended-upgrades` paketine ve dağıtımın kendi ayarına dokunmaz; güncellemelerin
   baştan açık geldiği Ubuntu'da açık kalırlar.
-- `--apply`, `--unapply` ve `--uninstall` buna dokunmaz. Arch'ta yok.
+- `--apply`, `--unapply` ve `--uninstall` buna dokunmaz.
 
 > Bunu [zamanlı taramayla](#zamanlı-tarama) eşleştirerek sürekli çıkan yeni CVE'leri yakala;
 > `--fail-on` / `--min-score` ile CI'da deploy'ları kapıda durdur.

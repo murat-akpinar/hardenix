@@ -2,7 +2,6 @@ meta:
   distro: rocky
   version: "8"
   pretty_name: Rocky Linux 8
-  arch_fallback: false
 
 packages:
   manager: dnf

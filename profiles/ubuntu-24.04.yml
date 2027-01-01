@@ -2,7 +2,6 @@ meta:
   distro: ubuntu
   version: "24.04"
   pretty_name: Ubuntu 24.04 LTS
-  arch_fallback: false
 
 packages:
   manager: apt-get

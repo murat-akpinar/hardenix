@@ -2,7 +2,6 @@ meta:
   distro: opensuse-leap
   version: "16.1"
   pretty_name: openSUSE Leap 16.1
-  arch_fallback: false
 
 packages:
   manager: zypper

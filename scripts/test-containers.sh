@@ -28,7 +28,6 @@ if [[ $# -eq 0 ]]; then
             rocky-*)         images+=("rockylinux/rockylinux:${name##*-}") ;;
             ubuntu-*)        images+=("ubuntu:${name##*-}") ;;
             rhel-*)          echo "SKIP $name: the UBI repos have no SCAP packages" ;;
-            arch)            echo "SKIP $name: no SCAP content" ;;
             *)               echo "no image known for profiles/$name.yml"; exit 1 ;;
         esac
     done

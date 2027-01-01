@@ -2,7 +2,6 @@ meta:
   distro: debian
   version: "12"
   pretty_name: Debian 12 (Bookworm)
-  arch_fallback: false
 
 packages:
   manager: apt-get

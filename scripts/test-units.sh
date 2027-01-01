@@ -255,7 +255,7 @@ ExecStart=dnf --refresh --setopt=*.skip_if_unavailable=False -q makecache
 ." auto_service dnf
 check "dnf service, Amazon"    0 "ExecStart=dnf --releasever=latest --refresh" auto_service dnf --releasever=latest
 check "zypper service"         0 "ExecStart=zypper patch -y --category security" auto_service zypper
-check "no service for pacman"  1 "" auto_service pacman
+check "no service, unknown"    1 "" auto_service nosuch
 
 # ── Gates ─────────────────────────────────────────────────────────────────────
 check "score meets"            0 "Score 50.0% meets" min_score 50
@@ -278,7 +278,8 @@ check "SELinux store not backed up" 0 "dirs=[/etc/ssh /etc/selinux/config /etc/s
 check "audit-rules missing"    0 "Installed audit-rules" audit_rules "audit" 0
 check "audit-rules: no repo"   0 "will not be applied" audit_rules "audit" 1
 check "audit-rules present"    0 "[]" audit_rules "audit audit-rules" 0
-check "arch fallback"          0 "mode=apply_arch" conf "$ROOT/profiles/arch.yml" apply 2
+printf 'packages: {manager: pacman}\n' > "$WORK/pacman.yml"
+check "unsupported manager"    1 "unsupported packages.manager: pacman" conf "$WORK/pacman.yml" scan 2
 for f in "$ROOT"/profiles/*.yml; do
     for level in 1 2; do check "${f##*/} level $level" 0 "mode=scan" conf "$f" scan "$level"; done
 done

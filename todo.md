@@ -60,10 +60,6 @@ yalnız incelemede görüldü, düzeltmeden önce yeniden üretilir. Satır numa
 - [ ] **Sabit SSG sürümü:** GitHub'dan indirme "latest" alıyor.
 - [ ] **Siteye özel değerler** (parola süresi vb. XCCDF değerleri): tasarım ister.
 
-### Karar bekleyen
-
-- [ ] **Arch fallback silinsin mi?** Gerçek Arch'ta hiç denenmedi, SSH parola girişini kapatıyor. Öneri: sil.
-
 ### Dışarıyı bekleyen
 
 - [ ] **SSG:** `require_singleuser_auth` [#15583](https://github.com/ComplianceAsCode/content/issues/15583),
@@ -88,6 +84,7 @@ yalnız incelemede görüldü, düzeltmeden önce yeniden üretilir. Satır numa
 - **Yeni güvenlik modülleri:** firewall sihirbazı, fail2ban, AIDE zamanlama, mount sıkılaştırma ve benzerleri (2027-01-01).
   SSG ile çakışır, her biri ayrı geri alma borcu getirir. Bilinen bedel: sıkılaştırılan makinede firewall politikası yok.
 - **Yeni dağıtım**, mevcut P0–P2 bitmeden.
+- **Arch Linux** (2027-01-01): SSG içeriği yok; gerçek makinede hiç denenmeyen fallback kaldırıldı (v1.29.0).
 - **Web UI / merkezî filo yönetimi** (2027-01-01): filo için Ansible + `--yes`, `--format json`, çıkış kodları.
 - **Container/imaj taraması, SIEM, ajan mimarisi:** Trivy/Grype, Vuls/OSV, Wazuh bunu yapıyor.
 - **Script'i modüllere bölmek ya da başka dile yazmak:** tek dosya dağıtım modeli korunur.

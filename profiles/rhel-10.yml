@@ -2,7 +2,6 @@ meta:
   distro: rhel
   version: "10"
   pretty_name: Red Hat Enterprise Linux 10
-  arch_fallback: false
 
 packages:
   manager: dnf

@@ -2,7 +2,6 @@ meta:
   distro: rocky
   version: "10"
   pretty_name: Rocky Linux 10
-  arch_fallback: false
 
 packages:
   manager: dnf

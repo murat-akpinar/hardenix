@@ -2,7 +2,6 @@ meta:
   distro: rhel
   version: "9"
   pretty_name: Red Hat Enterprise Linux 9
-  arch_fallback: false
 
 packages:
   manager: dnf

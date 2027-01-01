@@ -2,7 +2,6 @@ meta:
   distro: amzn
   version: "2023"
   pretty_name: Amazon Linux 2023
-  arch_fallback: false
 
 packages:
   manager: dnf

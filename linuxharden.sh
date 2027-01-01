@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.28.10"
+readonly SCRIPT_VERSION="1.29.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -77,7 +77,7 @@ ONLY_SEVERITY=""         # --only-severity: apply only the rules of this severit
 # Populated by parse_conf
 # Extra dnf options for every security query and upgrade (see detect_distro).
 DNF_SEC_OPTS=()
-PKG_MANAGER="" OSCAP_PKG="" SSG_PKG="" XML_PATH="" PROFILE_ID="" ARCH_FALLBACK="false"
+PKG_MANAGER="" OSCAP_PKG="" SSG_PKG="" XML_PATH="" PROFILE_ID=""
 META_DISTRO="" META_VERSION=""   # meta.distro / meta.version — sanity-check --conf
 LYNIS_PKG=""            # packages.lynis (default: lynis) — for --install / --scan-lynis
 OVAL_URL=""             # scap.oval_url: vendor CVE/OVAL feed for --scan-cve
@@ -550,7 +550,7 @@ detect_distro() {
     # not the selected level — so a fresh box reads "None" instead of looking
     # hardened. Only relevant to the CIS compliance modes.
     case "$MODE" in
-        scan|scan_compliance|scan_arch|scan_compliance_arch|scan_lynis|apply|unapply|apply_arch|unapply_arch)
+        scan|scan_compliance|scan_lynis|apply|unapply)
             local applied; applied=$(cat "$STATE_FILE" 2>/dev/null || true)
             if [[ -n "$applied" ]]; then
                 log_info "Hardening applied: ${applied}"
@@ -573,10 +573,7 @@ resolve_profile() {
         return
     fi
 
-    # Rolling releases (Arch) ship no VERSION_ID, so DISTRO_VERSION falls back to
-    # the literal "rolling" and the two versioned candidates both resolve to
-    # <id>-rolling.yml — which no profile is named. The bare <id>.yml is what
-    # makes profiles/arch.yml reachable at all.
+    # The bare <id>.yml is for distros without a per-version profile (fedora.yml).
     local candidates=(
         "${DISTRO_ID}-${DISTRO_VERSION}.yml"
         "${DISTRO_ID}-${DISTRO_VERSION_MAJOR}.yml"
@@ -609,7 +606,6 @@ check_pyyaml() {
     log_error "python3-yaml (pyyaml) is required to parse .yml profiles."
     if   command -v apt-get &>/dev/null; then echo -e "  Install: ${BOLD}apt-get install python3-yaml${NC}"
     elif command -v dnf     &>/dev/null; then echo -e "  Install: ${BOLD}dnf install python3 python3-pyyaml${NC}"
-    elif command -v pacman  &>/dev/null; then echo -e "  Install: ${BOLD}pacman -S python-yaml${NC}"
     elif command -v zypper  &>/dev/null; then echo -e "  Install: ${BOLD}zypper install python3-PyYAML${NC}"
     fi
     exit 1
@@ -659,7 +655,6 @@ print(f'LYNIS_PKG={q(pkgs.get("lynis","lynis"))}')
 print(f'XML_PATH={q(scap.get("xml_path",""))}')
 print(f'OVAL_URL={q(scap.get("oval_url",""))}')
 print(f'PROFILE_ID={q(profile_id)}')
-print(f'ARCH_FALLBACK={q(str(meta.get("arch_fallback", False)).lower())}')
 print(f'META_DISTRO={q(meta.get("distro",""))}')
 print(f'META_VERSION={q(str(meta.get("version","")))}')
 # Restoring the SELinux policy store from an archive leaves a box that freezes at boot.
@@ -683,10 +678,14 @@ PYEOF
     eval "$output"
 
     if [[ -z "$PKG_MANAGER" ]]; then log_error "Invalid .yml: missing packages.manager"; exit 1; fi
+    # Every package step is a case on this: an unknown one would do nothing and report success.
+    if [[ "$PKG_MANAGER" != @(apt-get|dnf|yum|zypper) ]]; then
+        log_error "Invalid .yml: unsupported packages.manager: $(strip_ctl <<< "$PKG_MANAGER")"
+        exit 1
+    fi
 
     # A hand-picked --conf is easy to get wrong, and the failure is quiet: the
-    # wrong datastream, the wrong package manager, or — with arch_fallback — the
-    # basic Arch path on a box that has full SCAP content.
+    # wrong datastream or the wrong package manager.
     if [[ -n "$META_DISTRO" && -n "${DISTRO_ID:-}" && "$META_DISTRO" != "$DISTRO_ID" ]]; then
         log_warn "Profile targets '${META_DISTRO}${META_VERSION:+ $META_VERSION}' but this machine is '${DISTRO_ID} ${DISTRO_VERSION:-}'."
         echo -e "  Continuing with $(basename "$CONF_FILE") as asked — expect wrong paths if that was not deliberate." >&2
@@ -695,13 +694,6 @@ PYEOF
     if [[ "$ENV_PROFILE" == stig && -z "$PROFILE_ID" ]]; then
         log_error "--level stig: no STIG baseline for this distro ($(basename "$CONF_FILE") has no scap.profiles.stig)."
         exit 1
-    fi
-
-    if [[ "$ARCH_FALLBACK" == "true" ]]; then
-        case "$MODE" in
-            scan|scan_compliance|apply|unapply) MODE="${MODE}_arch" ;;
-        esac
-        return
     fi
 
     if [[ -z "$XML_PATH" ]];   then log_error "Invalid .yml: missing scap.xml_path"; exit 1; fi
@@ -799,8 +791,6 @@ check_dependencies() {
 # ── Active Service Detection ──────────────────────────────────────────────────
 
 detect_active_services() {
-    [[ "$ARCH_FALLBACK" == "true" ]] && return
-
     local detected=() rules_to_add=()
     local label units rules r
 
@@ -1442,7 +1432,6 @@ snapshot_packages() {
         # `apt-get remove` from the reconcile diff.
         apt-get)        dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' 2>/dev/null | awk '$1=="ii"{print $2}' ;;
         dnf|yum|zypper) rpm -qa --qf '%{NAME}\n' 2>/dev/null ;;
-        pacman)         pacman -Qq 2>/dev/null ;;
     esac | sort -u
 }
 
@@ -1452,7 +1441,6 @@ pkg_install() {
         apt-get) apt-get install -y "$@" ;;
         dnf|yum) "$PKG_MANAGER" install -y "$@" ;;
         zypper)  zypper install -y "$@" ;;
-        pacman)  pacman -S --noconfirm "$@" ;;
     esac
 }
 
@@ -1712,7 +1700,6 @@ pkg_owns() {
     case "$PKG_MANAGER" in
         apt-get)        dpkg -S "$1" ;;
         dnf|yum|zypper) rpm -qf "$1" ;;
-        pacman)         pacman -Qo "$1" ;;
         *)              return 1 ;;
     esac &>/dev/null
 }
@@ -1858,8 +1845,6 @@ pkg_lock_holder() {
         zypper)
             [[ -s /run/zypp.pid ]] && pid=$(cat /run/zypp.pid 2>/dev/null)
             [[ -n "$pid" ]] && ! kill -0 "$pid" 2>/dev/null && pid="" ;;
-        pacman)
-            [[ -e /var/lib/pacman/db.lck ]] && { echo "/var/lib/pacman/db.lck"; return 0; } ;;
     esac
     if [[ -n "$pid" ]]; then echo "${pid} ($(cat "/proc/${pid}/comm" 2>/dev/null || echo '?'))"; fi
     return 0
@@ -2703,7 +2688,6 @@ install_lynis_pkg() {
         apt-get) apt-get install -y $LYNIS_PKG || rc=$? ;;
         dnf|yum) "$PKG_MANAGER" install -y $LYNIS_PKG || rc=$? ;;
         zypper)  zypper install -y $LYNIS_PKG || rc=$? ;;
-        pacman)  pacman -S --noconfirm $LYNIS_PKG || rc=$? ;;
     esac
 
     if [[ $rc -ne 0 ]]; then
@@ -2749,8 +2733,6 @@ run_install_deps() {
             pm="dnf"; py_pkg="python3-pyyaml" ;;
         opensuse*|sles)
             pm="zypper"; py_pkg="python3-PyYAML" ;;
-        arch)
-            pm="pacman"; py_pkg="python-yaml" ;;
         *)
             log_error "Unsupported distro for automatic installation: $DISTRO_ID"
             exit 1 ;;
@@ -2786,59 +2768,50 @@ run_install_deps() {
         dnf)     dnf install -y python3 "$py_pkg" ;;
         # python3: PyYAML alone brings only python3.13, without the python3 command.
         zypper)  zypper install -y python3 "$py_pkg" ;;
-        pacman)  pacman -S --noconfirm "$py_pkg" ;;
     esac
 
     # Parse the profile to get PKG_MANAGER, OSCAP_PKG, SSG_PKG, XML_PATH, LYNIS_PKG
     parse_conf
 
     if [[ "$component" != "lynis" ]]; then
-        if [[ "$ARCH_FALLBACK" == "true" ]]; then
-            # Arch: openscap only, no SSG
-            log_info "Arch Linux: installing openscap (no SSG available)..."
-            pacman -S --noconfirm openscap
-            log_info "Use --apply for basic hardening mode."
-        else
-            # Install openscap
-            log_info "Installing OpenSCAP (${OSCAP_PKG})..."
+        # Install openscap
+        log_info "Installing OpenSCAP (${OSCAP_PKG})..."
+        # shellcheck disable=SC2086
+        case "$PKG_MANAGER" in
+            apt-get) apt-get install -y $OSCAP_PKG ;;
+            dnf)     dnf install -y $OSCAP_PKG ;;
+            zypper)  zypper install -y $OSCAP_PKG ;;
+        esac
+
+        # At its first scan oscap creates an empty rpm database: Debian 12 in ~/.rpmdb,
+        # the default there, Ubuntu 24.04 in /var/lib/rpm. Do it here: a scan must not write.
+        if [[ "$PKG_MANAGER" == "apt-get" ]] && command -v rpm &>/dev/null; then
+            { rpm --initdb && rpm --dbpath /var/lib/rpm --initdb; } \
+                || log_warn "No rpm database: the first scan will create an empty one."
+        fi
+
+        # Install SSG packages from distro repo (best-effort)
+        if [[ -n "$SSG_PKG" ]]; then
+            log_info "Installing SCAP Security Guide (${SSG_PKG})..."
             # shellcheck disable=SC2086
             case "$PKG_MANAGER" in
-                apt-get) apt-get install -y $OSCAP_PKG ;;
-                dnf)     dnf install -y $OSCAP_PKG ;;
-                zypper)  zypper install -y $OSCAP_PKG ;;
-                pacman)  pacman -S --noconfirm $OSCAP_PKG ;;
+                apt-get) apt-get install -y $SSG_PKG 2>/dev/null \
+                    || log_warn "Some SSG packages not in distro repo — will try GitHub." ;;
+                dnf)    dnf install -y $SSG_PKG ;;
+                zypper) zypper install -y $SSG_PKG ;;
             esac
-
-            # At its first scan oscap creates an empty rpm database: Debian 12 in ~/.rpmdb,
-            # the default there, Ubuntu 24.04 in /var/lib/rpm. Do it here: a scan must not write.
-            if [[ "$PKG_MANAGER" == "apt-get" ]] && command -v rpm &>/dev/null; then
-                { rpm --initdb && rpm --dbpath /var/lib/rpm --initdb; } \
-                    || log_warn "No rpm database: the first scan will create an empty one."
-            fi
-
-            # Install SSG packages from distro repo (best-effort)
-            if [[ -n "$SSG_PKG" ]]; then
-                log_info "Installing SCAP Security Guide (${SSG_PKG})..."
-                # shellcheck disable=SC2086
-                case "$PKG_MANAGER" in
-                    apt-get) apt-get install -y $SSG_PKG 2>/dev/null \
-                        || log_warn "Some SSG packages not in distro repo — will try GitHub." ;;
-                    dnf)    dnf install -y $SSG_PKG ;;
-                    zypper) zypper install -y $SSG_PKG ;;
-                esac
-            fi
-
-            # If XML content is still missing, download from GitHub
-            if [[ -n "$XML_PATH" && ! -f "$XML_PATH" ]]; then
-                log_warn "SCAP content not found: $XML_PATH"
-                install_ssg_from_github
-            else
-                log_info "SCAP content: $XML_PATH"
-            fi
-
-            local ver; ver=$(oscap --version 2>&1 | awk 'NR==1{print $NF}')
-            log_info "oscap ${ver} — ready"
         fi
+
+        # If XML content is still missing, download from GitHub
+        if [[ -n "$XML_PATH" && ! -f "$XML_PATH" ]]; then
+            log_warn "SCAP content not found: $XML_PATH"
+            install_ssg_from_github
+        else
+            log_info "SCAP content: $XML_PATH"
+        fi
+
+        local ver; ver=$(oscap --version 2>&1 | awk 'NR==1{print $NF}')
+        log_info "oscap ${ver} — ready"
     fi
 
     if [[ "$component" != "openscap" ]]; then
@@ -3626,11 +3599,6 @@ run_scan_cve() {
     log_section "CVE / Vulnerability Scan"
     require_native_profile
 
-    if [[ "$ARCH_FALLBACK" == "true" ]]; then
-        log_error "CVE scan is not supported on this distro."
-        exit 1
-    fi
-
     case "$PKG_MANAGER" in
         dnf|yum) scan_cve_dnf ;;     # RHEL family → native errata
         *)       scan_cve_oval ;;    # apt-get / zypper → OVAL feed
@@ -3797,10 +3765,6 @@ enable_auto_updates_timer() {
 run_auto_updates() {
     log_section "Automatic Security Updates (--auto-updates ${AUTO_UPDATES})"
     require_native_profile
-    if [[ "$PKG_MANAGER" == pacman ]]; then
-        log_error "Arch has no security-only update channel — nothing was changed."
-        exit 1
-    fi
     lock_run
 
     if [[ "$AUTO_UPDATES" == off ]]; then
@@ -4021,7 +3985,6 @@ security_updates() {
             zypper -q list-patches --category security \
                 | awk -F'|' 'NR>2 {gsub(/ /,"",$2); if($2) print $2}'
             ;;
-        pacman) : ;;  # Arch has no security-only channel
     esac
 }
 
@@ -4070,11 +4033,6 @@ run_fix_cve() {
     log_section "Security Patching (--fix-cve)"
     require_native_profile
 
-    if [[ "$ARCH_FALLBACK" == "true" || "$PKG_MANAGER" == "pacman" ]]; then
-        log_warn "Arch has no security-only update channel."
-        log_info "Use ${BOLD}pacman -Syu${NC} to apply all updates."
-        return
-    fi
     pkg_lock_check "$PKG_MANAGER" true
 
     # Refresh metadata so the security list is current. apt-get update exits 0
@@ -5147,9 +5105,6 @@ run_uninstall() {
         zypper)
             zypper remove -y $OSCAP_PKG $SSG_PKG $lynis_rm || rc=$?
             ;;
-        pacman)
-            pacman -Rns --noconfirm openscap $lynis_rm || rc=$?
-            ;;
     esac
 
     if [[ $rc -ne 0 ]]; then
@@ -5162,144 +5117,6 @@ run_uninstall() {
         exit 1
     fi
     log_warn "A reboot is strongly recommended."
-}
-
-# ── Arch Fallback ─────────────────────────────────────────────────────────────
-
-run_scan_arch() {
-    [[ -n "$MIN_SCORE" ]] && log_warn "--min-score is not supported on Arch (no compliance score) — ignoring."
-    log_warn "Arch: full SCAP not available (no SSG)."
-    arch_basic_check
-    echo ""
-    if command -v lynis &>/dev/null; then
-        run_scan_lynis
-    else
-        log_warn "Lynis not installed — skipping audit layer (enable with --install-lynis)."
-    fi
-}
-
-run_scan_compliance_arch() {
-    [[ -n "$MIN_SCORE" ]] && log_warn "--min-score is not supported on Arch (no compliance score) — ignoring."
-    log_warn "Arch: full SCAP not available (no SSG)."
-    arch_basic_check
-}
-
-run_unapply_arch()  { run_unapply; }
-
-run_apply_arch() {
-    if [[ "$DRY_RUN" == true ]]; then
-        log_section "Dry Run — Arch Basic Hardening Preview"
-        log_warn "Would apply: sysctl kernel params, sshd_config, core dump limits."
-        arch_basic_check
-        # Exclusions are not applied on this path, so they must not mute it.
-        EXCLUSION_RULES="" warn_ssh_lockout
-        return
-    fi
-    apply_guards
-    log_warn "Arch: applying basic hardening (no SSG)."
-    log_warn "SSH root login and password authentication will be disabled — only key logins keep working."
-    EXCLUSION_RULES="" warn_ssh_lockout
-    echo ""
-    confirm "Continue?" || { log_warn "Aborted."; exit 0; }
-    survive_hangup
-    run_hook "$HOOK_PRE" "pre_hardening"
-    arch_basic_harden
-    if [[ -n "$DEADMAN_MIN" ]]; then
-        arm_deadman "$DEADMAN_MIN" \
-            || log_warn "Countdown not restarted — the revert armed before the fixes may still fire."
-    fi
-    return 0
-}
-
-arch_basic_check() {
-    log_section "Basic Security Check (Arch)"
-    local pass=0 fail=0
-
-    _chk() {
-        local label="$1"; shift
-        if eval "$*" &>/dev/null; then
-            echo -e "  ${GREEN}[PASS]${NC} $label"; pass=$((pass + 1))
-        else
-            echo -e "  ${RED}[FAIL]${NC} $label"; fail=$((fail + 1))
-        fi
-    }
-
-    _chk "SSH PermitRootLogin disabled"    "grep -qE '^PermitRootLogin (no|prohibit-password)' /etc/ssh/sshd_config"
-    _chk "SSH PasswordAuthentication off"  "grep -qE '^PasswordAuthentication no' /etc/ssh/sshd_config"
-    _chk "Firewall active"                 "systemctl is-active ufw nftables iptables 2>/dev/null | grep -q active"
-    _chk "auditd running"                  "systemctl is-active auditd"
-    _chk "Core dumps disabled"             "grep -qE '^\*\s+hard\s+core\s+0' /etc/security/limits.conf"
-    _chk "ASLR enabled (=2)"               "sysctl kernel.randomize_va_space 2>/dev/null | grep -q '= 2'"
-    _chk "IPv4 forwarding disabled"        "sysctl net.ipv4.ip_forward 2>/dev/null | grep -q '= 0'"
-    _chk "SYN cookies enabled"             "sysctl net.ipv4.tcp_syncookies 2>/dev/null | grep -q '= 1'"
-    _chk "dmesg restricted"                "sysctl kernel.dmesg_restrict 2>/dev/null | grep -q '= 1'"
-
-    echo ""
-    echo -e "  ${GREEN}Pass: $pass${NC}  ${RED}Fail: $fail${NC}"
-}
-
-arch_basic_harden() {
-    log_section "Basic Hardening (Arch)"
-
-    mkdir -p "$BACKUP_BASE"
-    local backup_dir
-    if ! backup_dir=$(create_backup); then
-        log_error "Backup failed — hardening aborted, the system is unchanged."
-        exit 1
-    fi
-
-    arm_before_changes
-    echo "Arch basic hardening (incomplete)" > "$STATE_FILE"
-    cat > /etc/sysctl.d/99-linuxharden.conf <<'EOF'
-net.ipv4.ip_forward = 0
-net.ipv4.conf.all.send_redirects = 0
-net.ipv4.conf.default.send_redirects = 0
-net.ipv4.conf.all.accept_redirects = 0
-net.ipv4.conf.default.accept_redirects = 0
-net.ipv4.conf.all.accept_source_route = 0
-net.ipv4.conf.all.log_martians = 1
-net.ipv4.tcp_syncookies = 1
-net.ipv6.conf.all.accept_redirects = 0
-kernel.randomize_va_space = 2
-kernel.dmesg_restrict = 1
-kernel.kptr_restrict = 2
-kernel.yama.ptrace_scope = 1
-fs.protected_hardlinks = 1
-fs.protected_symlinks = 1
-EOF
-    sysctl --system 2>/dev/null | tail -3
-    log_info "sysctl params applied"
-
-    local sshd_conf="/etc/ssh/sshd_config"
-    if [[ -f "$sshd_conf" ]]; then
-        sed -i 's/^#*PermitRootLogin.*/PermitRootLogin no/'              "$sshd_conf"
-        sed -i 's/^#*PasswordAuthentication.*/PasswordAuthentication no/' "$sshd_conf"
-        sed -i 's/^#*X11Forwarding.*/X11Forwarding no/'                  "$sshd_conf"
-        sed -i 's/^#*MaxAuthTries.*/MaxAuthTries 3/'                      "$sshd_conf"
-        systemctl is-active sshd &>/dev/null && systemctl restart sshd || true
-        log_info "sshd_config hardened"
-    fi
-
-    # Idempotent: this used to append two lines on every run, so limits.conf grew
-    # a duplicate pair per apply.
-    if grep -qE '^\*[[:space:]]+hard[[:space:]]+core[[:space:]]+0' /etc/security/limits.conf 2>/dev/null; then
-        log_info "Core dumps already disabled"
-    else
-        printf '* hard core 0\n* soft core 0\n' >> /etc/security/limits.conf
-        log_info "Core dumps disabled"
-    fi
-
-    run_hook "$HOOK_POST" "post_hardening"
-    # Without this list --unapply removes every file added since the backup.
-    backed_files > "${backup_dir}/files_after.txt" || true
-
-    # Same contract as run_apply(): record the applied state so the banner shows
-    # a hardened box instead of "None".
-    echo "Arch basic hardening" > "$STATE_FILE" 2>/dev/null || true
-
-    log_info "Backup at: $backup_dir"
-    log_warn "Review changes and reboot."
-    echo -e "  To revert: ${BOLD}sudo ${SELF_CMD} --unapply${NC}"
 }
 
 # ── Cleanup ───────────────────────────────────────────────────────────────────
@@ -5412,21 +5229,8 @@ main() {
     check_pyyaml
     parse_conf
 
-    if [[ -n "$FAIL_ON" && "$ARCH_FALLBACK" == "true" ]]; then
-        log_error "--fail-on is not supported on Arch (no CVE severity data)."
-        exit 1
-    fi
-
-    if [[ -n "$ONLY_SEVERITY" && "$ARCH_FALLBACK" == "true" ]]; then
-        log_error "--only-severity is not supported on Arch (no SCAP rules)."
-        exit 1
-    fi
-
     # CVE scan needs only oscap + the OVAL feed — skip the XCCDF/profile prep.
-    # Arch fallback modes skip it entirely: they have no SCAP datastream, and
-    # check_dependencies would abort on the profile's empty xml_path.
-    if [[ "$ARCH_FALLBACK" != "true" \
-          && "$MODE" != "unapply" && "$MODE" != "uninstall" \
+    if [[ "$MODE" != "unapply" && "$MODE" != "uninstall" \
           && "$MODE" != "scan_cve" && "$MODE" != "fix_cve" && "$MODE" != "scan_lynis" \
           && "$MODE" != "auto_updates" ]]; then
         # Service protection only matters for --apply (it stops hardening from
@@ -5464,10 +5268,6 @@ main() {
         apply)                run_apply ;;
         unapply)              run_unapply ;;
         uninstall)            run_uninstall ;;
-        scan_arch)            run_scan_arch ;;
-        scan_compliance_arch) run_scan_compliance_arch ;;
-        apply_arch)           run_apply_arch ;;
-        unapply_arch)         run_unapply_arch ;;
     esac
 }
 

@@ -148,5 +148,4 @@ CVE numbers depend on the day of the scan and will not repeat exactly.
 ## Not tested
 
 - **RHEL 8, 9 and 10:** no subscription image; the profiles share their code with Rocky and AlmaLinux.
-- **Arch Linux:** the basic fallback has not been run on a real machine.
 - Fedora 43 and 44 beyond CVE scans in a container, desktop installs (GDM), physical machines.

@@ -31,10 +31,6 @@ for path in files:
     conf = yaml.safe_load(path.read_text(encoding='utf-8'))
     scap = conf.get('scap') or {}
     ds = Path(scap.get('xml_path') or '').name
-    if not ds and (conf.get('meta') or {}).get('arch_fallback'):
-        print(f"SKIP {path.name}: no SCAP content (arch_fallback)")
-        skipped += 1
-        continue
     if ds in DISTRO_ONLY and not (content / ds).is_file():
         print(f"SKIP {path.name}: not checkable, {ds} comes only with the distro package")
         skipped += 1

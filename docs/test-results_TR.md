@@ -147,5 +147,4 @@ CVE sayıları taramanın yapıldığı güne bağlıdır, birebir tekrarlanmaz.
 ## Denenmeyenler
 
 - **RHEL 8, 9 ve 10:** abonelikli imaj yok; profiller Rocky ve AlmaLinux ile aynı kodu kullanıyor.
-- **Arch Linux:** temel sıkılaştırma gerçek makinede çalıştırılmadı.
 - Fedora 43 ve 44 (konteynerdeki CVE taraması dışında), masaüstü kurulumlar (GDM), fiziksel makineler.
