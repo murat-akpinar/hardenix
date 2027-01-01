@@ -539,6 +539,7 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       anahtarla giriş ve sudo çalıştı, %95.3. Bütün profillerde politika yazan kurallar Alma 8/9/10 datastream'lerinden tarandı;
       CIS'inkiler `DEFAULT:*` yazıyor. Aynı turda v1.28.9'un fcontext düzeltmesi Alma 8/9/10 STIG'de dead-man + reboot ile
       doğrulandı. Denenmedi: Rocky ve RHEL (aynı kod), RSA anahtarlı yöneticiyle kuralların uygulanması.
+      RSA yolu sonradan Alma 9'da sınandı (apply, reboot, ikinci apply, unapply): hata yok.
 - [ ] **Leap 16.1'de apply sonrası doğrulama taraması bir kez takıldı** (2027-01-01): `oscap` 17 dakikada 2 sn CPU, 72 iş
       parçacığı `futex`'te, D-Bus bağlantısı açık. Öldürülünce araç "only the check failed" dedi; aynı makinede yeniden tarama
       25 sn, temiz snapshot'tan ikinci tam döngüde de tekrar etmedi. Bugün sınır `--timeout` (3600 sn). Tekrar ederse `gdb` ile yığın al.

@@ -87,6 +87,9 @@ Runs recorded before v1.28.3 did not all include every step; the sections below 
 - L1 and L2 use the same profile on Leap 16.
 - **AlmaLinux 9 STIG with only an ed25519 admin key** ends at 95.3 % (v1.28.10): the three rules that set
   the FIPS crypto policy are left out. Up to v1.28.9 one of them was still applied and SSH refused the key.
+- **The same machine with an RSA key added** gets all three rules: policy `FIPS:STIG`, 37.9 % → 96.0 %; after a reboot
+  the RSA key and sudo work and ed25519 is refused, as the apply warned. A second apply changed no file in `/etc`, and
+  after `--unapply` existing account lines were unchanged. The rescan reads 44.2 %: the added packages stay.
 - Scores depend on the SCAP content version (0.1.82 / 0.1.83 here) and on the image.
 
 ## Only the high-severity rules

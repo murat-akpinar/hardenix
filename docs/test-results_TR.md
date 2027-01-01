@@ -87,6 +87,9 @@ v1.28.3 öncesindeki testlerin hepsi bütün adımları içermiyordu; aşağıda
 - Puanlar SCAP içeriğinin sürümüne (burada 0.1.82 / 0.1.83) ve imaja göre değişir.
 - **Yalnız ed25519 yönetici anahtarı olan AlmaLinux 9'da STIG** %95.3'te kalır (v1.28.10): FIPS kripto
   politikasını yazan üç kural dışarıda bırakılır. v1.28.9'a kadar biri yine uygulanıyor, SSH anahtarı reddediyordu.
+- **Aynı makineye RSA anahtarı eklenince** üç kural da uygulanır: politika `FIPS:STIG`, %37.9 → %96.0; reboot sonrası
+  RSA anahtarı ve sudo çalışır, apply'ın uyardığı gibi ed25519 reddedilir. İkinci apply `/etc`'de dosya değiştirmedi;
+  `--unapply` sonrası var olan hesap satırları aynıydı. Yeniden tarama %44.2: eklenen paketler kalıyor.
 
 ## Yalnız yüksek önemdeki kurallar
 
