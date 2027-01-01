@@ -155,6 +155,8 @@ Compare each profile's SSG fixes with its backup list and add what was missing, 
 - *(scan-cve)* Show the affected package of each CVE on openSUSE Leap ([8711657](https://github.com/murat-akpinar/hardenix/commit/8711657fd5bf164c730134c5b6a45c50b6604ff9))
 - *(scan-cve)* Show the affected package of each CVE on dnf systems ([0f64cf5](https://github.com/murat-akpinar/hardenix/commit/0f64cf5276b27062041b0fb319179a3ca09e0ae7))
 - *(profiles)* Leave requiretty out of debian 12 level 2 ([c2e9dc5](https://github.com/murat-akpinar/hardenix/commit/c2e9dc5cca2d1d05342577cf9baeebdc64c70804))
+- *(apply)* Never remediate rpm_verify rules and back up /usr/lib files ([7d03aa4](https://github.com/murat-akpinar/hardenix/commit/7d03aa40a6aa3b0dbc4730d2ab518e100fd6df06))
+SSG fixes those rules with dnf reinstall or rpm --restore. In the second remediation pass that reverted the sysctl and banner fixes of the first one. The scans still report the rules.
 
 ### 📚 Documentation
 
