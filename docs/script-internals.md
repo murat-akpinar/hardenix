@@ -120,7 +120,11 @@ headline numbers, the worst failing rules and the report path — see *Terminal-
 output* below. In this mode the per-layer summary boxes are suppressed
 (`COMBINED_SCAN=true`); the single-layer flags keep theirs.
 
-Because the optional layers run in a subshell, they cannot report back through
+The optional layers run through `run_layer()`: a subshell with `set -e` on, so a
+layer stops at its first failed step and becomes a warning. `( layer ) || warn`
+would switch `set -e` off for everything the layer calls.
+
+Because that is a subshell, the layers cannot report back through
 globals. Each writes `key=value` lines to `POSTURE_STATS` (a file under `TMP_DIR`)
 via `stat_put()`, and the posture box reads that file.
 
@@ -553,6 +557,8 @@ returns non-zero and `run_apply()` aborts while the system is still untouched.
 The same applies to the queries: a failed or empty `systemctl list-unit-files` or package
 list aborts the apply. `run_apply()` calls `create_backup()` inside `if !`, where bash
 ignores `set -e`, so each step in it returns on its own failure.
+Every function called from `if`, `||` or `&&` follows that rule, and a query whose output
+is read through `< <(…)` is captured first when an empty answer would read as "nothing to do".
 
 `prune_backups()` keeps the newest `--keep N` (default 5) and never touches the
 directory `latest` resolves to, whatever its age — that is the one `--unapply`

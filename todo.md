@@ -28,6 +28,9 @@ yalnız incelemede görüldü, düzeltmeden önce yeniden üretilir. Satır numa
 
 ### P1 — Geri alma ve dead-man
 
+- [ ] **Fix'lerden önce duran bir apply, sonraki `--unapply`'ın eklenen dosyaları silmesine yol açabilir**
+      (2027-01-02, Rocky 9): `incomplete` işareti "no fix was applied" çıkışlarından önce yazılıyor; sonraki apply o
+      yedeği `latest` tutuyor, içinde `files_after.txt` yok. Uyarı VM'de görüldü, silme denenmedi. **Sırada bu.**
 - [x] **Yarıda ölen ikinci apply'dan sonra `--unapply` sonradan eklenen dosyaları silebiliyordu** (v1.29.6): liste
       yerinde kalıyor, yarım çalıştırma `files_pending.txt` ile ayrılıyor.
 - [x] **Dead-man script'i çalıştırıldığı yerden çağırıyordu** (v1.29.7): geri alma `/var/lib/linuxharden/deadman/`
@@ -36,12 +39,12 @@ yalnız incelemede görüldü, düzeltmeden önce yeniden üretilir. Satır numa
       (`pending_*`); servis, kernel argümanı, fcontext kuralı ve `sugroup` kaydını `--unapply` ya da sonraki apply çıkarıyor.
 - [x] **`create_backup()` eksik yedeği kabul ediyordu** (v1.29.9): `if !` içinde `set -e` kapalı; servis ya da paket
       sorgusu başarısız veya boşsa apply duruyor, `--unapply` sorgu hatasını yutmuyor.
-- [ ] **`if !` / `||` içinde çağrılan diğer fonksiyonlar taranmadı:** aynı `set -e` tuzağı. Biter: her birinde
-      korumasız adım kalmıyor.
+- [x] **`if !` / `||` içinde çağrılan fonksiyonlar tarandı** (v1.29.10): `--scan`'in Lynis/CVE katmanlarında `set -e`
+      kapalıydı; `grubby`, feed `mv`, eklenen paket ve `rpm -qc` sorgusu hataları yutuluyordu.
 - [ ] **Sistem hesaplarının kapatılan shell/parolası geri gelmiyor** (`no_shelllogin_for_systemaccounts` ve benzeri).
 - [ ] **`ensure_pam_wheel_group_empty` boşalttığı `sugroup` üyeleri geri gelmiyor:** `/etc/group` yedeklenmiyor
       (yalnız grubu apply yarattıysa siliniyor). Kodda görüldü, VM'de denenmedi.
-- [ ] **Geri alma hataları yutuluyor:** servis `enable/disable/unmask` `|| true`; yedekteki `profile.yml` okunmuyor
+- [ ] **Geri alma hataları yutuluyor:** servis `enable/disable/unmask` `|| true`; `revert_hardening` içindeki `< <(…)` sorgularının (servis, parola süresi) hatası kayboluyor; yedekteki `profile.yml` okunmuyor
       (`--conf` ile apply, düz `--unapply`); yarıda kesilen unapply GRUB'u yeniden üretmiyor; yalnız hardening'in
       koyduğu `sysctl` değeri reboot'a kadar canlı kalıyor.
 

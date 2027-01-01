@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.29.9"
+readonly SCRIPT_VERSION="1.29.10"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1839,15 +1839,16 @@ sugroup_unused() {
 # variables are not arguments.
 kernel_args() {
     command -v grubby >/dev/null 2>&1 || return 0
-    grubby --info=DEFAULT 2>/dev/null | sed -n 's/^args="\(.*\)"$/\1/p' \
-        | tr ' ' '\n' | grep -v -e '^$' -e '^\$' || true
+    local info
+    info=$(grubby --info=DEFAULT 2>/dev/null) || return 1
+    sed -n 's/^args="\(.*\)"$/\1/p' <<< "$info" | tr ' ' '\n' | grep -v -e '^$' -e '^\$' || true
 }
 
 # record_kernel_args <dir> <before> — append "added<TAB>replaced" for each
 # argument this run added. Without a "before" everything would look added.
 record_kernel_args() {
     local before="$2" after new old
-    after=$(kernel_args)
+    after=$(kernel_args) || return 1
     [[ -n "$before" && -n "$after" ]] || return 0
     while IFS= read -r new; do
         old=$(grep -m1 "^${new%%=*}\(=\|$\)" <<< "$before" || true)
@@ -1864,7 +1865,7 @@ record_kernel_args() {
 restore_kernel_args() {
     local new old current opts rc=0
     while IFS=$'\t' read -r new old; do
-        current=$(kernel_args)
+        current=$(kernel_args) || return 1
         grep -qxF -- "$new" <<< "$current" || continue
         opts=(--remove-args="$new")
         [[ -z "$old" ]] || opts+=(--args="$old")
@@ -2000,7 +2001,11 @@ restore_added_conffiles() {
     case "$PKG_MANAGER" in apt-get|dnf|yum) ;; *) return 0 ;; esac
     [[ -s "$1/packages.txt" ]] || return 0
     local tmp pkg exact path p hit dir failed=0 count=0
-    tmp=$(mktemp -d)
+    tmp=$(mktemp -d) || return 1
+    if ! added_conffiles "$1" > "$tmp/added"; then
+        log_error "Could not list the packages the apply added — their config files were not restored."
+        rm -rf "$tmp"; return 1
+    fi
     if ! tar tzf "$1/configs.tar.gz" > "$tmp/held"; then rm -rf "$tmp"; return 1; fi
     while IFS=$'\t' read -r pkg exact path; do
         hit=false
@@ -2023,7 +2028,7 @@ restore_added_conffiles() {
             log_error "Could not restore the packaged ${path} (${pkg}) — check network/repos"
             failed=1
         fi
-    done < <(added_conffiles "$1")
+    done < "$tmp/added"
     rm -rf "$tmp"
     if [[ "$count" -gt 0 ]]; then log_info "Packaged config files restored (${count})"; fi
     return "$failed"
@@ -2034,7 +2039,11 @@ restore_added_conffiles() {
 # profile was gone). BACKUP_DIRS are already back. By ctime: rpm keeps the old mtime.
 restore_rpmsave() {
     case "$PKG_MANAGER" in dnf|yum|zypper) ;; *) return 0 ;; esac
-    local path p hit failed=0 count=0
+    local path p hit list failed=0 count=0
+    if ! list=$(rpm -qc "${@:2}" 2>/dev/null); then
+        log_error "Could not list the config files of the reinstalled packages — .rpmsave files were left in place."
+        return 1
+    fi
     while IFS= read -r path; do
         [[ -n "$(find "${path}.rpmsave" -cnewer "$1/packages.txt" 2>/dev/null || true)" ]] || continue
         hit=false
@@ -2048,7 +2057,7 @@ restore_rpmsave() {
             log_error "Could not restore ${path} from ${path}.rpmsave"
             failed=1
         fi
-    done < <(rpm -qc "${@:2}" 2>/dev/null)
+    done <<< "$list"
     if [[ "$count" -gt 0 ]]; then log_info "Edited config files of reinstalled packages restored (${count})"; fi
     return "$failed"
 }
@@ -3172,10 +3181,10 @@ PYEOF
                 rm -f "$tmp" "${out}.part"
                 log_error "Failed to decompress feed (corrupt download?)"; return 1
             fi
-            mv "${out}.part" "$out"
+            mv "${out}.part" "$out" || { log_error "Could not write the feed: $out"; return 1; }
             rm -f "$tmp"
             ;;
-        *) mv "$tmp" "$out" ;;
+        *) mv "$tmp" "$out" || { log_error "Could not write the feed: $out"; return 1; } ;;
     esac
     log_info "Feed ready: $out"
 }
@@ -4026,6 +4035,14 @@ run_scan_lynis() {
 # All read-only layers in one run: compliance (OpenSCAP) → Lynis audit → CVE scan.
 # Compliance is required (core); Lynis and CVE layers are skipped with a warning
 # when their tooling/feed is missing. --min-score and --fail-on are enforced last.
+# Runs a scan layer in a subshell with set -e on. `( f ) || warn` would turn it off
+# for everything the layer calls; that is why the warning is issued in here.
+run_layer() { # <function> <warning>
+    local rc=0
+    set +e; ( set -e; "$1" ); rc=$?; set -e
+    [[ $rc -eq 0 ]] || log_warn "$2"
+}
+
 run_scan_full() {
     DEFER_MIN_SCORE=true
     COMBINED_SCAN=true
@@ -4047,14 +4064,14 @@ run_scan_full() {
     # rather than globals, which would not survive the subshell boundary.
     log_gap
     if command -v lynis &>/dev/null; then
-        ( run_scan_lynis ) || log_warn "Lynis layer failed — continuing (run --scan-lynis for details)."
+        run_layer run_scan_lynis "Lynis layer failed — continuing (run --scan-lynis for details)."
     else
         log_warn "Lynis not installed — skipping audit layer (enable with --install-lynis)."
     fi
 
     log_gap
     if [[ "$PKG_MANAGER" == "dnf" || "$PKG_MANAGER" == "yum" || -n "$OVAL_URL" ]]; then
-        ( run_scan_cve ) || log_warn "CVE layer failed — continuing (run --scan-cve for details)."
+        run_layer run_scan_cve "CVE layer failed — continuing (run --scan-cve for details)."
     else
         log_warn "No OVAL feed configured (scap.oval_url) — skipping CVE layer."
     fi

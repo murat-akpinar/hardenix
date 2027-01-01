@@ -129,6 +129,20 @@ AlmaLinux 8 ve Amazon Linux 2023'te her CVE'nin yanında yazan paket dnf'in kend
 
 CVE sayıları taramanın yapıldığı güne bağlıdır, birebir tekrarlanmaz.
 
+## `if` ve `||` içinde başarısız adımlar (v1.29.10)
+
+Rocky Linux 9 ve Ubuntu 24.04'te L1 apply ve unapply; `--scan` ayrıca Debian 13 ve openSUSE Leap 16.1'de.
+
+- `--scan` Ubuntu 24.04, Debian 13, Leap 16.1 ve Rocky 9'da (Lynis EPEL'den) üç katmanı da çalıştırdı.
+- Rocky, `grubby` bilerek bozuldu: `--apply` hiçbir düzeltme yapmadan durdu; servisler, `sshd_config`,
+  `login.defs`, grub ve kernel argümanları değişmedi.
+- Rocky, eklenen paketlerin sorgusu bilerek bozuldu: `--unapply` eksik diyerek 1 döndü, ardından
+  `--unapply --from` 0 ile bitirdi.
+- Ubuntu, OVAL feed'i yazılamaz yapıldı: `--scan-cve` 1 döndü, `--scan` CVE katmanını atlanmış gösterdi.
+- İkisinde de servisler, config dosyaları ve kernel argümanları apply öncesiyle aynı kaldı.
+
+VM'de denenmedi: `.rpmsave` geri yüklenirken `rpm -qc` hatası (yalnız birim testi).
+
 ## `--unapply` sonrası ne kalıyor
 
 - Sıkılaştırmanın kurduğu paketler ve varsayılan dosyaları. Bu bilerek böyle.

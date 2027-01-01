@@ -91,6 +91,34 @@ removed_query_fails() { # the package query fails after the apply
     record_removed "$b" || echo failed
     [[ ! -f "$b/packages_removed.txt" ]] && echo no-list
 }
+layers() { # the optional layers of --scan, each failing half-way
+    run_scan() { :; }; print_posture_summary() { :; }; enforce_fail_on() { :; }; command() { :; }
+    run_scan_lynis() { false; echo lynis-went-on; }
+    run_scan_cve() { false; echo cve-went-on; }
+    PKG_MANAGER=dnf; run_scan_full; echo done
+}
+grubby_fails() { # <note | restore>
+    PKG_MANAGER=dnf; command() { :; }; grubby() { return 1; }
+    echo a.service > "$TMP_DIR/services_enabled.txt"; printf 'audit=1\t\n' > "$TMP_DIR/kernel_args.txt"
+    sugroup_exists() { :; }; fcontext_rules() { :; }
+    if [[ $1 == note ]]; then note_before "$TMP_DIR" "$TMP_DIR" && echo ok || echo failed
+    else restore_kernel_args "$TMP_DIR" && echo ok || echo failed; fi
+}
+feed_unmovable() { # <url suffix>
+    curl() { : > "${@: -1}"; }; mv() { return 1; }; python3() { cat >/dev/null; }
+    download_oval_feed "https://x/f$1" "$TMP_DIR/feed" && echo ready || echo failed
+}
+conffiles_query_fails() {
+    PKG_MANAGER=dnf BACKUP_DIRS=/etc; echo bash > "$TMP_DIR/packages.txt"
+    tar czf "$TMP_DIR/configs.tar.gz" -C "$TMP_DIR" packages.txt
+    added_conffiles() { return 1; }
+    restore_added_conffiles "$TMP_DIR" && echo ok || echo failed
+}
+rpmsave_query_fails() {
+    PKG_MANAGER=dnf BACKUP_DIRS=/etc; rpm() { return 1; }
+    restore_rpmsave "$TMP_DIR" pkg && echo ok || echo failed
+}
+no_went_on() { local o; o=$(layers 2>&1); [[ $o == *went-on* ]] && echo "$o" || echo .; }
 args() { parse_args "$@"; echo "mode=$MODE dry=$DRY_RUN env=$ENV_PROFILE format=$REPORT_FORMAT min=$MIN_SCORE keep=$BACKUP_KEEP/$REPORT_KEEP timeout=$OSCAP_TIMEOUT deadman=$DEADMAN_MIN from=$UNAPPLY_FROM."; }
 conf() { # <file> <mode> <level>
     parse_args "--$2" --level "$3"; CONF_FILE=$1; parse_conf
@@ -511,6 +539,16 @@ check "backup: no services"      0 $'refused\nno-latest' backup empty ok
 check "backup: rpm fails"        0 $'refused\nno-latest' backup ok fail
 check "backup: no packages"      0 $'refused\nno-latest' backup ok empty
 check "removed list: rpm fails"  0 $'failed\nno-list' removed_query_fails
+
+# Inside `if`, `||` and `&&` bash ignores set -e: a failed step must still stop or report.
+check "layers: failure stops it"  0 $'CVE layer failed' layers
+check "layers: no step after it"  0 "." no_went_on
+check "grubby fails: note"        0 "failed" grubby_fails note
+check "grubby fails: restore"     0 "failed" grubby_fails restore
+check "feed: plain not moved"     0 "failed" feed_unmovable .xml
+check "feed: unpacked not moved"  0 "failed" feed_unmovable .bz2
+check "conffiles: query fails"    0 "failed" conffiles_query_fails
+check "rpmsave: query fails"      0 "failed" rpmsave_query_fails
 
 echo "${passed} passed, ${failed} failed"
 [[ $failed -eq 0 ]]

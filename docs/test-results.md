@@ -148,6 +148,20 @@ On AlmaLinux 8 and Amazon Linux 2023 the package shown for every CVE matched dnf
 
 CVE numbers depend on the day of the scan and will not repeat exactly.
 
+## Failed steps inside `if` and `||` (v1.29.10)
+
+Rocky Linux 9 and Ubuntu 24.04, L1 apply and unapply; `--scan` also on Debian 13 and openSUSE Leap 16.1.
+
+- `--scan` ran all three layers on Ubuntu 24.04, Debian 13, Leap 16.1 and Rocky 9 (Lynis from EPEL).
+- Rocky, `grubby` broken on purpose: `--apply` stopped before any fix; services, `sshd_config`, `login.defs`,
+  grub and kernel arguments unchanged.
+- Rocky, the query for added packages broken on purpose: `--unapply` exited 1 as incomplete, and
+  `--unapply --from` then finished with exit 0.
+- Ubuntu, the OVAL feed made unwritable: `--scan-cve` exited 1, `--scan` showed the CVE layer as skipped.
+- Both ended with the same services, config files and kernel arguments as before the apply.
+
+Not tried on a VM: a failing `rpm -qc` while restoring `.rpmsave` files (unit test only).
+
 ## What stays after `--unapply`
 
 - Packages the hardening installed, with their default files. This is deliberate.
