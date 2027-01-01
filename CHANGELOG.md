@@ -161,6 +161,8 @@ SSG fixes those rules with dnf reinstall or rpm --restore. In the second remedia
 - *(apply)* Exclude every fips crypto policy rule when only ed25519 keys exist ([d245c24](https://github.com/murat-akpinar/hardenix/commit/d245c248ff16219297f8ebcedd0a54cef67b5afb))
 - *(apply)* Keep password aging from shutting out an admin with an old password ([9caa865](https://github.com/murat-akpinar/hardenix/commit/9caa865e40b56a5f11ea6d6a88e6d6aefcc0a556))
 The existing-account rules expire such a password at once, so an SSH key login runs no command. They are now excluded when root or a sudo account is affected.
+- *(apply)* Warn about the ssh lockout under sudo ([f04b58e](https://github.com/murat-akpinar/hardenix/commit/f04b58ec48abb41db873072f7adf04567d6a2000))
+sudo drops SSH_CONNECTION, so the warning never showed. It no longer asks whether the session is SSH, and it counts admins by sudo rights rather than the sudo/wheel group, which missed grants from sudoers.d.
 
 ### 🚜 Refactor
 
