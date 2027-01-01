@@ -189,6 +189,7 @@ The exit-code contract shipped in v1.2.1 — both READMEs and script-internals c
 - Drop the web UI plan, the script stays on each machine ([274600c](https://github.com/murat-akpinar/hardenix/commit/274600c47b76d81e616d5ae07e29c595f1873a4d))
 - Add a test results page and link it from the READMEs ([42f7120](https://github.com/murat-akpinar/hardenix/commit/42f7120122705237b59f7897117473fad01b223e))
 - *(profiles)* Keep Debian 12 on ANSSI instead of moving it to CIS ([c22f03b](https://github.com/murat-akpinar/hardenix/commit/c22f03b1cd2a3ba094e868cf6aabc74770227449))
+- *(scan)* Explain why debian 12 level 1 stops at 86 % ([11ef30e](https://github.com/murat-akpinar/hardenix/commit/11ef30ebff65069e24fccd9fd922cced3672e409))
 
 ### 🎨 Styling
 
