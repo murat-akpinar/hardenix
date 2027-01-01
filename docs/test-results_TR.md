@@ -73,6 +73,9 @@ v1.28.3 öncesindeki testlerin hepsi bütün adımları içermiyordu; aşağıda
   dönse de puan biraz yüksek ya da düşük çıkabilir.
 - **Fedora düşük başlıyor**, çünkü L2'si CIS değil OSPP. **Leap %70 civarında kalıyor**, çünkü birçok
   kuralın openSUSE düzeltmesi yok ([ayrıntı](usage_TR.md#opensuse-leap-16)).
+- **Debian 12 L1 %86'da kalır**, çünkü profilinde (`standard`) yalnız 43 kural uygulanabiliyor. Beşi ayrı disk bölümü
+  istiyor. Altıncısı `service_ntp_enabled` yanlış fail verir: NTP `ntpsec` olarak açık ve çalışıyor, `ntp.service` ise
+  yalnız bir takma ad ve kontrol onu izlemiyor (v1.28.7).
 - Leap 16'da L1 ve L2 aynı profili kullanır.
 - Puanlar SCAP içeriğinin sürümüne (burada 0.1.82 / 0.1.83) ve imaja göre değişir.
 

@@ -74,6 +74,9 @@ Runs recorded before v1.28.3 did not all include every step; the sections below 
   end up higher or lower although the configuration is back.
 - **Fedora starts low** because its L2 is OSPP, not CIS. **Leap ends around 70 %** because
   many rules have no fix for openSUSE ([details](usage.md#opensuse-leap-16)).
+- **Debian 12 L1 stops at 86 %** because its profile (`standard`) has only 43 rules that apply. Five ask for
+  separate partitions. The sixth, `service_ntp_enabled`, is a false fail: NTP is enabled and running as
+  `ntpsec`, and `ntp.service` is only an alias that the check does not follow (v1.28.7).
 - L1 and L2 use the same profile on Leap 16.
 - Scores depend on the SCAP content version (0.1.82 / 0.1.83 here) and on the image.
 

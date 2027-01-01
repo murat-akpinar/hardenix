@@ -515,6 +515,10 @@ oscap'sız ortamda temiz hata · asılı oscap süre aşımında exit 1. → son
       Denenmedi: Leap 16.0'da apply (konteynerde kurulum ve CVE taraması yapıldı), USB'li fiziksel makine.
 - [ ] **Leap 16 için SSG'ye bildirilecek hatalar:** `require_singleuser_auth` tırnak hatası, `sudoers_validate_passwd`'ın
       `/usr/etc/sudoers`'ı yok sayması, `ssh-keysign` yolu. Düzelince profildeki hariç tutmalar kalkar.
+- [x] **Debian 12 L1 neden %86'da kalıyor?** ✅ (2027-01-01) — hardenix hatası değil. Kalan 6 fail'in 5'i ayrı disk bölümü;
+      `service_ntp_enabled` yanlış fail: SSG `multi-user.target` altında `ntp.service` arıyor, etkin birim `ntpsec.service` (`ntp` takma ad).
+      Skor için symlink eklenmedi. VM (Debian 12, L1): NTP `active`; unapply `systemd-timesyncd`'yi geri kurdu, açık ve senkron.
+      SSG'ye bildirilebilir (bildirilmedi).
 - [x] **Rocky'de GitHub'dan SSG indirme yolu çalışamazdı** ✅ v1.25.3 — Rocky 8/9/10 ve Alma 8/10 dosyası upstream zip'te yok;
       araç 200 MB indirip "arşivde yok" diyordu. Artık indirmeden duruyor ve `dnf reinstall` komutunu yazıyor; tarama da kurulu pakette
       işe yaramayan `install` yerine bunu öneriyor (zypper'da `install --force`). Konteyner, dosya silinmişken: Rocky 9 30 sn → 2 sn,
