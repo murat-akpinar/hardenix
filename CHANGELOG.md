@@ -159,6 +159,15 @@ Compare each profile's SSG fixes with its backup list and add what was missing, 
 SSG fixes those rules with dnf reinstall or rpm --restore. In the second remediation pass that reverted the sysctl and banner fixes of the first one. The scans still report the rules.
 - *(unapply)* Remove selinux file context rules the apply added ([f30f4f8](https://github.com/murat-akpinar/hardenix/commit/f30f4f8b0ef99e5d7a411e0c2124cfbe51af5074))
 - *(apply)* Exclude every fips crypto policy rule when only ed25519 keys exist ([d245c24](https://github.com/murat-akpinar/hardenix/commit/d245c248ff16219297f8ebcedd0a54cef67b5afb))
+- *(apply)* Keep password aging from shutting out an admin with an old password ([9caa865](https://github.com/murat-akpinar/hardenix/commit/9caa865e40b56a5f11ea6d6a88e6d6aefcc0a556))
+The existing-account rules expire such a password at once, so an SSH key login runs no command. They are now excluded when root or a sudo account is affected.
+
+### 🚜 Refactor
+
+- *(profiles)* [**breaking**] Remove the arch linux fallback ([6e40d35](https://github.com/murat-akpinar/hardenix/commit/6e40d3527a3a7867bc4221220ef8a86d4f210328))
+Arch has no SSG content, and the fallback was never run on a real machine. An unknown packages.manager is now refused instead of doing nothing.
+- *(profiles)* [**breaking**] Remove fedora and dnf5 support ([ab686e3](https://github.com/murat-akpinar/hardenix/commit/ab686e374cb133accf7961b2423b266b781a34e2))
+Fedora is rarely run as a server. dnf5 was only there, and answers the security queries differently, so the script now refuses it.
 
 ### 📚 Documentation
 
