@@ -165,6 +165,7 @@ The existing-account rules expire such a password at once, so an SSH key login r
 sudo drops SSH_CONNECTION, so the warning never showed. It no longer asks whether the session is SSH, and it counts admins by sudo rights rather than the sudo/wheel group, which missed grants from sudoers.d.
 - *(apply)* Require one account that can both log in and use sudo ([bfa0cc7](https://github.com/murat-akpinar/hardenix/commit/bfa0cc741558228b39e615d1869bc4be0dd8174f))
 - *(apply)* Keep su open when it is the only way to root ([77bb3e4](https://github.com/murat-akpinar/hardenix/commit/77bb3e4f3e79a1ab466d5448c9d60c7f104f1186))
+- *(apply)* Read sshd's key files and say which logins the lockout checks miss ([a0e1893](https://github.com/murat-akpinar/hardenix/commit/a0e18936c46140c30b18ea8571b88b7ecd3c137f))
 
 ### 🚜 Refactor
 
