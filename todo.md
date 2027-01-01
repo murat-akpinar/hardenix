@@ -34,8 +34,10 @@ yalnız incelemede görüldü, düzeltmeden önce yeniden üretilir. Satır numa
       altındaki root'a özel script + profil kopyasından çalışıyor; checkout silinip reboot edilse de geri alıyor.
 - [x] **Yarıda ölen apply'da açılan servisler açık kalıyordu** (v1.29.8): ilk değişiklikten önceki hal diske yazılıyor
       (`pending_*`); servis, kernel argümanı, fcontext kuralı ve `sugroup` kaydını `--unapply` ya da sonraki apply çıkarıyor.
-- [ ] **`create_backup()` eksik yedeği kabul ediyor:** `systemctl`/paket sorgusu başarısızken "Backup complete";
-      boş servis listesiyle unapply her servisi kapatabilir. Biter: sorgu başarısızsa apply durur.
+- [x] **`create_backup()` eksik yedeği kabul ediyordu** (v1.29.9): `if !` içinde `set -e` kapalı; servis ya da paket
+      sorgusu başarısız veya boşsa apply duruyor, `--unapply` sorgu hatasını yutmuyor.
+- [ ] **`if !` / `||` içinde çağrılan diğer fonksiyonlar taranmadı:** aynı `set -e` tuzağı. Biter: her birinde
+      korumasız adım kalmıyor.
 - [ ] **Sistem hesaplarının kapatılan shell/parolası geri gelmiyor** (`no_shelllogin_for_systemaccounts` ve benzeri).
 - [ ] **`ensure_pam_wheel_group_empty` boşalttığı `sugroup` üyeleri geri gelmiyor:** `/etc/group` yedeklenmiyor
       (yalnız grubu apply yarattıysa siliniyor). Kodda görüldü, VM'de denenmedi.
@@ -70,6 +72,8 @@ yalnız incelemede görüldü, düzeltmeden önce yeniden üretilir. Satır numa
 
 ### İzlenen
 
+- [ ] **Ubuntu 24.04'te bir L1 apply `exit 1` verdi** (2027-01-01, v1.29.9 testi): yedek alındıktan sonra, unapply da 1;
+      log reset'le gitti, üç tekrarda çıkmadı. Tekrar ederse `/tmp` logu ve `latest/*.err` alınır.
 - [ ] **Leap 16.1'de doğrulama taraması bir kez takıldı** (2027-01-01): `oscap` `futex`'te, D-Bus açık; tekrar etmedi.
       Tekrar ederse `gdb` ile yığın al.
 - [ ] **RSA anahtarlı yöneticiyle FIPS yolu** Alma 9'da denendi; Rocky'de denenmedi.

@@ -74,6 +74,23 @@ dead_apply() {
     [[ ! -f "$o/sugroup_created" ]] || echo sugroup
     echo "notes=$(find "$o" -name 'pending_*' | wc -l)"
 }
+backup() { # <ok | fail | empty> for systemctl, then for the package query
+    sed -e "s|^readonly BACKUP_BASE=.*|readonly BACKUP_BASE=$TMP_DIR|" -e "s|^readonly STATE_FILE=.*|readonly STATE_FILE=$TMP_DIR/state|" "$WORK/lib.sh" > "$TMP_DIR/lib.sh"
+    SVC=$1 PKG=$2 bash -c 'source "$1"; trap - EXIT
+        answer() { case $1 in ok) echo "$2" ;; fail) return 1 ;; esac; }
+        systemctl() { answer "$SVC" a.service; }; rpm() { answer "$PKG" bash; }
+        backed_files() { :; }; log_and_home_paths() { :; }; perms() { :; }; account_perms() { :; }; password_aging() { :; }
+        PKG_MANAGER=dnf BACKUP_DIRS= EXCLUSION_PATHS= EXCLUSION_SERVICES= BACKUP_KEEP=0
+        CONF_FILE=/nonexistent DISTRO_PRETTY=x DISTRO_ID=x DISTRO_VERSION=1 PROFILE_ID=x ACTIVE_PROFILE_ID=x
+        ENV_PROFILE=x XML_PATH=x HOOK_ROLLBACK=
+        if ! create_backup >/dev/null; then echo refused; else echo accepted; fi
+        [[ -L "$BACKUP_BASE/latest" ]] && echo latest || echo no-latest' _ "$TMP_DIR/lib.sh"
+}
+removed_query_fails() { # the package query fails after the apply
+    local b=$TMP_DIR; echo bash > "$b/packages.txt"; PKG_MANAGER=dnf; rpm() { return 1; }
+    record_removed "$b" || echo failed
+    [[ ! -f "$b/packages_removed.txt" ]] && echo no-list
+}
 args() { parse_args "$@"; echo "mode=$MODE dry=$DRY_RUN env=$ENV_PROFILE format=$REPORT_FORMAT min=$MIN_SCORE keep=$BACKUP_KEEP/$REPORT_KEEP timeout=$OSCAP_TIMEOUT deadman=$DEADMAN_MIN from=$UNAPPLY_FROM."; }
 conf() { # <file> <mode> <level>
     parse_args "--$2" --level "$3"; CONF_FILE=$1; parse_conf
@@ -486,6 +503,14 @@ check "died apply: sugroup"      0 $'sugroup\nnotes=0' dead_apply died
 check "died apply: then a full"  0 "services=b.service c.timer " dead_apply rerun
 
 check "dead-man: checkout gone" 0 "the profile" deadman_moved
+
+# An incomplete backup makes --unapply disable or reinstall the wrong things: no "Backup complete".
+check "backup: queries answer"   0 $'accepted\nlatest' backup ok ok
+check "backup: systemctl fails"  0 $'refused\nno-latest' backup fail ok
+check "backup: no services"      0 $'refused\nno-latest' backup empty ok
+check "backup: rpm fails"        0 $'refused\nno-latest' backup ok fail
+check "backup: no packages"      0 $'refused\nno-latest' backup ok empty
+check "removed list: rpm fails"  0 $'failed\nno-list' removed_query_fails
 
 echo "${passed} passed, ${failed} failed"
 [[ $failed -eq 0 ]]

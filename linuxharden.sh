@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.29.8"
+readonly SCRIPT_VERSION="1.29.9"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1739,10 +1739,11 @@ PYEOF
 
 # backed_files — every file and link under the backed-up paths.
 backed_files() {
-    local p
+    local p rc=0
     for p in $BACKUP_DIRS; do
-        if [[ -e "$p" || -L "$p" ]]; then find "$p" \( -type f -o -type l \) ! -name "$OWN_FILES"; fi
+        if [[ -e "$p" || -L "$p" ]]; then find "$p" \( -type f -o -type l \) ! -name "$OWN_FILES" || rc=1; fi
     done
+    return "$rc"
 }
 
 # apply_created <backup_dir> <path> — may --unapply delete this path, which the
@@ -1815,7 +1816,8 @@ record_changes() {
 # backup, or an apply that died) means reinstall everything that is missing.
 record_removed() {
     local now; now=$(mktemp)
-    snapshot_packages > "$now"
+    # No list is safer than one from a failed query: see above.
+    if ! snapshot_packages > "$now" || [[ ! -s "$now" ]]; then rm -f "$now"; return 1; fi
     only_in "$1/packages.txt" "$now" > "$1/packages_removed.txt"
     rm -f "$now"
     if [[ -n "${2:-}" && -f "$2/packages_removed.prev" ]]; then
@@ -2223,6 +2225,8 @@ prune_backups() {
     return 0
 }
 
+# Called as `if ! dir=$(create_backup)`, where bash ignores set -e: every step that
+# matters needs its own `|| return 1`.
 create_backup() {
     local backup_dir; backup_dir="${BACKUP_BASE}/$(date +%Y%m%d_%H%M%S)"
     # 0700: configs.tar.gz carries the SSH host private keys and sudoers.
@@ -2244,7 +2248,7 @@ create_backup() {
         if [[ -e "$d" || -L "$d" ]]; then existing+=("$d"); else absent+=("$d"); fi
     done
     # So --unapply can tell "hardening created it" from "never backed up".
-    printf '%s\n' "${absent[@]}" > "${backup_dir}/absent_paths.txt"
+    printf '%s\n' "${absent[@]}" > "${backup_dir}/absent_paths.txt" || return 1
 
     # The archive is not just a convenience: revert_hardening() DELETES files that
     # exist now but are absent from it. A silently partial archive therefore turns
@@ -2285,7 +2289,11 @@ create_backup() {
         log_info "Config files archived and verified (${#existing[@]} paths)" >&2
     fi
 
-    enabled_services > "${backup_dir}/services_enabled.txt"
+    # --unapply disables and enables from these two lists; an empty one is a failed query.
+    if ! enabled_services > "${backup_dir}/services_enabled.txt" || [[ ! -s "${backup_dir}/services_enabled.txt" ]]; then
+        log_error "Could not list the enabled services (systemctl list-unit-files)." >&2
+        return 1
+    fi
     log_info "Service states saved" >&2
     backed_files > "${backup_dir}/files_before.txt" || return 1
 
@@ -2307,14 +2315,17 @@ create_backup() {
 
     # Snapshot installed packages so --unapply can reinstall any the
     # remediation removed.
-    snapshot_packages > "${backup_dir}/packages.txt"
+    if ! snapshot_packages > "${backup_dir}/packages.txt" || [[ ! -s "${backup_dir}/packages.txt" ]]; then
+        log_error "Could not list the installed packages." >&2
+        return 1
+    fi
     log_info "Package list saved ($(wc -l < "${backup_dir}/packages.txt") packages)" >&2
 
     # Save current .yml profile alongside backup
     cp "$CONF_FILE" "${backup_dir}/profile.yml" 2>/dev/null || true
 
     local applied; applied=$(cat "$STATE_FILE" 2>/dev/null || true)
-    cat > "${backup_dir}/manifest.conf" <<EOF
+    cat > "${backup_dir}/manifest.conf" <<EOF || return 1
 [meta]
 timestamp=$(date -Iseconds)
 distro_pretty=${DISTRO_PRETTY}
@@ -2333,7 +2344,7 @@ EOF
     if [[ -n "$applied" && -f "${BACKUP_BASE}/latest/manifest.conf" ]]; then
         log_info "Already hardened — --unapply will still restore $(basename "$(readlink -f "${BACKUP_BASE}/latest")")" >&2
     else
-        ln -sfn "$backup_dir" "${BACKUP_BASE}/latest"
+        ln -sfn "$backup_dir" "${BACKUP_BASE}/latest" || return 1
     fi
     log_info "Backup complete: $backup_dir" >&2
     prune_backups          # after `latest` is settled, so it is never the victim
@@ -4417,7 +4428,8 @@ run_apply() {
     done
     # The backup of a repeated apply keeps its own list, for --unapply --from.
     enabled_services > "${backup_dir}/services_enabled_after.txt" || true
-    record_removed "$backup_dir" "$orig_dir" || true
+    record_removed "$backup_dir" "$orig_dir" \
+        || log_warn "Could not list the removed packages — --unapply will reinstall every missing one."
     backed_files > "${backup_dir}/files_after.txt" || true
     # --unapply disables only what the apply enabled, never a service installed and
     # enabled after it. Also recorded after oscap failed.
@@ -4456,7 +4468,8 @@ run_apply() {
 
     run_hook "$HOOK_POST" "post_hardening"
     if [[ -n "$HOOK_POST" ]]; then    # what the hook created is ours too
-        record_removed "$backup_dir" "$orig_dir" || true
+        record_removed "$backup_dir" "$orig_dir" \
+            || log_warn "Could not list the removed packages — --unapply will reinstall every missing one."
         backed_files > "${backup_dir}/files_after.txt" || true
         if [[ -n "$orig_dir" ]]; then add_to_file_list "$orig_dir" "$backup_dir"; fi
     fi
@@ -5034,12 +5047,17 @@ revert_hardening() {
                 || log_warn "dpkg --configure -a failed — run it by hand to see why."
         fi
         local cur_pkgs; cur_pkgs=$(mktemp)
-        snapshot_packages > "$cur_pkgs"
-        local removed; mapfile -t removed < <(
-            only_in "${backup_dir}/packages.txt" "$cur_pkgs" \
-                | if [[ -f "${backup_dir}/packages_removed.txt" ]]; then
-                      grep -xFf "${backup_dir}/packages_removed.txt" || true
-                  else cat; fi)
+        local removed=()
+        if snapshot_packages > "$cur_pkgs"; then
+            mapfile -t removed < <(
+                only_in "${backup_dir}/packages.txt" "$cur_pkgs" \
+                    | if [[ -f "${backup_dir}/packages_removed.txt" ]]; then
+                          grep -xFf "${backup_dir}/packages_removed.txt" || true
+                      else cat; fi)
+        else
+            log_error "Could not list the installed packages — removed ones were not reinstalled."
+            REVERT_FAILED=true
+        fi
         if [[ ${#removed[@]} -gt 0 ]]; then
             log_info "Reinstalling ${#removed[@]} package(s): ${removed[*]}"
             if ! pkg_install "${removed[@]}" 2>/dev/null; then
@@ -5059,7 +5077,10 @@ revert_hardening() {
     if [[ -f "${backup_dir}/services_enabled.txt" ]]; then
         log_info "Restoring service states..."
         local current; current=$(mktemp)
-        enabled_services > "$current"
+        if ! enabled_services > "$current"; then
+            log_error "Could not list the enabled services — what the apply enabled stays enabled."
+            REVERT_FAILED=true
+        fi
 
         # Disable what the hardening enabled and is still enabled. Older backups
         # have no after-list: skip rather than guess — "enabled now, not before"

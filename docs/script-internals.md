@@ -550,6 +550,10 @@ treats `tar` exit ≥ 2 as fatal, re-reads the archive with `tar tzf`, and asser
 that every path it meant to archive is actually present. Any of those failing
 returns non-zero and `run_apply()` aborts while the system is still untouched.
 
+The same applies to the queries: a failed or empty `systemctl list-unit-files` or package
+list aborts the apply. `run_apply()` calls `create_backup()` inside `if !`, where bash
+ignores `set -e`, so each step in it returns on its own failure.
+
 `prune_backups()` keeps the newest `--keep N` (default 5) and never touches the
 directory `latest` resolves to, whatever its age — that is the one `--unapply`
 would use.

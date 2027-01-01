@@ -125,6 +125,12 @@ The timer ran out without `--confirm` and the machine reverted itself on:
 - Ubuntu 24.04, a full L1 apply and then a killed L2 apply: enabled units, `sugroup` and the
   checksums of `sshd_config`, `login.defs` and `/etc/default/grub` were as before the first one.
 
+## A backup query that fails
+
+`systemctl list-unit-files`, then the package query, made to fail with a `PATH` shim (v1.29.9), on Rocky
+Linux 9 and Ubuntu 24.04: the apply stopped before any change and `latest` stayed on the earlier backup.
+One Ubuntu L1 apply exited 1 after its backup during this test; three more runs passed.
+
 ## CVE scan and fix
 
 Machines with the old packages of their image, then `--fix-cve --yes`:
