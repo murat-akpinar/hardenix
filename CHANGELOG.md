@@ -164,6 +164,7 @@ The existing-account rules expire such a password at once, so an SSH key login r
 - *(apply)* Warn about the ssh lockout under sudo ([f04b58e](https://github.com/murat-akpinar/hardenix/commit/f04b58ec48abb41db873072f7adf04567d6a2000))
 sudo drops SSH_CONNECTION, so the warning never showed. It no longer asks whether the session is SSH, and it counts admins by sudo rights rather than the sudo/wheel group, which missed grants from sudoers.d.
 - *(apply)* Require one account that can both log in and use sudo ([bfa0cc7](https://github.com/murat-akpinar/hardenix/commit/bfa0cc741558228b39e615d1869bc4be0dd8174f))
+- *(apply)* Keep su open when it is the only way to root ([77bb3e4](https://github.com/murat-akpinar/hardenix/commit/77bb3e4f3e79a1ab466d5448c9d60c7f104f1186))
 
 ### 🚜 Refactor
 
