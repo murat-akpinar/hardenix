@@ -169,6 +169,7 @@ sudo drops SSH_CONNECTION, so the warning never showed. It no longer asks whethe
 - *(unapply)* Keep later files when a repeated apply died midway ([ae7a20b](https://github.com/murat-akpinar/hardenix/commit/ae7a20b452dc2220ab4ef120ec326dc93e0b31bf))
 - *(apply)* Run the dead-man revert from a root-only copy ([1c25cac](https://github.com/murat-akpinar/hardenix/commit/1c25cacedff1a21bd4b3790bd8f42c721c7d8b48))
 - *(unapply)* Undo the services and settings of an apply that died ([30ea008](https://github.com/murat-akpinar/hardenix/commit/30ea0083b73ab946df4b76027b1801355007142e))
+- *(backup)* Stop the apply when the service or package list cannot be read ([c254a00](https://github.com/murat-akpinar/hardenix/commit/c254a0087a8430afdfa2ca0fb8abd6cbd752d0d8))
 
 ### 🚜 Refactor
 
