@@ -119,8 +119,9 @@ The timer ran out without `--confirm` and the machine reverted itself on:
 `kill -9` on the script and its children as the second remediation pass starts, then
 `--unapply` (v1.29.8):
 
-- Rocky Linux 9, a first L2 apply: enabled units, boot arguments, local SELinux file context
-  rules, `sugroup` and the checksums of `sshd_config` and `login.defs` were as before the apply.
+- Rocky Linux 9, a first L2 apply: enabled units, boot arguments,
+  `sugroup` and the checksums of `sshd_config` and `login.defs` were as before the apply. The
+  killed run had added no SELinux file context rule, so that part is covered by unit tests only.
 - Ubuntu 24.04, a full L1 apply and then a killed L2 apply: enabled units, `sugroup` and the
   checksums of `sshd_config`, `login.defs` and `/etc/default/grub` were as before the first one.
 
