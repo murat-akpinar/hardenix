@@ -85,6 +85,7 @@ yalnız incelemede görüldü, düzeltmeden önce yeniden üretilir. Satır numa
   SSG ile çakışır, her biri ayrı geri alma borcu getirir. Bilinen bedel: sıkılaştırılan makinede firewall politikası yok.
 - **Yeni dağıtım**, mevcut P0–P2 bitmeden.
 - **Arch Linux** (2027-01-01): SSG içeriği yok; gerçek makinede hiç denenmeyen fallback kaldırıldı (v1.29.0).
+- **Fedora ve dnf5** (2027-01-01): sunucuda az kullanılıyor (v1.29.0). RHEL 11 için dnf5 desteği git geçmişinden alınır.
 - **Web UI / merkezî filo yönetimi** (2027-01-01): filo için Ansible + `--yes`, `--format json`, çıkış kodları.
 - **Container/imaj taraması, SIEM, ajan mimarisi:** Trivy/Grype, Vuls/OSV, Wazuh bunu yapıyor.
 - **Script'i modüllere bölmek ya da başka dile yazmak:** tek dosya dağıtım modeli korunur.
@@ -96,7 +97,7 @@ yalnız incelemede görüldü, düzeltmeden önce yeniden üretilir. Satır numa
 
 - Apply'ın kurduğu paketler kalır; bu yüzden `--unapply` sonrası puan baseline'dan yüksek çıkabilir.
 - Servis kuralları yalnız apply anında kurulu paketi maskeler: **önce sıkılaştır, sonra kur.**
-- Debian 12 (ANSSI) ve Fedora (OSPP) için `--level 2|1` strict/light demek, CIS seviyesi değil.
+- Debian 12 (ANSSI) için `--level 2|1` strict/light demek, CIS seviyesi değil.
 - Rocky/Alma CVE için OVAL değil `dnf updateinfo` kullanır (OVAL fazla sayıyor).
 - `--only-severity high`: Rocky'de `no_empty_passwords`, `medium` authselect kuralı olmadan düzelmiyor.
 - EPEL kapatılırsa ondan kalan paketler dağıtım dışı diye uyarılmaz.

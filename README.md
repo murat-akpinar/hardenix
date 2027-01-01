@@ -85,10 +85,9 @@ Details: [What each layer does](docs/usage.md#what-each-layer-does) · [Backup &
 | Rocky Linux 8, 9, 10 | CIS Level 2 Server | CIS Level 1 Server | SSG |
 | AlmaLinux 8, 9, 10 | CIS Level 2 Server | CIS Level 1 Server | SSG |
 | Amazon Linux 2023 | CIS Level 2 Server | CIS Level 1 Server | SSG |
-| Fedora | OSPP | Standard | SSG |
 | openSUSE Leap 16.0, 16.1 | General Purpose OS (STIG-based) | same as level 2 | SSG |
 
-> Debian 12 still uses ANSSI BP28, from before SSG had a CIS profile for it; the Fedora profile uses OSPP.
+> Debian 12 still uses ANSSI BP28, from before SSG had a CIS profile for it.
 > SSG has a single profile for openSUSE Leap 16 ([what it skips](docs/usage.md#opensuse-leap-16)).
 > Here `--level 2` means "strict baseline" and `--level 1` means "light baseline".
 
@@ -108,7 +107,6 @@ Compliance score at level 2, before and after `--apply`, on real virtual machine
 | Rocky Linux 8 / 9 / 10 | 49.7 / 46.2 / 46.2 | **97.0 / 97.3 / 96.8** |
 | AlmaLinux 8 / 9 / 10 | 49.9 / 46.6 / 47.1 | **97.0 / 97.0 / 97.3** |
 | Amazon Linux 2023 | 46.8 | **95.6** |
-| Fedora 45 | 9.6 | **88.8** |
 | openSUSE Leap 16.0 / 16.1 | 37.9 / 37.9 | **70.1 / 69.6** |
 
 In a full cycle the machine is hardened, rebooted, hardened again, reverted and rebooted, and its files are

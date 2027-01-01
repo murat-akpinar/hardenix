@@ -61,8 +61,6 @@ v1.28.3 öncesindeki testlerin hepsi bütün adımları içermiyordu; aşağıda
 |  | STIG | %37.9 | **%95.4** | %44.6 | 1.28.3 |
 | **Amazon Linux 2023** | L1 | %58.8 | **%97.5** | %60.9 | 1.24.0 |
 |  | L2 | %46.8 | **%95.6** | %48.1 | 1.28.8 |
-| **Fedora 45** | L1 | %38.0 | **%94.4** | %39.4 | 1.28.8 |
-|  | L2 | %9.6 | **%88.8** | — | 1.28.8 |
 | **openSUSE Leap 16.0** | L1 = L2 | %37.9 | **%70.1** | %40.6 | 1.28.4 |
 | **openSUSE Leap 16.1** | L1 = L2 | %37.9 | **%69.6** | %40.4 | 1.28.8 |
 
@@ -71,15 +69,11 @@ v1.28.3 öncesindeki testlerin hepsi bütün adımları içermiyordu; aşağıda
 - **Geri alınca puan her zaman ilk puana eşit olmaz.** `--unapply`, sıkılaştırmanın kurduğu paketleri
   (auditd, AIDE, pwquality…) kaldırmaz. Bunlar yeni kuralları devreye sokar; ayarlar eski hâline
   dönse de puan biraz yüksek ya da düşük çıkabilir.
-- **Fedora düşük başlıyor**, çünkü L2'si CIS değil OSPP. **Leap %70 civarında kalıyor**, çünkü birçok
+- **Leap %70 civarında kalıyor**, çünkü birçok
   kuralın openSUSE düzeltmesi yok ([ayrıntı](usage_TR.md#opensuse-leap-16)).
 - **Debian 12 L1 %86'da kalır**, çünkü profilinde (`standard`) yalnız 43 kural uygulanabiliyor. Beşi ayrı disk bölümü
   istiyor. Altıncısı `service_ntp_enabled` yanlış fail verir: NTP `ntpsec` olarak açık ve çalışıyor, `ntp.service` ise
   yalnız bir takma ad ve kontrol onu izlemiyor (v1.28.7).
-- **Fedora 45 L2 %89'da kalır** (v1.28.8): dokuz audit `open` kuralının SSG'de düzeltmesi yok, dört
-  `kernel_module_*` düzeltmesi kontrolün istediği `blacklist` satırını yazmıyor, iki `dnf-automatic`
-  kuralı dnf5'in paket adını tanımıyor, `rpm_verify_hashes` de bilerek düzeltilmiyor. Gerisi FIPS,
-  crypto policy, önyükleyici parolaları, chrony soketi ve dağıtım destek kontrolü.
 - **Debian 12 L2 %93'te kalır**: ayrı disk bölümleri, önyükleyici parolaları, uzak syslog ve üç sudo
   kuralı sunucuya göre karar ister. SSG'de `sysctl_kernel_modules_disabled` düzeltmesi yok; `pam_unix`
   rounds düzeltmesi de başka PAM dosyaları elle değiştirildikten sonra çalışamıyor.
@@ -113,7 +107,7 @@ paketleri birebir geri getirdi.
 |---|---|
 | Ubuntu 22.04 | L2, reboot'tan sonra |
 | Ubuntu 24.04, Rocky Linux 9, Debian 12 | L2 |
-| AlmaLinux 8, AlmaLinux 10, Fedora 45 | L1 |
+| AlmaLinux 8, AlmaLinux 10 | L1 |
 | AlmaLinux 9 | L2 ve fapolicyd çalışırken STIG |
 | AlmaLinux 8, 9 ve 10 | STIG, reboot'tan sonra; SELinux dosya etiketi kuralı silindi (v1.28.9) |
 | openSUSE Leap 16.0, 16.1 | L1 = L2, sıkılaştırılmış ve yeniden başlatılmış makinede |
@@ -127,12 +121,11 @@ paketleri birebir geri getirdi.
 | AlmaLinux 8 | 276 | **0** | 123 paket, reboot sonrası sayıldı |
 | AlmaLinux 9 | 21 | **0** | |
 | AlmaLinux 10 | 251 | 207 | reboot'tan önce sayıldı, sonrasında tekrarlanmadı |
-| Fedora 45 | 120 | **0** | reboot'tan önce sayıldı |
 | Amazon Linux 2023 | 109 | **0** | `openssl`, `curl` ve `libxml2` bilerek eskitildi (v1.28.6) |
 | openSUSE Leap 16.0, 16.1 | 252, 109 | **0** | 17 ve 14 paket bilerek eskitildi (v1.28.5); CVE'ler ve her birinin paketleri zypper yamalarıyla aynı |
 | Ubuntu 24.04 | 27 | **0** | tespiti denemek için `curl` bilerek eskitildi |
 
-AlmaLinux 8, Fedora 45 ve Amazon Linux 2023'te her CVE'nin yanında yazan paket dnf'in kendi listesiyle aynı çıktı (v1.28.6).
+AlmaLinux 8 ve Amazon Linux 2023'te her CVE'nin yanında yazan paket dnf'in kendi listesiyle aynı çıktı (v1.28.6).
 
 CVE sayıları taramanın yapıldığı güne bağlıdır, birebir tekrarlanmaz.
 
@@ -147,4 +140,4 @@ CVE sayıları taramanın yapıldığı güne bağlıdır, birebir tekrarlanmaz.
 ## Denenmeyenler
 
 - **RHEL 8, 9 ve 10:** abonelikli imaj yok; profiller Rocky ve AlmaLinux ile aynı kodu kullanıyor.
-- Fedora 43 ve 44 (konteynerdeki CVE taraması dışında), masaüstü kurulumlar (GDM), fiziksel makineler.
+- Masaüstü kurulumlar (GDM), fiziksel makineler.

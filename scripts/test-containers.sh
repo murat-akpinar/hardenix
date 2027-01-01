@@ -23,7 +23,6 @@ if [[ $# -eq 0 ]]; then
             almalinux-*)     images+=("almalinux:${name##*-}") ;;
             amzn-*)          images+=("amazonlinux:${name##*-}") ;;
             debian-*)        images+=("debian:${name##*-}") ;;
-            fedora)          images+=("fedora:latest") ;;
             opensuse-leap-*) images+=("opensuse/leap:${name##*-}") ;;
             rocky-*)         images+=("rockylinux/rockylinux:${name##*-}") ;;
             ubuntu-*)        images+=("ubuntu:${name##*-}") ;;

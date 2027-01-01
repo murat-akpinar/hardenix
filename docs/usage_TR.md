@@ -587,8 +587,6 @@ diğer sistemlerde yalnız timer'ın başlattığı çalışmanın tarihi yazıl
     bekleyen her CVE bu sonuca götürür.
   - Başarısız ya da eksik CVE taraması `--scan` içinde de `1` döner.
   - `dnf`'te CVE numarası taşımayan güvenlik advisory'leri listelenmez, sayılmaz.
-    dnf5'te (güncel Fedora) bunlar sık görülür, kernel ve openssl dahil: sayıları uyarıda,
-    kendileri raporda yazar, `--fail-on` her birini kendi severity'siyle sayar.
 - Amazon Linux'ta depolar kurulu sürüme kilitlidir; `--scan-cve` ve `--fix-cve` bu yüzden
   en son sürüme bakar (`--releasever=latest`). Kilitli hâliyle bekleyen CVE görünmezdi.
 - dnf'li sistemlerde erişilemeyen bir depo, `skip_if_unavailable` işaretli olsa bile taramayı

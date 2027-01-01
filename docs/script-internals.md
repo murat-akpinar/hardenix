@@ -355,7 +355,7 @@ Two engines, chosen by package manager:
 
 | Family | Engine | Why |
 |--------|--------|-----|
-| `dnf`/`yum` (RHEL, Rocky, Alma, Fedora, Amazon) | `dnf updateinfo list cves --security`; dnf5: `updateinfo info` and `list`, `--security --json` | Red Hat's OVAL feed over-reports on rebuilds; native errata are authoritative |
+| `dnf`/`yum` (RHEL, Rocky, Alma, Amazon) | `dnf updateinfo list cves --security`; dnf5 is refused | Red Hat's OVAL feed over-reports on rebuilds; native errata are authoritative |
 | Debian | `eval_debian_oval()`: the OVAL feed against `dpkg` source versions | The feed names source packages; oscap looks for a binary of that name and reports 0 |
 | `apt-get` (Ubuntu) | `oscap oval eval` against `scap.oval_url` | Vendor OVAL (e.g. Canonical USN) is the authoritative source |
 | `zypper` (openSUSE) | `eval_suse_oval()` against `scap.oval_url` | oscap needs over 2 GB for the feed, and the feed rejects the Leap 16 signing keys |
@@ -384,14 +384,6 @@ a failed `updateinfo` query is an error, not an empty "0 CVEs" report.
 Amazon Linux locks its repositories to the installed release, so a box that is behind
 sees no newer advisory. `DNF_SEC_OPTS` (`--releasever=latest`, set in `detect_distro()`)
 goes to every security query and to the `--fix-cve` upgrade there.
-
-dnf5 takes `cves` for an advisory name, and Fedora tags no reference as a CVE, so
-`--with-cve` lists nothing either. `dnf5_advisory_rows()` therefore collects the CVE
-ids from each advisory's title, description and references (a CVE that is only
-mentioned counts too), gives them the advisory's severity, and writes dnf4-style rows
-to the report, one per CVE and package to update. The packages come from
-`updateinfo list --security --json`, because `info` also names those that are not installed. JSON of any other shape is an error; `{}` (5.2) or `[]` (5.4) is a true
-zero. Advisories that name no CVE end in `no-CVE` and are announced in a warning.
 
 dnf4's `list cves` prints an advisory's references, not its name: RLSA and RHSA on
 Rocky, only CVEs on Amazon Linux. The advisory count therefore comes from a second
@@ -428,11 +420,7 @@ on stale lists finds nothing to install and still reports success; dnf looks for
 `dnf-automatic-install.timer` or `dnf-automatic.timer` (the latter counts only
 with `apply_updates` set to `yes`, `true`, `on` or `1`) and dates it from `LastTriggerUSec`.
 That is a start, not a success, so a failed service (until the next reboot) and a
-stopped timer are warned about separately. On dnf5 the timer is
-`dnf5-automatic.timer` (`dnf-automatic.timer` is an alias there, which `is-enabled`
-always accepts), and `apply_updates` is the last value set in
-`/etc/dnf/dnf5-plugins/automatic.conf`, `/etc/dnf/automatic.conf`, then
-`/etc/dnf/automatic.conf.d/*.conf` (read by 5.4, not by 5.2). Off, never run, failed,
+stopped timer are warned about separately. Off, never run, failed,
 stopped, or last run > 7 days ago → `log_warn`. On dnf and zypper `hardenix-updates.timer`
 (`--auto-updates`) is looked at first; zypper has no other mechanism.
 
@@ -445,8 +433,7 @@ a word. `--scan` and `--scan-cve` only; any other mode exits 1.
   ratings they already hold. On OVAL that is the rating the listing shows
   (`cvss_severity`, then `priority`, then the advisory's; a CVSS of `none` falls
   back to `priority`), plus the advisory's own
-  rating when it names no CVE. dnf4's CVE list omits advisories without a CVE; on dnf5 they count
-  with their own severity.
+  rating when it names no CVE. dnf's CVE list omits advisories without a CVE.
 - Unrated CVEs (dnf `Unknown`, Ubuntu `Untriaged`, everything in Debian's feed)
   produce a warning with their number and never a hit. `Negligible` is rated, below `low`.
   When no pending CVE is rated critical to low but some are unrated, there is no verdict: exit 1.
@@ -463,18 +450,15 @@ a word. `--scan` and `--scan-cve` only; any other mode exits 1.
 (`apt-get -s dist-upgrade` grep — `dist-upgrade`, because a kernel fix installs a
 new ABI package that `upgrade` keeps back, and `-t <codename>-security`, because
 once `-updates` carries a newer build than the security fix the candidate's
-`Inst` line no longer names a security pocket; `dnf updateinfo list security`, on
-dnf5 `updateinfo list --security --updates --json`;
+`Inst` line no longer names a security pocket; `dnf updateinfo list security`;
 `zypper list-patches --category security`). A failed metadata refresh (apt: `Error-Mode=any`, since
 `apt-get update` otherwise exits 0) warns and still installs what is listed;
 with an empty list, or a failed query, it exits 1 instead of reporting "up to
 date". On dnf the refresh runs with `*.skip_if_unavailable=False`, so a skipped repo
-counts as a failed refresh, and an empty or unknown JSON list after `check-update`
-announced updates is a failed query. Installs only those, then recommends re-running `--scan-cve` to
+counts as a failed refresh. Installs only those, then recommends re-running `--scan-cve` to
 verify. The scan→fix→rescan loop is the intended usage. Before the
 confirmation it prints `uname -r` and the incoming kernel (`linux-image-<ver>` on
-apt, `kernel-<ver>` on dnf, `kernel-core-<ver>` on dnf5, where the `kernel` package may
-be absent; zypper patch names carry no version, so only the
+apt, `kernel-<ver>` on dnf; zypper patch names carry no version, so only the
 running kernel). Ubuntu's kernel USNs test the *running* kernel ("Is kernel
 'linux' running?"), so kernel CVEs stay listed until the reboot. zypper's informational
 exit codes are not failures: `103` (zypper patched itself) triggers a second
@@ -591,9 +575,8 @@ on a VM (58 files, 40 rules stuck) before the profiles were extended.
 ## Profiles (`profiles/*.yml`)
 
 Selected by trying, in order, `${DISTRO_ID}-${DISTRO_VERSION}.yml`,
-`${DISTRO_ID}-${DISTRO_VERSION_MAJOR}.yml` and plain `${DISTRO_ID}.yml` — or
-forced via `--conf`. The bare `${DISTRO_ID}.yml` is for distros without a
-per-version profile (`fedora.yml`). Parsed by `parse_conf()` (python3 +
+`${DISTRO_ID}-${DISTRO_VERSION_MAJOR}.yml` — or
+forced via `--conf`. Parsed by `parse_conf()` (python3 +
 PyYAML) into globals:
 
 | Section | Drives |

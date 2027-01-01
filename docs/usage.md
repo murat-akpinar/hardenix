@@ -596,9 +596,6 @@ elsewhere only runs started by the timer are dated.
     carries no severities, so any pending CVE does that there.
   - A failed or incomplete CVE scan exits `1`, in `--scan` too.
   - On `dnf`, security advisories that name no CVE are not listed, so not counted.
-    On dnf5 (current Fedora) they are common, kernel and openssl included: a warning
-    gives their number, the report lists them, and `--fail-on` counts each by its own
-    severity.
 - On Amazon Linux, whose repositories are locked to the installed release, `--scan-cve`
   and `--fix-cve` use the latest release (`--releasever=latest`). The locked view would
   show no pending CVE.

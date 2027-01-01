@@ -85,10 +85,9 @@ Ayrıntılar: [Katmanlar ne yapar](docs/usage_TR.md#katmanlar-ne-yapar) · [Yede
 | Rocky Linux 8, 9, 10 | CIS Level 2 Server | CIS Level 1 Server | SSG |
 | AlmaLinux 8, 9, 10 | CIS Level 2 Server | CIS Level 1 Server | SSG |
 | Amazon Linux 2023 | CIS Level 2 Server | CIS Level 1 Server | SSG |
-| Fedora | OSPP | Standard | SSG |
 | openSUSE Leap 16.0, 16.1 | General Purpose OS (STIG tabanlı) | level 2 ile aynı | SSG |
 
-> Debian 12, SSG'de CIS profili yokken seçilen ANSSI BP28'i kullanmayı sürdürüyor; Fedora profili OSPP kullanır.
+> Debian 12, SSG'de CIS profili yokken seçilen ANSSI BP28'i kullanmayı sürdürüyor.
 > SSG'de openSUSE Leap 16 için tek profil var ([neleri atlıyor](docs/usage_TR.md#opensuse-leap-16)).
 > Burada `--level 2` "sıkı baseline", `--level 1` "hafif baseline" anlamına gelir.
 
@@ -108,7 +107,6 @@ Gerçek sanal makinelerde, level 2'de `--apply` öncesi ve sonrası uyum puanı:
 | Rocky Linux 8 / 9 / 10 | 49.7 / 46.2 / 46.2 | **97.0 / 97.3 / 96.8** |
 | AlmaLinux 8 / 9 / 10 | 49.9 / 46.6 / 47.1 | **97.0 / 97.0 / 97.3** |
 | Amazon Linux 2023 | 46.8 | **95.6** |
-| Fedora 45 | 9.6 | **88.8** |
 | openSUSE Leap 16.0 / 16.1 | 37.9 / 37.9 | **70.1 / 69.6** |
 
 Tam döngüde makine sıkılaştırılır, yeniden başlatılır, tekrar sıkılaştırılır, geri alınır, bir daha yeniden başlatılır ve

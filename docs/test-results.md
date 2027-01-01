@@ -62,8 +62,6 @@ Runs recorded before v1.28.3 did not all include every step; the sections below 
 |  | STIG | 37.9 % | **95.4 %** | 44.6 % | 1.28.3 |
 | **Amazon Linux 2023** | L1 | 58.8 % | **97.5 %** | 60.9 % | 1.24.0 |
 |  | L2 | 46.8 % | **95.6 %** | 48.1 % | 1.28.8 |
-| **Fedora 45** | L1 | 38.0 % | **94.4 %** | 39.4 % | 1.28.8 |
-|  | L2 | 9.6 % | **88.8 %** | — | 1.28.8 |
 | **openSUSE Leap 16.0** | L1 = L2 | 37.9 % | **70.1 %** | 40.6 % | 1.28.4 |
 | **openSUSE Leap 16.1** | L1 = L2 | 37.9 % | **69.6 %** | 40.4 % | 1.28.8 |
 
@@ -72,15 +70,11 @@ Runs recorded before v1.28.3 did not all include every step; the sections below 
 - **Reverted is not always equal to Before.** `--unapply` keeps the packages the hardening
   installed (auditd, AIDE, pwquality…). They make extra rules applicable, so the score can
   end up higher or lower although the configuration is back.
-- **Fedora starts low** because its L2 is OSPP, not CIS. **Leap ends around 70 %** because
+- **Leap ends around 70 %** because
   many rules have no fix for openSUSE ([details](usage.md#opensuse-leap-16)).
 - **Debian 12 L1 stops at 86 %** because its profile (`standard`) has only 43 rules that apply. Five ask for
   separate partitions. The sixth, `service_ntp_enabled`, is a false fail: NTP is enabled and running as
   `ntpsec`, and `ntp.service` is only an alias that the check does not follow (v1.28.7).
-- **Fedora 45 L2 stops at 89 %** (v1.28.8): nine audit `open` rules have no fix in SSG, four
-  `kernel_module_*` fixes do not write the `blacklist` line the check wants, the two `dnf-automatic`
-  rules do not know dnf5's package name, and `rpm_verify_hashes` is not fixed on purpose. The rest are
-  FIPS, crypto policy, boot loader passwords, chrony's socket and the vendor check.
 - **Debian 12 L2 stops at 93 %**: separate partitions, boot loader passwords, remote syslog and three
   sudo rules need a decision per site. SSG has no fix for `sysctl_kernel_modules_disabled`, and its
   fix for `pam_unix` rounds cannot run after other PAM files were edited.
@@ -114,7 +108,7 @@ The timer ran out without `--confirm` and the machine reverted itself on:
 |---|---|
 | Ubuntu 22.04 | L2, after a reboot |
 | Ubuntu 24.04, Rocky Linux 9, Debian 12 | L2 |
-| AlmaLinux 8, AlmaLinux 10, Fedora 45 | L1 |
+| AlmaLinux 8, AlmaLinux 10 | L1 |
 | AlmaLinux 9 | L2, and STIG with fapolicyd running |
 | AlmaLinux 8, 9 and 10 | STIG, after a reboot; the SELinux file context rule was removed (v1.28.9) |
 | openSUSE Leap 16.0, 16.1 | L1 = L2, on a hardened and rebooted machine |
@@ -128,12 +122,11 @@ Machines with the old packages of their image, then `--fix-cve --yes`:
 | AlmaLinux 8 | 276 | **0** | 123 packages, counted after a reboot |
 | AlmaLinux 9 | 21 | **0** | |
 | AlmaLinux 10 | 251 | 207 | counted before the reboot; not repeated after it |
-| Fedora 45 | 120 | **0** | counted before the reboot |
 | Amazon Linux 2023 | 109 | **0** | `openssl`, `curl` and `libxml2` downgraded on purpose (v1.28.6) |
 | openSUSE Leap 16.0, 16.1 | 252, 109 | **0** | 17 and 14 packages downgraded on purpose (v1.28.5); the same CVEs, each with the same packages, as zypper's patches |
 | Ubuntu 24.04 | 27 | **0** | `curl` downgraded on purpose to check detection |
 
-On AlmaLinux 8, Fedora 45 and Amazon Linux 2023 the package shown for every CVE matched dnf's own list (v1.28.6).
+On AlmaLinux 8 and Amazon Linux 2023 the package shown for every CVE matched dnf's own list (v1.28.6).
 
 CVE numbers depend on the day of the scan and will not repeat exactly.
 
@@ -148,4 +141,4 @@ CVE numbers depend on the day of the scan and will not repeat exactly.
 ## Not tested
 
 - **RHEL 8, 9 and 10:** no subscription image; the profiles share their code with Rocky and AlmaLinux.
-- Fedora 43 and 44 beyond CVE scans in a container, desktop installs (GDM), physical machines.
+- Desktop installs (GDM), physical machines.

@@ -124,7 +124,7 @@ suse_oval() {
 cve_oval() { FAIL_ON=high POSTURE_STATS="$TMP_DIR/stats"; print_cve_summary "$1" "$WORK/feed.xml"; cat "$POSTURE_STATS"; echo "."; }
 cve_dnf() { FAIL_ON=high POSTURE_STATS="$TMP_DIR/stats"; print_cve_summary_dnf "$WORK/cves.txt" "$WORK/advs.txt"; cat "$POSTURE_STATS"; }
 cve_rows_dnf() { print_cve_summary_dnf "$1" "$1" | grep -E 'CVE-[0-9]' | sed $'s/\\x1b\\[[0-9;]*m//g; s/  */ /g; s/$/./'; }
-cve_rows_dnf5() { dnf5_advisory_rows "$WORK/info.json" "$1" >"$TMP_DIR/rows" || return 1; cat "$TMP_DIR/rows"; cve_rows_dnf "$TMP_DIR/rows"; }
+conf_dnf5() { is_dnf5() { true; }; conf "$@"; }
 auto_service() { PKG_MANAGER=$1; DNF_SEC_OPTS=("${@:2}"); eval "$1() { :; }"; auto_update_service; echo "."; }
 generated() { # <installed package dirs> <path>
     INSTALLED=$1; pkg_owns() { [[ " $INSTALLED " == *" $1 "* ]]; }
@@ -195,13 +195,6 @@ CVE-2026-0001 Important/Sec. b-libs-1:1.0-1.el9.i686
 CVE-2026-0002 Medium/Sec.    a-1.0-1.el9.x86_64
 CVE-2026-0003 Invented/Sec.  c-1.0-1.el9.x86_64
 EOF_TXT
-cat > "$WORK/info.json" <<'EOF_JSON'
-[{"Name": "F-1", "Title": "x-1", "Severity": "Moderate", "Description": "CVE-2026-0001", "references": []},
- {"Name": "F-2", "Title": "y-1", "Severity": "Low", "Description": "CVE-2026-0002", "references": []},
- {"Name": "F-3", "Title": "z-1", "Severity": "Low", "Description": "", "references": []}]
-EOF_JSON
-echo '[{"name": "F-1", "nevra": "x-libs-1:1-1.fc45.x86_64"}, {"name": "F-1", "nevra": "x-1:1-1.fc45.x86_64"}]' > "$WORK/list.json"
-echo '[{"name": "F-1"}]' > "$WORK/list-bad.json"
 printf 'RLSA-1 Important/Sec. a\nRLSA-1 Important/Sec. b\nRLSA-2 Low/Sec. c\n' > "$WORK/advs.txt"
 
 cat > "$WORK/p.yml" <<'EOF_YML'
@@ -272,6 +265,8 @@ check "profile fields"         0 "mode=scan id=xccdf_org.ssgproject.content_prof
 check "one baseline"           0 "has only one baseline" conf "$WORK/p.yml" scan 1
 check "stig never falls back"  1 "no STIG baseline" conf "$WORK/p.yml" scan stig
 check "no package manager"     1 "missing packages.manager" conf "$WORK/no-manager.yml" scan 2
+check "dnf5 refused"           1 "dnf5 is not supported" conf_dnf5 "$WORK/p.yml" scan 2
+check "dnf5 may still revert"  0 "mode=unapply" conf_dnf5 "$WORK/p.yml" unapply 2
 check "broken YAML"            1 "Failed to parse profile YAML" conf "$WORK/broken.yml" scan 2
 printf 'packages: {manager: dnf}\nscap: {xml_path: /x, profiles: {production: x}}\nbackup: {config_dirs: [/etc/ssh, /etc/selinux/, /etc/selinux/targeted, /etc/selinux.d]}\n' > "$WORK/selinux.yml"
 check "SELinux store not backed up" 0 "dirs=[/etc/ssh /etc/selinux/config /etc/selinux.d]" dirs "$WORK/selinux.yml"
@@ -322,8 +317,6 @@ check "OVAL SUSE: no count"    0 "no advisory count" cve_oval_as "d1 d2"
 check "OVAL SUSE: packages"    0 $'result="true" packages="a a-lib"/>\nresult="false" packages=""/>\nresult="true" packages="a-lib"/>\n Medium CVE-2026-0001 a (+1).\n Medium CVE-2026-0003 a-lib.' suse_oval
 check "dnf counts"             0 $'cve_total=3\ncve_advisories=2\ncve_critical=0\ncve_high=1\ncve_medium=1\ncve_low=0\ncve_gate=0 1 1 0 1' cve_dnf
 check "dnf packages"           0 $' Important CVE-2026-0001 a (+1).\n Moderate CVE-2026-0002 a.\n Invented CVE-2026-0003 c.' cve_rows_dnf "$WORK/cves.txt"
-check "dnf5 packages"          0 $'F-3 Low/Sec. z-1 no-CVE\n Moderate CVE-2026-0001 x (+1).\n Low CVE-2026-0002 ?.' cve_rows_dnf5 "$WORK/list.json"
-check "dnf5 bad package list"  1 "package fields missing" cve_rows_dnf5 "$WORK/list-bad.json"
 check "dnf unknown severity"   0 "Invented" cve_dnf
 
 # 5000 names overflow the pipe buffer: `| head` killed the run before the prompt.
