@@ -304,6 +304,8 @@ that fails it asks; `--yes`, so also the dead-man revert, goes on without the co
    and locks their password) come back with `usermod -s` / `-U`, from `accounts_changed.txt`, only while the
    account is still as the apply left it. An account that had an empty password stays locked. A backup made
    before v1.29.12 has no such list.
+   **Members of `sugroup` and `shadow`**, which the fixes empty, are added back with `gpasswd -a`, from
+   `groups_removed.txt`. A backup made before v1.29.13 has no such list.
    **Account files** (`/etc/passwd`, `shadow`, `group`, `gshadow` and their `-` copies): only mode and owner
    are put back, from `account_perms.txt`. Matters on openSUSE, where `/etc/shadow` starts as `640 root:shadow`.
    **Log, init and boot file permissions** (`/var/log`, `/boot`, `journalctl`, home directories and their dot
@@ -349,7 +351,7 @@ that fails it asks; `--yes`, so also the dead-man revert, goes on without the co
    a service installed after the apply is never touched; backups without the
    after-list skip this half. The state before the first change is also on disk
    (`pending_services.txt` and its siblings for kernel arguments, fcontext rules,
-   `sugroup` and account shells and locks). An apply that finishes the remediation turns it into the lists above
+   `sugroup`, its and `shadow`'s members, account shells and locks). An apply that finishes the remediation turns it into the lists above
    and removes it; if the apply died, `--unapply` or the next apply does, so
    whatever was added since it started counts as the apply's work, a service
    you enabled yourself after the crash included. Lists come from `enabled_services()`
@@ -528,6 +530,7 @@ Written by `create_backup()` before any mutation; consumed by `revert_hardening(
 ├── absent_paths.txt        # config_dirs entries that did not exist
 ├── password_aging.txt      # name:min:max:warn:inactive (0600, no hashes)
 ├── accounts_changed.txt    # name:shell|lock:old:new, what the apply changed; no hashes
+├── groups_removed.txt      # group:user, members of sugroup and shadow the apply removed
 ├── account_perms.txt       # mode and owner of /etc/passwd, shadow, group, gshadow; never their content
 ├── perms.jsonl             # modes under /var/log and /boot, of journalctl, home dot files and some /etc paths (0600)
 ├── packages_removed.txt    # what the remediation removed

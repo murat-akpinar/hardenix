@@ -437,6 +437,7 @@ Backup directories are root-only (0700): they hold the SSH host private keys and
 │   ├── absent_paths.txt        # Config paths that did not exist yet
 │   ├── password_aging.txt      # Password aging per account (no hashes)
 │   ├── accounts_changed.txt   # Shells and password locks the apply changed (no hashes)
+│   ├── groups_removed.txt     # sugroup and shadow members the apply removed
 │   ├── account_perms.txt      # Mode and owner of /etc/passwd, shadow, group (not their content)
 │   ├── perms.jsonl             # Log, boot, home dot file and some /etc permissions
 │   ├── services_enabled.txt    # Enabled services at backup time
@@ -466,6 +467,7 @@ Backup directories are root-only (0700): they hold the SSH host private keys and
 - Password aging (min/max/warn/inactive days) is restored; passwords are not changed.
 - Login shells the hardening closed and passwords it locked (system accounts) are restored. An account that
   had an empty password stays locked, with a warning.
+- Users the hardening removed from the `sugroup` and `shadow` groups are added back.
 - Packages the hardening **removed** are reinstalled, with their edited config files.
 - Service enable/disable state is restored (masked units are unmasked first).
 - Packages the hardening **added** and OpenSCAP itself are **kept** — `--unapply`

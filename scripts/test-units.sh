@@ -62,10 +62,13 @@ dead_apply() {
     sugroup_exists() { [[ "$GROUP" == true ]]; }
     ACC=$'svc:/bin/bash:0\nown:/bin/sh:0'
     account_state() { printf '%s\n' "$ACC"; }
+    GRP=$'sugroup:alice\nshadow:bob'
+    group_members() { printf '%s\n' "$GRP"; }
     enabled_services > "$o/services_enabled.txt"
     note_before "$o" "$o"
     SVC="a.service b.service" KARGS="ro audit=1" FC="/x system_u:object_r:a_t:s0" GROUP=true
     ACC=$'svc:/sbin/nologin:1\nown:/bin/sh:0\nadded:/bin/sh:0'
+    GRP=""
     if [[ "$1" == rerun ]]; then
         enabled_services > "$b/services_enabled.txt"
         note_before "$o" "$b"
@@ -75,6 +78,7 @@ dead_apply() {
     echo "services=$(only_in "$o/services_enabled_after.txt" "$o/services_enabled.txt" | tr '\n' ' ')"
     echo "kargs=$(cut -f1 "$o/kernel_args.txt") fc=$(cut -f1 "$o/fcontext_added.txt")"
     echo "accounts=$(tr '\n' ' ' < "$o/accounts_changed.txt")"
+    echo "groups=$(tr '\n' ' ' < "$o/groups_removed.txt")"
     [[ ! -f "$o/sugroup_created" ]] || echo sugroup
     echo "notes=$(find "$o" -name 'pending_*' | wc -l)"
 }
@@ -116,7 +120,7 @@ layers() { # the optional layers of --scan, each failing half-way
 grubby_fails() { # <note | restore>
     PKG_MANAGER=dnf; command() { :; }; grubby() { return 1; }
     echo a.service > "$TMP_DIR/services_enabled.txt"; printf 'audit=1\t\n' > "$TMP_DIR/kernel_args.txt"
-    sugroup_exists() { :; }; fcontext_rules() { :; }; account_state() { :; }
+    sugroup_exists() { :; }; fcontext_rules() { :; }; account_state() { :; }; group_members() { :; }
     if [[ $1 == note ]]; then note_before "$TMP_DIR" "$TMP_DIR" && echo ok || echo failed
     else restore_kernel_args "$TMP_DIR" && echo ok || echo failed; fi
 }
@@ -286,6 +290,17 @@ accounts_back() {
     echo "changed=$(restore_accounts "$TMP_DIR" "$d")"; cat "$TMP_DIR/calls"
 }
 no_unlock() { accounts_back | grep -q -- '-U nopw'; }
+# The apply emptied both groups; since then the admin put kept back, and gone was deleted.
+groups_back() {
+    local d="$TMP_DIR/getc"; mkdir -p "$d"
+    printf '%s\n' 'sugroup:x:1002:kept' 'shadow:x:42:' 'other:x:9:zed' > "$d/group"
+    printf '%s\n' sugroup:alice sugroup:kept shadow:bob shadow:gone nogroup:alice > "$TMP_DIR/groups_removed.txt"
+    echo "state=$(group_members "$d" | tr '\n' ' ')"
+    getent() { [[ $2 != gone ]]; }
+    gpasswd() { echo "gpasswd $*" >> "$TMP_DIR/gcalls"; }
+    : > "$TMP_DIR/gcalls"
+    echo "changed=$(restore_groups "$TMP_DIR" "$d" 2>/dev/null)"; cat "$TMP_DIR/gcalls"
+}
 # cve_oval_as <ids>: those definitions are per-CVE records (Debian mixes them with DSAs, SUSE has nothing else).
 cve_oval_as() {
     local id out; cp "$WORK/feed.xml" "$WORK/feed-cve.xml"
@@ -562,6 +577,9 @@ check "accounts: state, no hash" 0 "state=svc:/sbin/nologin:1 nopw:/sbin/nologin
 check "accounts: restored"       0 $'changed=2\nusermod -s /bin/bash svc\nusermod -U svc' accounts_back
 check "accounts: no unlock of ''" 1 "" no_unlock
 check "accounts: left locked"    0 "nopw had no password before" accounts_back
+check "died apply: groups"       0 "groups=shadow:bob sugroup:alice " dead_apply died
+check "groups: state"            0 "state=sugroup:kept " groups_back
+check "groups: members back"     0 $'changed=2\ngpasswd -a alice sugroup\ngpasswd -a bob shadow' groups_back
 check "died apply: then a full"  0 "services=b.service c.timer " dead_apply rerun
 
 check "dead-man: checkout gone" 0 "the profile" deadman_moved

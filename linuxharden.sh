@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.29.12"
+readonly SCRIPT_VERSION="1.29.13"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1681,6 +1681,40 @@ restore_accounts() {
     return "$rc"
 }
 
+# "group:member" of the groups the fixes empty (su group, shadow).
+group_members() {
+    awk -F: '$1=="sugroup" || $1=="shadow" {n=split($4,m,","); for (i=1; i<=n; i++) print $1":"m[i]}' \
+        "${1:-/etc}/group"
+}
+
+# record_groups <dir> — members removed since the note, as "group:user".
+record_groups() {
+    local now; now=$(group_members) || return 1
+    { cat "$1/groups_removed.txt" 2>/dev/null || true
+      only_in "$1/pending_groups.txt" <(printf '%s\n' "$now")
+    } | sort -u > "$1/groups_removed.tmp" && mv "$1/groups_removed.tmp" "$1/groups_removed.txt"
+}
+
+# restore_groups <backup_dir> [etc] — puts the removed members back. Prints how many.
+restore_groups() {
+    local d="${2:-/etc}" now group user n=0 rc=0
+    now=$(group_members "$d") || return 1
+    while IFS=: read -r group user; do
+        grep -q "^${group}:" "$d/group" || continue                  # group deleted since
+        if grep -qxF -- "${group}:${user}" <<< "$now"; then continue; fi
+        if ! getent passwd "$user" >/dev/null; then
+            log_warn "${user} is unknown now — not put back into ${group}." >&2
+        elif gpasswd -a "$user" "$group" >/dev/null; then
+            n=$((n + 1))
+        else
+            log_error "Could not put ${user} back into ${group}"
+            rc=1
+        fi
+    done < "$1/groups_removed.txt"
+    echo "$n"
+    return "$rc"
+}
+
 # account_perms [dir] — "mode uid:gid path" of the account files. Their content is never
 # backed up. On openSUSE the hardening turns /etc/shadow from 640 root:shadow into 0 root:root.
 account_perms() {
@@ -1837,6 +1871,7 @@ note_before() {
     if ! sugroup_exists; then : > "$dir/pending_nosugroup" || return 1; fi
     fcontext_rules > "$dir/pending_fcontext.txt" || return 1
     (umask 077; account_state > "$dir/pending_accounts.txt") || return 1
+    group_members > "$dir/pending_groups.txt" || return 1
     # Last, and in one step: its presence says the note is complete.
     cp "$2/services_enabled.txt" "$dir/pending_services.tmp" \
         && mv "$dir/pending_services.tmp" "$dir/pending_services.txt"
@@ -1860,10 +1895,11 @@ record_changes() {
         record_kernel_args "$dir" "$(cat "$dir/pending_kargs.txt")" || return 1
     fi
     record_fcontext "$dir" "$(cat "$dir/pending_fcontext.txt")" || return 1
-    # A note left by an older version has no accounts.
+    # A note left by an older version has no accounts or groups.
     if [[ -f "$dir/pending_accounts.txt" ]]; then record_accounts "$dir" || return 1; fi
+    if [[ -f "$dir/pending_groups.txt" ]]; then record_groups "$dir" || return 1; fi
     rm -f "$dir/pending_services.txt" "$dir/pending_kargs.txt" "$dir/pending_fcontext.txt" \
-        "$dir/pending_nosugroup" "$dir/pending_accounts.txt"
+        "$dir/pending_nosugroup" "$dir/pending_accounts.txt" "$dir/pending_groups.txt"
 }
 
 # record_removed <backup_dir> [orig_dir] — the packages this apply removed, so
@@ -5097,6 +5133,16 @@ revert_hardening() {
             log_info "Account shells and password locks restored (${back} changed)"
         else
             log_error "Some account shells or password locks could not be restored."
+            REVERT_FAILED=true
+        fi
+    fi
+
+    if [[ -f "${backup_dir}/groups_removed.txt" ]]; then
+        local members
+        if members=$(restore_groups "$backup_dir"); then
+            log_info "Group members restored (${members} added back)"
+        else
+            log_error "Some group members could not be restored."
             REVERT_FAILED=true
         fi
     fi

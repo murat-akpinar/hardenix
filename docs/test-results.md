@@ -180,6 +180,14 @@ After it, on Rocky Linux 9 and Ubuntu 24.04, both after a finished apply (run tw
 `kill -9`: the only difference in shells and password hashes from before the apply was the empty password,
 which stays locked with a warning.
 
+## Members of the `sugroup` and `shadow` groups (v1.29.13)
+
+A test account was added to `sugroup` (and to `shadow` on Ubuntu) before `--apply --level 1`. Before the fix,
+`--unapply` left both groups empty (Rocky Linux 9, Ubuntu 24.04).
+
+After it, on both, the members in `/etc/group` and `/etc/gshadow` were as before the apply, both after a finished
+apply (run twice) and after one killed with `kill -9` once the group was empty.
+
 ## What stays after `--unapply`
 
 - Packages the hardening installed, with their default files. This is deliberate.

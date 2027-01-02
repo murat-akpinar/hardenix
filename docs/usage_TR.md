@@ -429,6 +429,7 @@ altına yedek alır:
 │   ├── absent_paths.txt        # O an var olmayan config yolları
 │   ├── password_aging.txt      # Hesap başına parola yaşı (hash yok)
 │   ├── accounts_changed.txt   # Apply'ın değiştirdiği shell ve parola kilitleri (hash yok)
+│   ├── groups_removed.txt     # Apply'ın sugroup ve shadow gruplarından çıkardığı üyeler
 │   ├── account_perms.txt      # /etc/passwd, shadow, group izin ve sahipliği (içeriği değil)
 │   ├── perms.jsonl             # Log, boot, ev dizini nokta dosyaları ve bazı /etc izinleri
 │   ├── services_enabled.txt    # Yedek anındaki enabled servisler
@@ -461,6 +462,7 @@ SSH host private key'leri ve `sudoers` içerirler.
 - Parola yaşı (min/max/warn/inactive gün) geri yüklenir; parolalar değiştirilmez.
 - Sıkılaştırmanın kapattığı shell'ler ve kilitlediği parolalar (sistem hesapları) geri yüklenir. Parolası boş
   olan hesap, uyarıyla kilitli kalır.
+- Sıkılaştırmanın `sugroup` ve `shadow` gruplarından çıkardığı kullanıcılar geri eklenir.
 - Hardening'in **kaldırdığı** paketler, değiştirilmiş config dosyalarıyla birlikte yeniden kurulur.
 - Servis enable/disable durumu geri yüklenir (masked unit'ler önce unmask edilir).
 - Hardening'in **eklediği** paketler ve OpenSCAP **korunur** — `--unapply` ayarları

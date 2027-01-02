@@ -161,6 +161,14 @@ Düzeltmeden sonra Rocky Linux 9 ve Ubuntu 24.04'te, hem biten (iki kez çalış
 öldürülen apply'da: shell ve parola hash'lerinde apply öncesine göre tek fark boş parolaydı; o, uyarıyla
 kilitli kalıyor.
 
+## `sugroup` ve `shadow` grup üyeleri (v1.29.13)
+
+`--apply --level 1` öncesi bir deneme hesabı `sugroup` grubuna (Ubuntu'da `shadow` grubuna da) eklendi.
+Düzeltmeden önce `--unapply` iki grubu da boş bırakıyordu (Rocky Linux 9, Ubuntu 24.04).
+
+Düzeltmeden sonra ikisinde de, hem biten (iki kez çalıştırılan) hem grup boşaldıktan sonra `kill -9` ile
+öldürülen apply'da, `/etc/group` ve `/etc/gshadow` üyeleri apply öncesiyle aynıydı.
+
 ## `--unapply` sonrası ne kalıyor
 
 - Sıkılaştırmanın kurduğu paketler ve varsayılan dosyaları. Bu bilerek böyle.
