@@ -331,6 +331,8 @@ fix_cve_list() { # <number of pending packages>
     confirm() { echo "asked"; exit 0; }
     run_fix_cve
 }
+unverified() { get_score "$WORK/arf-unverified.xml"; POSTURE_STATS="$TMP_DIR/stats"; print_scan_summary "$WORK/arf-unverified.xml"
+    generate_json_report "$WORK/arf-unverified.xml" "$TMP_DIR/j"; python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["summary"]["score_pct"], d["summary"]["unverified"], len(d["unverified_rules"]))' "$TMP_DIR/j"; }
 min_score() { parse_args --scan --min-score "$1"; enforce_min_score "$WORK/arf.xml"; }
 gate() { # <severity> <cve_gate line>
     FAIL_ON=$1 POSTURE_STATS="$TMP_DIR/stats"; echo "$2" > "$POSTURE_STATS"; enforce_fail_on
@@ -410,6 +412,11 @@ cat > "$WORK/arf.xml" <<'EOF_XML'
 <r xmlns="http://checklists.nist.gov/xccdf/1.2"><rule-result><result>pass</result></rule-result>
 <rule-result><result>fail</result></rule-result><rule-result><result>notapplicable</result></rule-result></r>
 EOF_XML
+
+# 1 pass, 2 error, 1 invented: 25 %. notapplicable stays out.
+{ echo '<r xmlns="http://checklists.nist.gov/xccdf/1.2">'
+  for t in pass error error invented notapplicable; do echo "<rule-result idref=\"x_rule_$t\"><result>$t</result></rule-result>"; done
+  echo '</r>'; } > "$WORK/arf-unverified.xml"
 
 # Vulnerable to d1 and d2, not to d3. The two CVSS words of CVE-2026-0001 differ: the worse one counts.
 cat > "$WORK/feed.xml" <<'EOF_XML'
@@ -531,6 +538,9 @@ check "no service, unknown"    1 "" auto_service nosuch
 check "score meets"            0 "Score 50.0% meets" min_score 50
 check "score below"            2 "is below" min_score 51
 check "score below, 0-prefix"  2 "is below" min_score 090
+check "unverified: score"      0 $'25.0\n' unverified
+check "unverified: raw text"   0 "error 2, invented 1" unverified
+check "unverified: json"       0 "25.0 {'error': 2, 'invented': 1} 3" unverified
 check "fail-on hit"            2 "3 pending" gate high "cve_gate=1 2 4 0 0"
 check "fail-on below"          0 "No pending CVE" gate critical "cve_gate=0 2 4 0 0"
 check "fail-on unrated warned" 0 "3 pending CVE(s) have no known severity" gate critical "cve_gate=0 1 0 0 3"

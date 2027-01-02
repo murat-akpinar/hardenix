@@ -291,7 +291,7 @@ istediğinde bunlara başvur.
 | Parametre | Açıklama |
 |-----------|----------|
 | `--format <tip>` | `html` \| `json` \| `both` (varsayılan: html; `--schedule` ile json) |
-| `--min-score <N>` | Uyumluluk skoru N'in altındaysa `2` ile çık (CI barajı) |
+| `--min-score <N>` | Uyumluluk skoru N'in altındaysa `2` ile çık (CI barajı). OpenSCAP'in karar veremediği kural (`error`, `unknown`) skoru düşürür |
 | `--fail-on <severity>` | Bekleyen bir CVE en az `critical` \| `high` \| `medium` \| `low` ise `2` ile çık (CI barajı; yalnız `--scan`, `--scan-cve` ve `--schedule`) |
 | `--full` | Listeyi ekrana kırpmak yerine tüm bulguları yazdır |
 | `--version` | Yalnız sürümü yazdır — tek satır, root gerekmez |
@@ -494,7 +494,7 @@ değiştirilebilir). Yol çalışma dizinine göre değil sabit; böylece cron/s
 |-------|--------|
 | `scan_<tarih>.html` | Görsel HTML raporu (oscap-report) |
 | `scan_<tarih>.arf` | Ham ARF/XML çıktısı |
-| `scan_<tarih>.json` | Özet: pass/fail sayıları, skor, failed rule listesi |
+| `scan_<tarih>.json` | Özet: pass/fail sayıları, skor, failed rule listesi; ikisi de olmayan kurallar için `unverified` (ham sonuç başına sayı) ve `unverified_rules` |
 | `cve_<tarih>.html` | `--scan-cve`'den CVE/OVAL raporu (Debian, openSUSE: yalnız kararları içeren `.xml`) |
 | `history.jsonl` | Tarama başına bir satır: skor, CVE sayısı, Lynis endeksi |
 

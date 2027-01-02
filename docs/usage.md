@@ -292,7 +292,7 @@ want one of them on its own.
 | Parameter | Description |
 |-----------|-------------|
 | `--format <type>` | `html` \| `json` \| `both` (default: html; json with `--schedule`) |
-| `--min-score <N>` | Exit `2` if the compliance score is below N (CI gate) |
+| `--min-score <N>` | Exit `2` if the compliance score is below N (CI gate). A rule OpenSCAP could not decide (`error`, `unknown`) counts against the score |
 | `--fail-on <severity>` | Exit `2` if a pending CVE is at least `critical` \| `high` \| `medium` \| `low` (CI gate; `--scan`, `--scan-cve` and `--schedule` only) |
 | `--full` | Print every finding instead of trimming the listing to the screen |
 | `--version` | Print the version and nothing else — one line, no root needed |
@@ -500,7 +500,7 @@ or systemd run writes where you expect and `--last` can find yesterday's scan:
 |------|---------|
 | `scan_<date>.html` | Visual HTML report (oscap-report) |
 | `scan_<date>.arf` | Raw ARF/XML output |
-| `scan_<date>.json` | Summary: pass/fail counts, score, failed rule list |
+| `scan_<date>.json` | Summary: pass/fail counts, score, failed rule list; `unverified` (count per raw result) and `unverified_rules` for rules that are neither |
 | `cve_<date>.html` | CVE/OVAL report from `--scan-cve` (Debian, openSUSE: `.xml` with the verdicts only) |
 | `history.jsonl` | One line per scan run: score, CVE count, Lynis index |
 

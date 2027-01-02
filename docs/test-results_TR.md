@@ -192,6 +192,16 @@ ve `kernel.core_pattern` apply öncesiyle karşılaştırıldı.
 - `--unapply` bunları yeniden başlattı; `core_pattern` dahil fark kalmadı. `apport`'un v1.29.14'te kapalı kalması
   giderildi.
 
+## Ne geçen ne kalan sonuçlar (v1.29.16)
+
+12 dağıtımda temel `--scan-compliance` (Ubuntu 22.04/24.04, Debian 12/13, Rocky 8/9/10, AlmaLinux 8/9/10,
+Amazon Linux 2023, openSUSE Leap 16.1).
+
+- Yalnız Leap 16.1'de vardı: `no_shelllogin_for_systemaccounts` `error` veriyor. Puanı %37,7'den %37,6'ya indi
+  (164 geçti, 271 kaldı, 1 doğrulanamadı).
+- Leap 16.1'de `--apply --level 1` ve `--unapply`: hata apply sonrasında yok (%69,6), unapply sonrasında geri
+  geliyor ve `--scan` kutusunda görünüyor.
+
 ## `--unapply` sonrası ne kalıyor
 
 - Sıkılaştırmanın kurduğu paketler ve varsayılan dosyaları. Bu bilerek böyle.

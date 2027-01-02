@@ -211,6 +211,16 @@ unit and `kernel.core_pattern` compared with the state before the apply.
 - `--unapply` started them again; no difference was left, `core_pattern` included. `apport` staying down under
   v1.29.14 is fixed.
 
+## Results that are neither pass nor fail (v1.29.16)
+
+Baseline `--scan-compliance` on 12 distributions (Ubuntu 22.04/24.04, Debian 12/13, Rocky 8/9/10,
+AlmaLinux 8/9/10, Amazon Linux 2023, openSUSE Leap 16.1).
+
+- Only Leap 16.1 had one: `no_shelllogin_for_systemaccounts` returns `error`. Its score went from 37.7 % to
+  37.6 % (164 pass, 271 fail, 1 unverified).
+- Leap 16.1 `--apply --level 1` and `--unapply`: the error is gone after the apply (69.6 %) and back after the
+  unapply, shown in the `--scan` box both times.
+
 ## What stays after `--unapply`
 
 - Packages the hardening installed, with their default files. This is deliberate.

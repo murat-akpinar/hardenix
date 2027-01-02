@@ -55,7 +55,8 @@ yalnız incelemede görüldü, düzeltmeden önce yeniden üretilir. Satır numa
 
 ### P2 — Dürüst rapor
 
-- [ ] **`error` ve tanınmayan sonuçlar puandan düşüyor** (doğrulandı): 1 pass + 50 error = %100. Biter: ayrı sayı, ham metniyle.
+- [x] **`error` ve tanınmayan sonuçlar puandan düşüyordu** (v1.29.16): artık puana karşı sayılıyor ve ham
+      metniyle gösteriliyor (`arf_counts`, tek sayaç). 12 dağıtımdan yalnız Leap 16.1'de 1 `error` çıktı.
 - [ ] **CVE taraması profilin dağıtım sürümüne bakmıyor** (doğrulandı): OS yükseltmesinden sonra zamanlı tarama eski feed'i kullanır.
 - [ ] **"0 CVE" / "güncel" yanlış olabiliyor:** boş/`unknown` OVAL sonucu; `apt-mark hold` ve `exclude=` ile tutulan güncellemeler.
 - [ ] **Çıkış kodları:** `--scan`'de katman hatası exit 0; `--min-score` CVE modunda sessizce yok sayılıyor;

@@ -91,8 +91,10 @@ Key dispatch subtleties:
 ### `--scan-compliance` / `--dry-run` (read-only)
 
 `run_scan()`: `oscap xccdf eval` against the datastream (`scap.xml_path`) with the
-active profile, results to `$REPORT_DIR/scan_<ts>.arf`. `get_score()` computes
-`pass/(pass+fail)` from the ARF via embedded python3. Reports: HTML via
+active profile, results to `$REPORT_DIR/scan_<ts>.arf`. `arf_counts()` is the one
+place that counts ARF results: the score is `pass/(pass+fail+unverified)`, where
+unverified is any result that is not pass, fail, `notapplicable`, `notchecked`,
+`notselected` or `informational` (`error`, `unknown`, anything new). Reports: HTML via
 `oscap-report`, JSON summary via `generate_json_report()` (`--format html|json|both`).
 `--min-score N` exits non-zero below the threshold (CI gate). `--dry-run` is the
 same evaluation but prints failing rules grouped by severity and applies nothing.

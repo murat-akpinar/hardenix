@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.29.15"
+readonly SCRIPT_VERSION="1.29.16"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1506,22 +1506,55 @@ run_hook() {
 
 # ── Score Helpers ─────────────────────────────────────────────────────────────
 
+# arf_counts <arf> [json_out]
+# Prints "pass fail error unverified skipped score detail"; with json_out also
+# writes the JSON summary. A result that is not one of XCCDF's unscored values
+# (error, unknown, anything new) is unverified: it counts against the score.
+arf_counts() {
+    python3 - "$@" <<'PYEOF'
+import sys, re, json, collections, xml.etree.ElementTree as ET
+
+NS = 'http://checklists.nist.gov/xccdf/1.2'
+SKIP = ('notapplicable', 'notchecked', 'notselected', 'informational')
+n = collections.Counter()
+failed, unverified = [], []
+
+for rr in ET.parse(sys.argv[1]).getroot().iter(f'{{{NS}}}rule-result'):
+    t = re.sub(r'[\x00-\x1f\x7f-\x9f]', '', rr.findtext(f'{{{NS}}}result') or '').strip()[:40] or 'unknown'
+    n[t] += 1
+    if t == 'fail':
+        failed.append({'id': rr.get('idref', ''), 'result': t})
+    elif t != 'pass' and t not in SKIP:
+        unverified.append({'id': rr.get('idref', ''), 'result': t})
+
+p, f, u = n['pass'], n['fail'], len(unverified)
+skipped = sum(n[t] for t in SKIP)
+score = round(p / (p + f + u) * 100, 1) if p + f + u else 0.0
+detail = collections.Counter(r['result'] for r in unverified)
+
+if len(sys.argv) > 2:
+    out = {
+        'summary': {
+            'pass': p, 'fail': f, 'error': n['error'], 'notchecked': skipped,
+            'unverified': detail, 'total': p + f + u + skipped, 'score_pct': score,
+        },
+        'failed_rules': failed,
+        'unverified_rules': unverified,
+    }
+    with open(sys.argv[2], 'w') as fp:
+        json.dump(out, fp, indent=2)
+
+print(p, f, n['error'], u, skipped, score, ', '.join(f'{k} {v}' for k, v in sorted(detail.items())))
+PYEOF
+}
+
 get_score() {
     local arf="$1"
     [[ ! -f "$arf" ]] && echo "0" && return
 
-    python3 - "$arf" <<'PYEOF'
-import sys, xml.etree.ElementTree as ET
-NS = 'http://checklists.nist.gov/xccdf/1.2'
-p = f = 0
-for rr in ET.parse(sys.argv[1]).getroot().iter(f'{{{NS}}}rule-result'):
-    r = rr.find(f'{{{NS}}}result')
-    t = r.text.strip() if r is not None else ''
-    if t == 'pass':   p += 1
-    elif t == 'fail': f += 1
-total = p + f
-print(f"{round(p/total*100,1) if total > 0 else 0}")
-PYEOF
+    local counts
+    counts=$(arf_counts "$arf") || return 1
+    awk '{print $6}' <<<"$counts"
 }
 
 # --min-score gate: exit 2 when the compliance score is below the threshold.
@@ -2522,34 +2555,7 @@ generate_json_report() {
     local arf="$1" json="$2"
     command -v python3 &>/dev/null || { log_warn "python3 not found — JSON skipped"; return; }
 
-    python3 - "$arf" "$json" <<'PYEOF'
-import sys, json, xml.etree.ElementTree as ET
-
-NS = 'http://checklists.nist.gov/xccdf/1.2'
-p = f = e = o = 0
-failed = []
-
-for rr in ET.parse(sys.argv[1]).getroot().iter(f'{{{NS}}}rule-result'):
-    rule_id = rr.get('idref', '')
-    r = rr.find(f'{{{NS}}}result')
-    t = r.text.strip() if r is not None else 'unknown'
-    if t == 'pass':    p += 1
-    elif t == 'fail':  f += 1; failed.append({'id': rule_id, 'result': t})
-    elif t == 'error': e += 1
-    else:              o += 1
-
-total = p + f
-out = {
-    'summary': {
-        'pass': p, 'fail': f, 'error': e, 'notchecked': o,
-        'total': p + f + e + o,
-        'score_pct': round(p / total * 100, 1) if total > 0 else 0.0,
-    },
-    'failed_rules': failed,
-}
-with open(sys.argv[2], 'w') as fp:
-    json.dump(out, fp, indent=2)
-PYEOF
+    arf_counts "$arf" "$json" >/dev/null
     log_info "JSON report: $json"
 }
 
@@ -2736,31 +2742,16 @@ print_scan_summary() {
     command -v python3 &>/dev/null || return
 
     local counts
-    counts=$(python3 - "$arf" <<'PYEOF'
-import sys, xml.etree.ElementTree as ET
+    counts=$(arf_counts "$arf") || return 0
 
-NS = 'http://checklists.nist.gov/xccdf/1.2'
-p = f = e = o = 0
-
-for rr in ET.parse(sys.argv[1]).getroot().iter(f'{{{NS}}}rule-result'):
-    r = rr.find(f'{{{NS}}}result')
-    t = r.text.strip() if r is not None else ''
-    if t == 'pass':    p += 1
-    elif t == 'fail':  f += 1
-    elif t == 'error': e += 1
-    else:              o += 1
-
-total = p + f
-score = round(p / total * 100, 1) if total > 0 else 0.0
-print(f"{p} {f} {e} {o} {score}")
-PYEOF
-) || return 0
-
-    local p f e o score
-    read -r p f e o score <<<"$counts"
+    local p f e u o score detail
+    read -r p f e u o score detail <<<"$counts"
     stat_put compliance_pass  "$p"
     stat_put compliance_fail  "$f"
     stat_put compliance_score "$score"
+    if (( u > 0 )); then
+        stat_put compliance_unverified "$detail"
+    fi
 
     [[ "$COMBINED_SCAN" == true ]] && return 0
 
@@ -2773,6 +2764,9 @@ PYEOF
     printf "  │  Not checked: %-6s                         │\n" "$o"
     printf "  │  Score      : ${BOLD}%s${NC}%*s│\n" "$score_str" $((31 - ${#score_str})) ""
     printf "  ${BOLD}└%s┘${NC}\n" "$(printf '─%.0s' $(seq 1 46))"
+    if (( u > 0 )); then
+        log_warn "Neither pass nor fail, counted against the score: ${detail}"
+    fi
 }
 
 # One box for the whole posture scan: every layer's headline number plus the
@@ -2851,6 +2845,11 @@ if score is not None:
     col = G if score >= 90 else (Y if score >= 70 else R)
     print(row(f"{'Compliance':<12} {col}{f'{score} %':<9}{NC} "
               f"{st.get('compliance_pass','?')} pass · {st.get('compliance_fail','?')} fail"))
+    if 'compliance_unverified' in st:
+        note = f"unverified, counted against it: {st['compliance_unverified']}"
+        if len(note) > W - 13:
+            note = note[:W - 14] + '…'
+        print(row(f"{'':<12} {Y}{note}{NC}"))
 else:
     print(row(f"{'Compliance':<12} {Y}{'skipped':<9}{NC} scan produced no usable result"))
 
