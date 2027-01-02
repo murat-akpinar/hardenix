@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.29.13"
+readonly SCRIPT_VERSION="1.29.14"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1858,6 +1858,37 @@ add_to_file_list() {
     rm -f "$1/files_pending.txt"
 }
 
+# Keys that sysctl.conf and sysctl.d set, dotted as "sysctl -a" prints them.
+sysctl_keys() {
+    cat /etc/sysctl.conf /etc/sysctl.d/*.conf 2>/dev/null \
+        | sed -n 's/^[[:space:]]*-\{0,1\}\([A-Za-z][A-Za-z0-9_./-]*\)[[:space:]]*=.*/\1/p' \
+        | tr / . | sort -u || true
+}
+
+# record_sysctl <dir> — runtime values of configured keys that changed since the
+# note, as key, old, new. "sysctl --system" cannot take back a key no file sets.
+record_sysctl() {
+    local key old new
+    while read -r key; do
+        new=$(sysctl -n "$key" 2>/dev/null) || continue
+        old=$(awk -v k="$key" 'index($0, k " = ") == 1 {print substr($0, length(k) + 4); f=1; exit}
+                               END{exit !f}' "$1/pending_sysctl.txt") || continue
+        [[ "$old" == "$new" ]] || printf '%s\x1f%s\x1f%s\n' "$key" "$old" "$new"
+    done < <(sysctl_keys) >> "$1/sysctl_changed.txt"
+}
+
+# Only a value still as the apply left it. Some keys cannot be lowered on a
+# running kernel, so a refused write is not a failed revert: a reboot does it.
+restore_sysctl() {
+    local key old new
+    [[ -f "$1/sysctl_changed.txt" ]] || return 0
+    while IFS=$'\x1f' read -r key old new; do
+        [[ "$(sysctl -n "$key" 2>/dev/null)" == "$new" ]] || continue
+        sysctl -qw "${key}=${old}" >/dev/null 2>&1 \
+            || log_warn "Could not set ${key} back — the hardened value stays until reboot."
+    done < <(tac "$1/sysctl_changed.txt")   # newest first: applied twice, unwinds to the original
+}
+
 # note_before <dir> <backup_dir> — before the first change: what record_changes
 # compares against. It is on disk because the apply may die before it gets there.
 # An earlier dead run's note stays: what that run added is not recorded yet.
@@ -1872,6 +1903,7 @@ note_before() {
     fcontext_rules > "$dir/pending_fcontext.txt" || return 1
     (umask 077; account_state > "$dir/pending_accounts.txt") || return 1
     group_members > "$dir/pending_groups.txt" || return 1
+    if [[ -f "$2/sysctl_before.txt" ]]; then cp "$2/sysctl_before.txt" "$dir/pending_sysctl.txt" || return 1; fi
     # Last, and in one step: its presence says the note is complete.
     cp "$2/services_enabled.txt" "$dir/pending_services.tmp" \
         && mv "$dir/pending_services.tmp" "$dir/pending_services.txt"
@@ -1898,8 +1930,10 @@ record_changes() {
     # A note left by an older version has no accounts or groups.
     if [[ -f "$dir/pending_accounts.txt" ]]; then record_accounts "$dir" || return 1; fi
     if [[ -f "$dir/pending_groups.txt" ]]; then record_groups "$dir" || return 1; fi
+    if [[ -f "$dir/pending_sysctl.txt" ]]; then record_sysctl "$dir" || return 1; fi
     rm -f "$dir/pending_services.txt" "$dir/pending_kargs.txt" "$dir/pending_fcontext.txt" \
-        "$dir/pending_nosugroup" "$dir/pending_accounts.txt" "$dir/pending_groups.txt"
+        "$dir/pending_nosugroup" "$dir/pending_accounts.txt" "$dir/pending_groups.txt" \
+        "$dir/pending_sysctl.txt"
 }
 
 # record_removed <backup_dir> [orig_dir] — the packages this apply removed, so
@@ -2425,7 +2459,10 @@ create_backup() {
     log_info "Package list saved ($(wc -l < "${backup_dir}/packages.txt") packages)" >&2
 
     # Save current .yml profile alongside backup
-    cp "$CONF_FILE" "${backup_dir}/profile.yml" 2>/dev/null || true
+    cp "$CONF_FILE" "${backup_dir}/profile.yml" || return 1
+    (umask 077; sysctl -a > "${backup_dir}/sysctl_before.txt" 2>/dev/null) || true
+    [[ -s "${backup_dir}/sysctl_before.txt" ]] \
+        || log_warn "Could not read the kernel settings — after --unapply some stay until reboot." >&2
 
     local applied; applied=$(cat "$STATE_FILE" 2>/dev/null || true)
     cat > "${backup_dir}/manifest.conf" <<EOF || return 1
@@ -4926,6 +4963,99 @@ run_diff() {
     fi
 }
 
+# use_backup_profile <backup_dir> — the apply may have had --conf: its config_dirs
+# and service exclusions are what the backup was made with. Same root-only
+# directory as the archive itself, so it is as trusted.
+use_backup_profile() {
+    local saved="$1/profile.yml" current="$CONF_FILE"
+    [[ -z "$LOCAL_CONF" && -f "$saved" ]] || return 0
+    CONF_FILE="$saved"
+    # A subshell first: parse_conf exits on a bad file, and a revert must go on.
+    if (parse_conf) >/dev/null 2>&1; then
+        parse_conf
+    else
+        CONF_FILE="$current"
+        log_warn "The profile saved with the backup cannot be read — using ${current}."
+    fi
+}
+
+# restore_aging <backup_dir>
+restore_aging() {
+    local user min max warn inactive now aged=0 rc=0
+    if ! now=$(password_aging); then
+        log_error "Could not read password aging from /etc/shadow — none was restored."
+        return 1
+    fi
+    while IFS=: read -r user min max warn inactive; do
+        awk -F: -v u="$user" '$1==u{f=1} END{exit !f}' <<< "$now" || continue   # deleted since
+        # chage: -1 empties a field
+        if chage -m "${min:--1}" -M "${max:--1}" -W "${warn:--1}" -I "${inactive:--1}" "$user" >/dev/null 2>&1; then
+            aged=$((aged + 1))
+        else
+            log_error "Could not restore password aging of ${user}"
+            rc=1
+        fi
+    done < <(grep -vxF -f <(printf '%s\n' "$now") "$1/password_aging.txt")
+    log_info "Password aging restored (${aged} account(s) changed)"
+    return "$rc"
+}
+
+# restore_services <backup_dir> — enable state must come back or it is an error;
+# a unit that will not stop or start now (auditd refuses a manual stop) is not.
+restore_services() {
+    local current changed svc rc=0
+    log_info "Restoring service states..."
+    if ! current=$(enabled_services); then
+        log_error "Could not list the enabled services — what the apply enabled stays enabled."
+        current="" rc=1
+    fi
+
+    # Disable what the hardening enabled and is still enabled. Older backups
+    # have no after-list: skip rather than guess — "enabled now, not before"
+    # would also catch apps installed after the apply.
+    if [[ -f "$1/services_enabled_after.txt" ]]; then
+        if ! changed=$(only_in "$1/services_enabled_after.txt" "$1/services_enabled.txt"); then
+            log_error "Could not compare the service lists — nothing was disabled."
+            changed="" rc=1
+        fi
+        while read -r svc; do
+            [[ -n "$svc" ]] && grep -qxF -- "$svc" <<< "$current" || continue
+            log_info "Disabling: $svc"
+            if ! systemctl disable "$svc" >/dev/null 2>&1; then
+                log_error "Could not disable ${svc}"
+                rc=1
+            fi
+            systemctl stop "$svc" >/dev/null 2>&1 \
+                || log_warn "${svc} did not stop — it stays running until reboot."
+        done <<< "$changed"
+    fi
+
+    # Re-enable services that were originally enabled — unmask first, since
+    # hardening may have masked them (a masked service cannot be enabled).
+    if ! changed=$(only_in "$1/services_enabled.txt" <(printf '%s\n' "$current")); then
+        log_error "Could not compare the service lists — nothing was re-enabled."
+        changed="" rc=1
+    fi
+    while read -r svc; do
+        [[ -n "$svc" ]] || continue
+        systemctl unmask "$svc" >/dev/null 2>&1 || true   # a mask left on fails the enable
+        if ! systemctl enable "$svc" >/dev/null 2>&1; then
+            if systemctl cat "$svc" >/dev/null 2>&1; then
+                log_error "Could not enable ${svc}"
+                rc=1
+            else
+                log_warn "${svc} is no longer installed — not enabled."
+            fi
+            continue
+        fi
+        systemctl start "$svc" >/dev/null 2>&1 \
+            || log_warn "${svc} is enabled but did not start — check 'systemctl status ${svc}'."
+    done <<< "$changed"
+
+    [[ "$rc" -ne 0 ]] || log_info "Service states restored"
+    return "$rc"
+}
+
 # Revert the hardening changes recorded in a backup: restore config files,
 # reinstall packages the hardening removed, and restore service enable/disable
 # state. Deliberately does NOT remove any package or the OpenSCAP tooling —
@@ -4938,6 +5068,13 @@ revert_hardening() {
     local configs_ok=false
     REVERT_FAILED=false
     local grub_before; grub_before=$(grub_defaults)
+    # The marker is set before the file comes back: a run killed between the two
+    # would otherwise find no difference next time.
+    local grub_owed=false
+    [[ ! -f "${backup_dir}/grub_pending" ]] || grub_owed=true
+    if [[ "$PKG_MANAGER" == "apt-get" || "$PKG_MANAGER" == zypper ]]; then
+        : > "${backup_dir}/grub_pending" || log_warn "Could not write the GRUB marker."
+    fi
 
     # Before anything is restored: a dead apply's changes are told from the state now.
     if [[ -f "${backup_dir}/pending_services.txt" ]]; then
@@ -4999,7 +5136,7 @@ revert_hardening() {
                             if [[ "$f" == /etc/apparmor.d/local/* ]] \
                                && pkg_owns "/etc/apparmor.d/${f##*/}"; then continue; fi
                             rm -f "$f" 2>>"$err" || true
-                        done < <(find "$path" -type f ! -name "$OWN_FILES" -print0)
+                        done < <(find "$path" -type f ! -name "$OWN_FILES" -print0 2>>"$err")
                     fi
                     [[ -d "$src" ]] || continue
                     mkdir -p "$path"
@@ -5032,7 +5169,7 @@ revert_hardening() {
                 while IFS= read -r -d '' f; do
                     [[ -L "$tmp$f" || -e "$tmp$f" ]] \
                         || ! apply_created "$backup_dir" "$f" || rm -f "$f" 2>>"$err" || true
-                done < <(find "$path" -type l "${stray[@]}" -print0)
+                done < <(find "$path" -type l "${stray[@]}" -print0 2>>"$err")
             done
             if [[ -s "$err" ]]; then
                 log_error "Some config files could not be restored:"
@@ -5074,13 +5211,13 @@ revert_hardening() {
     # a second --unapply retry after a failed run.
     local mkgrub=(update-grub)
     if [[ "$PKG_MANAGER" == zypper ]]; then mkgrub=(grub2-mkconfig -o /boot/grub2/grub.cfg); fi
-    if [[ "$PKG_MANAGER" == "apt-get" || "$PKG_MANAGER" == zypper ]] \
-       && { [[ "$(grub_defaults)" != "$grub_before" ]] || [[ -f "${backup_dir}/grub_pending" ]]; }; then
-        if "${mkgrub[@]}" >/dev/null 2>&1; then
+    if [[ "$PKG_MANAGER" == "apt-get" || "$PKG_MANAGER" == zypper ]]; then
+        if [[ "$grub_owed" == false && "$(grub_defaults)" == "$grub_before" ]]; then
+            rm -f "${backup_dir}/grub_pending"
+        elif "${mkgrub[@]}" >/dev/null 2>&1; then
             rm -f "${backup_dir}/grub_pending"
             log_info "GRUB configuration regenerated"
         else
-            : > "${backup_dir}/grub_pending"
             log_error "${mkgrub[0]} failed — the hardened boot settings are still in grub.cfg"
             REVERT_FAILED=true
         fi
@@ -5112,19 +5249,8 @@ revert_hardening() {
         fi
     fi
 
-    if [[ -f "${backup_dir}/password_aging.txt" ]]; then
-        local user min max warn inactive aged=0
-        while IFS=: read -r user min max warn inactive; do
-            awk -F: -v u="$user" '$1==u{f=1} END{exit !f}' /etc/shadow || continue   # deleted since
-            # chage: -1 empties a field
-            if chage -m "${min:--1}" -M "${max:--1}" -W "${warn:--1}" -I "${inactive:--1}" "$user" >/dev/null 2>&1; then
-                aged=$((aged + 1))
-            else
-                log_error "Could not restore password aging of ${user}"
-                REVERT_FAILED=true
-            fi
-        done < <(grep -vxFf <(password_aging) "${backup_dir}/password_aging.txt")
-        log_info "Password aging restored (${aged} account(s) changed)"
+    if [[ -f "${backup_dir}/password_aging.txt" ]] && ! restore_aging "$backup_dir"; then
+        REVERT_FAILED=true
     fi
 
     if [[ -f "${backup_dir}/accounts_changed.txt" ]]; then
@@ -5180,13 +5306,13 @@ revert_hardening() {
                 || log_warn "dpkg --configure -a failed — run it by hand to see why."
         fi
         local cur_pkgs; cur_pkgs=$(mktemp)
-        local removed=()
-        if snapshot_packages > "$cur_pkgs"; then
-            mapfile -t removed < <(
-                only_in "${backup_dir}/packages.txt" "$cur_pkgs" \
-                    | if [[ -f "${backup_dir}/packages_removed.txt" ]]; then
-                          grep -xFf "${backup_dir}/packages_removed.txt" || true
-                      else cat; fi)
+        local removed=() gone=""
+        if snapshot_packages > "$cur_pkgs" \
+           && gone=$(only_in "${backup_dir}/packages.txt" "$cur_pkgs" \
+                        | if [[ -f "${backup_dir}/packages_removed.txt" ]]; then
+                              grep -xFf "${backup_dir}/packages_removed.txt" || true
+                          else cat; fi); then
+            [[ -z "$gone" ]] || mapfile -t removed <<< "$gone"
         else
             log_error "Could not list the installed packages — removed ones were not reinstalled."
             REVERT_FAILED=true
@@ -5206,41 +5332,13 @@ revert_hardening() {
 
     if [[ "$configs_ok" == true ]] && ! restore_added_conffiles "$backup_dir"; then REVERT_FAILED=true; fi
 
-    # Restore service states
-    if [[ -f "${backup_dir}/services_enabled.txt" ]]; then
-        log_info "Restoring service states..."
-        local current; current=$(mktemp)
-        if ! enabled_services > "$current"; then
-            log_error "Could not list the enabled services — what the apply enabled stays enabled."
-            REVERT_FAILED=true
-        fi
-
-        # Disable what the hardening enabled and is still enabled. Older backups
-        # have no after-list: skip rather than guess — "enabled now, not before"
-        # would also catch apps installed after the apply.
-        if [[ -f "${backup_dir}/services_enabled_after.txt" ]]; then
-            while read -r svc; do
-                [[ -z "$svc" ]] && continue
-                log_info "Disabling: $svc"
-                systemctl disable --now "$svc" 2>/dev/null || true
-            done < <(only_in "${backup_dir}/services_enabled_after.txt" "${backup_dir}/services_enabled.txt" \
-                     | grep -xFf "$current")
-        fi
-
-        # Re-enable services that were originally enabled — unmask first, since
-        # hardening may have masked them (a masked service cannot be enabled).
-        while read -r svc; do
-            [[ -z "$svc" ]] && continue
-            systemctl unmask "$svc" 2>/dev/null || true
-            systemctl enable --now "$svc" 2>/dev/null || true
-        done < <(only_in "${backup_dir}/services_enabled.txt" "$current")
-
-        rm -f "$current"
-        log_info "Service states restored"
+    if [[ -f "${backup_dir}/services_enabled.txt" ]] && ! restore_services "$backup_dir"; then
+        REVERT_FAILED=true
     fi
 
     # Reload system. (xargs cannot invoke a shell function — the previous
     # `| xargs -I{} log_info` only ever printed an xargs error to stderr.)
+    restore_sysctl "$backup_dir"
     local reloaded; reloaded=$(sysctl --system 2>/dev/null | grep -c 'Applying' || true)
     log_info "sysctl: ${reloaded:-0} settings reloaded"
     systemctl daemon-reload 2>/dev/null && log_info "systemd daemon reloaded" || true
@@ -5295,6 +5393,7 @@ run_unapply() {
         echo -e "  To restore it anyway: ${BOLD}sudo ${SELF_CMD} --unapply --from $(basename "$backup_dir")${NC}"
         exit 1
     fi
+    use_backup_profile "$backup_dir"
     log_info "Restoring from: $ts"
     confirm "Continue?" || { log_warn "Aborted."; exit 0; }
 
@@ -5344,6 +5443,7 @@ run_uninstall() {
         local ts; ts=$(awk -F'=' '/^timestamp/{print $2}' "${backup_dir}/manifest.conf")
         echo ""
         log_info "Reverting hardening from: $ts"
+        use_backup_profile "$backup_dir"
         pkg_lock_check "$PKG_MANAGER" false
         save_current_configs "$backup_dir" || confirm "Revert without a copy of the current config?" \
             || { log_warn "Aborted."; exit 0; }

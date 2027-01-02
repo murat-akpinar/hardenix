@@ -438,7 +438,8 @@ altına yedek alır:
 │   ├── packages_removed.txt    # Remediation'ın kaldırdıkları
 │   ├── before_revert_*.tar.gz  # --unapply'ın bulduğu config dosyaları
 │   ├── manifest.conf           # Metadata (distro, profil, hook bilgisi)
-│   ├── profile.yml             # O anki profil kopyası
+│   ├── profile.yml             # O anki profil kopyası, --unapply bunu kullanır
+│   ├── sysctl_before.txt       # Yedek anındaki kernel ayarları
 │   ├── pre_hardening.arf       # Uygulama öncesi tarama
 │   └── post_hardening.arf      # Uygulama sonrası tarama
 └── latest -> 20260524_153000/  # --unapply / --uninstall buraya bakar
@@ -459,6 +460,9 @@ SSH host private key'leri ve `sudoers` içerirler.
 - **Sonradan yaptığın değişiklikler de geri alınır.** Yedeklenen yollardaki her dosya apply öncesi içeriğine döner;
   apply'dan sonra senin yaptığın değişiklikler dahil (`/etc/fstab`, `/etc/default`, depo dosyaları). `--unapply`
   apply'ı izleyen günler için bir geri alma, aylar sonra sıkılaştırmayı kaldırma yolu değil.
+- Hardening'in değiştirdiği kernel ayarları çalışan sistemde eski değerine döner. Kernel'in düşürmeye izin
+  vermediği değer uyarıyla birlikte reboot'a kadar kalır. v1.29.14 öncesi yedeklerde bu kayıt yok.
+- Eski haline getirilemeyen servis (enable/disable) koşuyu "Revert INCOMPLETE" ile bitirir.
 - Parola yaşı (min/max/warn/inactive gün) geri yüklenir; parolalar değiştirilmez.
 - Sıkılaştırmanın kapattığı shell'ler ve kilitlediği parolalar (sistem hesapları) geri yüklenir. Parolası boş
   olan hesap, uyarıyla kilitli kalır.

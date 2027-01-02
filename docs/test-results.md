@@ -188,6 +188,20 @@ A test account was added to `sugroup` (and to `shadow` on Ubuntu) before `--appl
 After it, on both, the members in `/etc/group` and `/etc/gshadow` were as before the apply, both after a finished
 apply (run twice) and after one killed with `kill -9` once the group was empty.
 
+## Errors and leftovers of `--unapply` (v1.29.14)
+
+Rocky Linux 9 and Ubuntu 24.04, `--apply --level 1` twice with a `--conf` profile that adds a directory to
+`config_dirs`; the file in it was then edited and `--unapply` run without `--conf`.
+
+- The file came back, on both.
+- With a `systemctl` that refused to disable one enabled unit, the run ended "Revert INCOMPLETE"; the next
+  `--unapply --from` completed, and the enabled units were as before the apply.
+- Kernel settings the apply changed at runtime (16 keys on Ubuntu, 14 on Rocky) had their old values again.
+- Ubuntu: `--unapply` killed with `kill -9` inside `update-grub`; the next run regenerated `grub.cfg`, and its
+  kernel lines were as before.
+- Left until reboot: on Ubuntu `apport` was not running again, so `kernel.core_pattern` stayed `core`; on Rocky
+  the `nf_conntrack` module that `firewalld` loaded stayed loaded.
+
 ## What stays after `--unapply`
 
 - Packages the hardening installed, with their default files. This is deliberate.

@@ -89,7 +89,7 @@ backup() { # <ok | fail | empty> for systemctl, then for the package query
         systemctl() { answer "$SVC" a.service; }; rpm() { answer "$PKG" bash; }
         backed_files() { :; }; log_and_home_paths() { :; }; perms() { :; }; account_perms() { :; }; password_aging() { :; }
         PKG_MANAGER=dnf BACKUP_DIRS= EXCLUSION_PATHS= EXCLUSION_SERVICES= BACKUP_KEEP=0
-        CONF_FILE=/nonexistent DISTRO_PRETTY=x DISTRO_ID=x DISTRO_VERSION=1 PROFILE_ID=x ACTIVE_PROFILE_ID=x
+        CONF_FILE=$1 DISTRO_PRETTY=x DISTRO_ID=x DISTRO_VERSION=1 PROFILE_ID=x ACTIVE_PROFILE_ID=x
         ENV_PROFILE=x XML_PATH=x HOOK_ROLLBACK=
         if ! create_backup >/dev/null; then echo refused; else echo accepted; fi
         [[ -L "$BACKUP_BASE/latest" ]] && echo latest || echo no-latest' _ "$TMP_DIR/lib.sh"
@@ -137,6 +137,64 @@ conffiles_query_fails() {
 rpmsave_query_fails() {
     PKG_MANAGER=dnf BACKUP_DIRS=/etc; rpm() { return 1; }
     restore_rpmsave "$TMP_DIR" pkg && echo ok || echo failed
+}
+services_back() { # <ok | list | disable | enable | gone | stop>
+    printf 'was.service\n' > "$TMP_DIR/services_enabled.txt"
+    printf 'added.service\nwas.service\n' > "$TMP_DIR/services_enabled_after.txt"
+    F=$1
+    enabled_services() { [[ $F != list ]] && echo added.service; }
+    systemctl() {
+        case $1 in
+            disable) [[ $F != disable ]] ;;
+            enable)  [[ $F != enable && $F != gone ]] && echo "enabled $2" >> "$TMP_DIR/did" ;;
+            cat)     [[ $F != gone ]] ;;
+            stop)    [[ $F != stop ]] ;;
+        esac
+    }
+    restore_services "$TMP_DIR" && echo ok || echo failed
+    cat "$TMP_DIR/did" 2>/dev/null || true
+}
+aging_query_fails() {
+    echo 'admin:0:99999:7:' > "$TMP_DIR/password_aging.txt"
+    password_aging() { return 1; }; chage() { echo CHAGE; }
+    restore_aging "$TMP_DIR" && echo ok || echo failed
+}
+grub_interrupted() { # update-grub is killed, then --unapply runs again
+    PKG_MANAGER=apt-get BACKUP_DIRS=; : > "$TMP_DIR/manifest.conf"
+    local g=$TMP_DIR/g; echo hardened > "$g"
+    grub_defaults() { cat "$g"; }
+    restore_added_conffiles() { :; }; systemctl() { return 1; }; sysctl() { :; }
+    # first run: the configs come back, then it dies inside update-grub
+    tar czf "$TMP_DIR/configs.tar.gz" -C "$TMP_DIR" manifest.conf
+    tar() { echo restored > "$g"; command tar "$@"; }
+    ( update-grub() { exit 9; }; revert_hardening "$TMP_DIR" ) >/dev/null 2>&1 || true
+    tar() { command tar "$@"; }
+    update-grub() { echo REGENERATED >> "$TMP_DIR/did"; }
+    ( revert_hardening "$TMP_DIR" ) >/dev/null 2>&1 || true
+    cat "$TMP_DIR/did"
+}
+sysctl_back() { # apply sets two keys; one is changed by the admin afterwards
+    local -A K=([net.a]=0 [net.b]=$'1\t2' [net.c]=5)
+    sysctl() {
+        case $1 in
+            -n) [[ -n ${K[$2]+x} ]] && echo "${K[$2]}" ;;
+            -qw) [[ ${2%%=*} != "$RO" ]] && K[${2%%=*}]=${2#*=} ;;
+        esac
+    }
+    sysctl_keys() { printf '%s\n' net.a net.b net.c gone.key; }
+    printf 'net.a = 0\nnet.b = 1\t2\nnet.c = 5\n' > "$TMP_DIR/pending_sysctl.txt"
+    K[net.a]=1 K[net.b]=3 RO=${1:-}
+    record_sysctl "$TMP_DIR"
+    [[ $1 == admin ]] && K[net.a]=7
+    restore_sysctl "$TMP_DIR"
+    echo "a=${K[net.a]} b=${K[net.b]} c=${K[net.c]}" | tr '\t' ,
+}
+backup_profile() { # <ok | broken | conf>
+    printf 'saved\n' > "$TMP_DIR/profile.yml"; CONF_FILE=/current LOCAL_CONF= BACKUP_DIRS=/now
+    parse_conf() { [[ $(cat "$CONF_FILE") == saved ]] || exit 1; BACKUP_DIRS=/saved; }
+    [[ $1 != broken ]] || echo junk > "$TMP_DIR/profile.yml"
+    [[ $1 != conf ]] || LOCAL_CONF=/current
+    use_backup_profile "$TMP_DIR"; echo "dirs=$BACKUP_DIRS"
 }
 no_went_on() { local o; o=$(layers 2>&1); [[ $o == *went-on* ]] && echo "$o" || echo .; }
 args() { parse_args "$@"; echo "mode=$MODE dry=$DRY_RUN env=$ENV_PROFILE format=$REPORT_FORMAT min=$MIN_SCORE keep=$BACKUP_KEEP/$REPORT_KEEP timeout=$OSCAP_TIMEOUT deadman=$DEADMAN_MIN from=$UNAPPLY_FROM."; }
@@ -603,6 +661,21 @@ check "feed: plain not moved"     0 "failed" feed_unmovable .xml
 check "feed: unpacked not moved"  0 "failed" feed_unmovable .bz2
 check "conffiles: query fails"    0 "failed" conffiles_query_fails
 check "rpmsave: query fails"      0 "failed" rpmsave_query_fails
+
+check "services: restored"       0 $'ok\nenabled was.service' services_back ok
+check "services: list fails"     0 "failed" services_back list
+check "services: disable fails"  0 "failed" services_back disable
+check "services: enable fails"   0 "failed" services_back enable
+check "services: unit gone"      0 "no longer installed" services_back gone
+check "services: stop fails"     0 $'did not stop' services_back stop
+check "aging: query fails"       0 "failed" aging_query_fails
+check "grub: killed, run again"  0 "REGENERATED" grub_interrupted
+check "sysctl: live values back" 0 "a=0 b=1,2 c=5" sysctl_back ""
+check "sysctl: admin's change"   0 "a=7 b=1,2 c=5" sysctl_back admin
+check "sysctl: one-way value"    0 $'stays until reboot' sysctl_back net.a
+check "unapply: saved profile"   0 "dirs=/saved" backup_profile ok
+check "unapply: broken profile"  0 "dirs=/now" backup_profile broken
+check "unapply: --conf wins"     0 "dirs=/now" backup_profile conf
 
 echo "${passed} passed, ${failed} failed"
 [[ $failed -eq 0 ]]

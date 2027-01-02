@@ -358,13 +358,23 @@ that fails it asks; `--yes`, so also the dead-man revert, goes on without the co
    (`list-unit-files --state=enabled`); before v1.10.1 they came from
    `list-units --state=enabled`, which is always empty — older backups restore
    no service state.
-6. **Reload.** `sysctl --system`, `systemctl daemon-reload`, restart
+6. **Reload.** Kernel settings first: a key that `sysctl.conf` or `sysctl.d` set during the
+   apply and changed at runtime (`sysctl_changed.txt`, from the `sysctl -a` snapshot
+   `sysctl_before.txt`) gets its old value back if it still holds the hardened one; a
+   write the kernel refuses is a warning, a reboot clears it. Then `sysctl --system`, `systemctl daemon-reload`, restart
    sshd/ssh/auditd/postfix; run the `on_rollback` hook recorded in the backup's
    `manifest.conf`; set `STATE_FILE` back to its value at backup time (normally: none).
 
-A failed config, password-aging or package step does not stop the later ones, but
-the run ends with "Revert INCOMPLETE" and exit 1. If configs did not come back,
+A failed config, password-aging, package or service enable-state step does not stop the
+later ones, but the run ends with "Revert INCOMPLETE" and exit 1. If configs did not come back,
 `STATE_FILE` is kept, so a later apply cannot take that state as the original.
+A service that will not stop or start is only a warning (auditd refuses a manual stop), as
+is one no longer installed.
+
+Without `--conf`, `--unapply` and `--uninstall` read the `profile.yml` saved with the backup,
+so the `config_dirs` and service exclusions match what was archived. On apt and zypper
+`grub_pending` is written before the first file is restored and removed once `grub.cfg` is
+right, so a killed revert regenerates it on the next run.
 
 A reboot is recommended afterwards for kernel-level settings.
 
@@ -546,7 +556,9 @@ Written by `create_backup()` before any mutation; consumed by `revert_hardening(
 ├── packages.txt            # installed-package snapshot
 ├── before_revert_<ts>.tar.gz  # configs as --unapply found them (only after a revert)
 ├── manifest.conf           # distro, profile IDs, env, xml_path, rollback hook, prior level
-├── profile.yml             # the profile used, frozen at apply time
+├── profile.yml             # the profile used, frozen at apply time; read by unapply
+├── sysctl_before.txt       # `sysctl -a` at backup time
+├── sysctl_changed.txt      # runtime values the apply changed: key, old, new
 ├── pre_hardening.arf       # scan before  ┐ self-documenting
 ├── remediation{1,2}.arf    # the two passes│ before/after
 └── post_hardening.arf      # scan after   ┘ record

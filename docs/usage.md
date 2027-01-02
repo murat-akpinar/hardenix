@@ -446,7 +446,8 @@ Backup directories are root-only (0700): they hold the SSH host private keys and
 │   ├── packages_removed.txt    # What the remediation removed
 │   ├── before_revert_*.tar.gz  # Config files as --unapply found them
 │   ├── manifest.conf           # Metadata (distro, profile, hook info)
-│   ├── profile.yml             # Copy of the profile at that time
+│   ├── profile.yml             # Copy of the profile at that time, used by --unapply
+│   ├── sysctl_before.txt       # Kernel settings at backup time
 │   ├── pre_hardening.arf       # Scan before applying
 │   └── post_hardening.arf      # Scan after applying
 └── latest -> 20260524_153000/  # Symlink used by --unapply / --uninstall
@@ -464,6 +465,9 @@ Backup directories are root-only (0700): they hold the SSH host private keys and
 - **Later edits are rolled back too.** Every file in a backed-up path returns to its pre-apply content, including
   your own changes made after the apply (`/etc/fstab`, `/etc/default`, repository files). `--unapply` is an undo
   for the days after an apply, not a way to remove hardening months later.
+- Kernel settings the hardening changed get their running value back. One the kernel cannot lower stays
+  until reboot, with a warning. Backups made before v1.29.14 have no record of them.
+- A service that cannot be enabled or disabled again makes the run end with "Revert INCOMPLETE".
 - Password aging (min/max/warn/inactive days) is restored; passwords are not changed.
 - Login shells the hardening closed and passwords it locked (system accounts) are restored. An account that
   had an empty password stays locked, with a warning.
