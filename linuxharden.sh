@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.29.14"
+readonly SCRIPT_VERSION="1.29.15"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1622,6 +1622,12 @@ enabled_services() {
         | sort -u
 }
 
+# Services, timers and sockets running now.
+active_units() {
+    systemctl list-units --type=service,timer,socket --state=active --plain --no-legend 2>/dev/null \
+        | awk '{print $1}'
+}
+
 # only_in <a> <b> — lines of a that are not in b. Re-sorts both: backup and revert
 # may run under different locales, and comm on a foreign order invents differences.
 only_in() {
@@ -2429,6 +2435,12 @@ create_backup() {
     # --unapply disables and enables from these two lists; an empty one is a failed query.
     if ! enabled_services > "${backup_dir}/services_enabled.txt" || [[ ! -s "${backup_dir}/services_enabled.txt" ]]; then
         log_error "Could not list the enabled services (systemctl list-unit-files)." >&2
+        return 1
+    fi
+    # Apply also stops services; enable state alone does not bring those back.
+    if [[ -d /run/systemd/system ]] \
+       && { ! active_units > "${backup_dir}/services_active.txt" || [[ ! -s "${backup_dir}/services_active.txt" ]]; }; then
+        log_error "Could not list the running services (systemctl list-units)." >&2
         return 1
     fi
     log_info "Service states saved" >&2
@@ -5005,6 +5017,8 @@ restore_aging() {
 restore_services() {
     local current changed svc rc=0
     log_info "Restoring service states..."
+    # The unit files are back on disk; systemd may still see the apply's masks.
+    systemctl daemon-reload 2>/dev/null || true
     if ! current=$(enabled_services); then
         log_error "Could not list the enabled services — what the apply enabled stays enabled."
         current="" rc=1
@@ -5051,6 +5065,24 @@ restore_services() {
         systemctl start "$svc" >/dev/null 2>&1 \
             || log_warn "${svc} is enabled but did not start — check 'systemctl status ${svc}'."
     done <<< "$changed"
+
+    # Start what ran before, is enabled and is stopped now (apport): with the
+    # configs back it already counts as enabled, so the loop above skips it.
+    # Older backups have no list.
+    if [[ -f "$1/services_active.txt" ]]; then
+        if current=$(active_units) \
+           && changed=$(only_in "$1/services_active.txt" <(printf '%s\n' "$current")); then
+            while read -r svc; do
+                [[ -n "$svc" ]] && grep -qxF -- "$svc" "$1/services_enabled.txt" || continue
+                log_info "Starting: $svc"
+                systemctl start "$svc" >/dev/null 2>&1 \
+                    || log_warn "${svc} was running before but did not start — check 'systemctl status ${svc}'."
+            done <<< "$changed"
+        else
+            log_error "Could not list the running services — what the apply stopped stays stopped."
+            rc=1
+        fi
+    fi
 
     [[ "$rc" -ne 0 ]] || log_info "Service states restored"
     return "$rc"

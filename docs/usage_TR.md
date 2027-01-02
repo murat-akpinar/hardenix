@@ -434,6 +434,7 @@ altına yedek alır:
 │   ├── perms.jsonl             # Log, boot, ev dizini nokta dosyaları ve bazı /etc izinleri
 │   ├── services_enabled.txt    # Yedek anındaki enabled servisler
 │   ├── services_enabled_after.txt  # …ve remediation'dan hemen sonra
+│   ├── services_active.txt     # Yedek anında çalışan servisler
 │   ├── packages.txt            # Yedek anındaki kurulu paketler
 │   ├── packages_removed.txt    # Remediation'ın kaldırdıkları
 │   ├── before_revert_*.tar.gz  # --unapply'ın bulduğu config dosyaları
@@ -462,6 +463,8 @@ SSH host private key'leri ve `sudoers` içerirler.
   apply'ı izleyen günler için bir geri alma, aylar sonra sıkılaştırmayı kaldırma yolu değil.
 - Hardening'in değiştirdiği kernel ayarları çalışan sistemde eski değerine döner. Kernel'in düşürmeye izin
   vermediği değer uyarıyla birlikte reboot'a kadar kalır. v1.29.14 öncesi yedeklerde bu kayıt yok.
+- Apply'ın durdurduğu servis, öncesinde çalışıyor ve enabled idiyse yeniden başlatılır. v1.29.15 öncesi
+  yedeklerde bu kayıt yok.
 - Eski haline getirilemeyen servis (enable/disable) koşuyu "Revert INCOMPLETE" ile bitirir.
 - Parola yaşı (min/max/warn/inactive gün) geri yüklenir; parolalar değiştirilmez.
 - Sıkılaştırmanın kapattığı shell'ler ve kilitlediği parolalar (sistem hesapları) geri yüklenir. Parolası boş

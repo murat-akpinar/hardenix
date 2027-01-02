@@ -183,6 +183,15 @@ Rocky Linux 9 ve Ubuntu 24.04, `config_dirs`'e bir dizin ekleyen `--conf` profil
 - Reboot'a kadar kalanlar: Ubuntu'da `apport` yeniden çalışmadı, `kernel.core_pattern` `core` kaldı; Rocky'de
   `firewalld`'nin yüklediği `nf_conntrack` modülü yüklü kaldı.
 
+## Apply'ın durdurduğu servisler (v1.29.15)
+
+Rocky Linux 9 ve Ubuntu 24.04, iki kez `--apply --level 1`, sonra `--unapply`; her enabled birimin çalışma durumu
+ve `kernel.core_pattern` apply öncesiyle karşılaştırıldı.
+
+- Apply, Ubuntu'da `apport.service`'i, Rocky'de `rpcbind.service` ve `rpcbind.socket`'i durdurdu.
+- `--unapply` bunları yeniden başlattı; `core_pattern` dahil fark kalmadı. `apport`'un v1.29.14'te kapalı kalması
+  giderildi.
+
 ## `--unapply` sonrası ne kalıyor
 
 - Sıkılaştırmanın kurduğu paketler ve varsayılan dosyaları. Bu bilerek böyle.

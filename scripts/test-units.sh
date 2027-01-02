@@ -138,13 +138,20 @@ rpmsave_query_fails() {
     PKG_MANAGER=dnf BACKUP_DIRS=/etc; rpm() { return 1; }
     restore_rpmsave "$TMP_DIR" pkg && echo ok || echo failed
 }
-services_back() { # <ok | list | disable | enable | gone | stop>
+services_back() { # <ok | list | disable | enable | gone | stop | stopped>
     printf 'was.service\n' > "$TMP_DIR/services_enabled.txt"
     printf 'added.service\nwas.service\n' > "$TMP_DIR/services_enabled_after.txt"
     F=$1
     enabled_services() { [[ $F != list ]] && echo added.service; }
+    # stopped: the restored configs already show was.service as enabled; apply had stopped it.
+    if [[ $F == stopped ]]; then
+        enabled_services() { printf 'added.service\nwas.service\n'; }
+        printf 'static.service\nwas.service\n' > "$TMP_DIR/services_active.txt"
+    fi
+    active_units() { :; }
     systemctl() {
         case $1 in
+            start)   echo "started $2" >> "$TMP_DIR/did" ;;
             disable) [[ $F != disable ]] ;;
             enable)  [[ $F != enable && $F != gone ]] && echo "enabled $2" >> "$TMP_DIR/did" ;;
             cat)     [[ $F != gone ]] ;;
@@ -662,7 +669,8 @@ check "feed: unpacked not moved"  0 "failed" feed_unmovable .bz2
 check "conffiles: query fails"    0 "failed" conffiles_query_fails
 check "rpmsave: query fails"      0 "failed" rpmsave_query_fails
 
-check "services: restored"       0 $'ok\nenabled was.service' services_back ok
+check "services: restored"       0 $'ok\nenabled was.service\nstarted was.service' services_back ok
+check "services: stopped by apply" 0 $'ok\nstarted was.service' services_back stopped
 check "services: list fails"     0 "failed" services_back list
 check "services: disable fails"  0 "failed" services_back disable
 check "services: enable fails"   0 "failed" services_back enable

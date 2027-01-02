@@ -442,6 +442,7 @@ Backup directories are root-only (0700): they hold the SSH host private keys and
 │   ├── perms.jsonl             # Log, boot, home dot file and some /etc permissions
 │   ├── services_enabled.txt    # Enabled services at backup time
 │   ├── services_enabled_after.txt  # …and right after the remediation
+│   ├── services_active.txt     # Running services at backup time
 │   ├── packages.txt            # Installed packages at backup time
 │   ├── packages_removed.txt    # What the remediation removed
 │   ├── before_revert_*.tar.gz  # Config files as --unapply found them
@@ -467,6 +468,8 @@ Backup directories are root-only (0700): they hold the SSH host private keys and
   for the days after an apply, not a way to remove hardening months later.
 - Kernel settings the hardening changed get their running value back. One the kernel cannot lower stays
   until reboot, with a warning. Backups made before v1.29.14 have no record of them.
+- A service the apply stopped is started again if it was running and enabled before. Backups made before
+  v1.29.15 have no record of it.
 - A service that cannot be enabled or disabled again makes the run end with "Revert INCOMPLETE".
 - Password aging (min/max/warn/inactive days) is restored; passwords are not changed.
 - Login shells the hardening closed and passwords it locked (system accounts) are restored. An account that

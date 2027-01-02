@@ -202,6 +202,15 @@ Rocky Linux 9 and Ubuntu 24.04, `--apply --level 1` twice with a `--conf` profil
 - Left until reboot: on Ubuntu `apport` was not running again, so `kernel.core_pattern` stayed `core`; on Rocky
   the `nf_conntrack` module that `firewalld` loaded stayed loaded.
 
+## Services the apply stopped (v1.29.15)
+
+Rocky Linux 9 and Ubuntu 24.04, `--apply --level 1` twice, then `--unapply`; the running state of every enabled
+unit and `kernel.core_pattern` compared with the state before the apply.
+
+- The apply stopped `apport.service` on Ubuntu, `rpcbind.service` and `rpcbind.socket` on Rocky.
+- `--unapply` started them again; no difference was left, `core_pattern` included. `apport` staying down under
+  v1.29.14 is fixed.
+
 ## What stays after `--unapply`
 
 - Packages the hardening installed, with their default files. This is deliberate.

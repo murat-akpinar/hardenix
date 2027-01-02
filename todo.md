@@ -49,8 +49,9 @@ yalnız incelemede görüldü, düzeltmeden önce yeniden üretilir. Satır numa
 - [x] **Geri alma hataları yutuluyordu** (v1.29.14): servis enable/disable hatası artık "Revert INCOMPLETE";
       parola süresi ve paket sorgusu hatası yakalanıyor; `--conf`'suz `--unapply` yedekteki `profile.yml`'yi okuyor;
       yarıda ölen unapply GRUB'u yeniden üretiyor; apply'ın değiştirdiği canlı `sysctl` değerleri geri yazılıyor.
-- [ ] **Apply'ın durdurduğu servis yeniden başlamıyor** (Ubuntu 24.04'te görüldü): config geri dönünce `apport`
-      "enabled" sayılıyor, başlatılmıyor; `kernel.core_pattern` reboot'a kadar `core` kalıyor.
+- [x] **Apply'ın durdurduğu servis yeniden başlamıyordu** (v1.29.15): çalışan birimler yedeğe yazılıyor
+      (`services_active.txt`); önce çalışan, enabled olan ve şimdi duran birim unapply'da başlatılıyor
+      (Ubuntu 24.04 `apport`, Rocky 9 `rpcbind`).
 
 ### P2 — Dürüst rapor
 
@@ -106,6 +107,7 @@ yalnız incelemede görüldü, düzeltmeden önce yeniden üretilir. Satır numa
 ## Bilinen sınırlar
 
 - Apply'ın kurduğu paketler kalır; bu yüzden `--unapply` sonrası puan baseline'dan yüksek çıkabilir.
+- Apply'ın durdurduğu ama enabled olmayan (elle başlatılmış) servis `--unapply`'da başlatılmaz.
 - Servis kuralları yalnız apply anında kurulu paketi maskeler: **önce sıkılaştır, sonra kur.**
 - Debian 12 (ANSSI) için `--level 2|1` strict/light demek, CIS seviyesi değil.
 - Rocky/Alma CVE için OVAL değil `dnf updateinfo` kullanır (OVAL fazla sayıyor).
