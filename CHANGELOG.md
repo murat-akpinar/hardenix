@@ -220,6 +220,7 @@ The exit-code contract shipped in v1.2.1 — both READMEs and script-internals c
 - Link the ssg issues reported upstream ([608cf27](https://github.com/murat-akpinar/hardenix/commit/608cf278bc213dbd37f0afb146e2b17aaf150621))
 - Rewrite the backlog around one goal and state the known gaps ([f24d7c6](https://github.com/murat-akpinar/hardenix/commit/f24d7c6d40ed483922e13c61a061e02990e49632))
 - State that the dead-apply run added no fcontext rule ([44aa54d](https://github.com/murat-akpinar/hardenix/commit/44aa54dcbc557e902323872bd242609d36497d23))
+- Record the unapply error handling results ([5d0fbb5](https://github.com/murat-akpinar/hardenix/commit/5d0fbb5c4226ffaf6c3d701349fc8593774c1433))
 
 ### 🎨 Styling
 
