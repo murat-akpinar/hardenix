@@ -176,6 +176,7 @@ sudo drops SSH_CONNECTION, so the warning never showed. It no longer asks whethe
 - *(unapply)* Restore emptied sugroup and shadow group members ([5b1ab28](https://github.com/murat-akpinar/hardenix/commit/5b1ab28d7fd6426de3350af3b87be4c9941e7505))
 - *(unapply)* Report failed restore steps and undo what a reload leaves live ([e70f854](https://github.com/murat-akpinar/hardenix/commit/e70f8543bb13abda696208d8da4b131d19c7e489))
 - *(unapply)* Start the services the apply stopped ([fb06d1a](https://github.com/murat-akpinar/hardenix/commit/fb06d1a6a62db2d474017d5edfa142935987c1da))
+- *(scan)* Count error and unrecognized results against the score ([9b785e7](https://github.com/murat-akpinar/hardenix/commit/9b785e782a18750332757464c53a4edc057c6cad))
 
 ### 🚜 Refactor
 
@@ -222,6 +223,7 @@ The exit-code contract shipped in v1.2.1 — both READMEs and script-internals c
 - Rewrite the backlog around one goal and state the known gaps ([f24d7c6](https://github.com/murat-akpinar/hardenix/commit/f24d7c6d40ed483922e13c61a061e02990e49632))
 - State that the dead-apply run added no fcontext rule ([44aa54d](https://github.com/murat-akpinar/hardenix/commit/44aa54dcbc557e902323872bd242609d36497d23))
 - Record the unapply error handling results ([5d0fbb5](https://github.com/murat-akpinar/hardenix/commit/5d0fbb5c4226ffaf6c3d701349fc8593774c1433))
+- Record rhel as untested instead of an open item ([6ec8aa6](https://github.com/murat-akpinar/hardenix/commit/6ec8aa617308f5e359ebedacf105fd90f7ded305))
 
 ### 🎨 Styling
 
