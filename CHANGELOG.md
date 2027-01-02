@@ -173,6 +173,7 @@ sudo drops SSH_CONNECTION, so the warning never showed. It no longer asks whethe
 - *(scan)* Stop on failed steps that set -e could not catch ([f706b52](https://github.com/murat-akpinar/hardenix/commit/f706b527bde0693deb19375207e5a980e81796ce))
 - *(unapply)* Keep files added after an apply that stopped early or died ([db41b25](https://github.com/murat-akpinar/hardenix/commit/db41b25a4a9efadf66f4e9fab279b70d1b83ea76))
 - *(unapply)* Restore shells and password locks of system accounts ([13c6a42](https://github.com/murat-akpinar/hardenix/commit/13c6a42336c719c3945432957a8dfbecd67f1e84))
+- *(unapply)* Restore emptied sugroup and shadow group members ([5b1ab28](https://github.com/murat-akpinar/hardenix/commit/5b1ab28d7fd6426de3350af3b87be4c9941e7505))
 
 ### 🚜 Refactor
 
