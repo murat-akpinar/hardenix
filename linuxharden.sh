@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly SCRIPT_VERSION="1.29.11"
+readonly SCRIPT_VERSION="1.29.12"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 # How to tell the operator to re-run us. `basename "$0"` is wrong: it yields a
@@ -1634,6 +1634,53 @@ password_aging() {
     awk -F: -v OFS=: '{print $1,$4,$5,$6,$7}' /etc/shadow
 }
 
+# "name:shell:locked" per local account. Never the hash.
+account_state() {
+    local d="${1:-/etc}"
+    awk -F: -v OFS=: 'FILENAME==ARGV[1]{if ($2 ~ /^!/) locked[$1]=1; next} {print $1,$7,($1 in locked)+0}' \
+        "$d/shadow" "$d/passwd"
+}
+
+# record_accounts <dir> — shells and password locks changed since the note, as
+# "name:field:old:new". The first entry of a field wins: it is the original.
+record_accounts() {
+    local now; now=$(account_state) || return 1
+    { cat "$1/accounts_changed.txt" 2>/dev/null || true
+      awk -F: 'NR==FNR{sh[$1]=$2; lk[$1]=$3; next}
+               $1 in sh {if ($2!=sh[$1]) print $1":shell:"sh[$1]":"$2
+                         if ($3!=lk[$1]) print $1":lock:"lk[$1]":"$3}' \
+          "$1/pending_accounts.txt" <(printf '%s\n' "$now")
+    } | awk -F: '!seen[$1,$2]++' > "$1/accounts_changed.tmp" \
+        && mv "$1/accounts_changed.tmp" "$1/accounts_changed.txt"
+}
+
+# restore_accounts <backup_dir> [etc] — undoes only what the apply changed and is
+# still as it left it: a later change is the admin's. Prints how many it restored.
+restore_accounts() {
+    local d="${2:-/etc}" state user field old new cur n=0 rc=0
+    state=$(account_state "$d") || return 1
+    while IFS=: read -r user field old new; do
+        cur=$(awk -F: -v u="$user" -v f="$field" '$1==u{print "=" (f=="shell" ? $2 : $3)}' <<< "$state")
+        [[ "$cur" == "=$new" ]] || continue     # deleted or changed since
+        if [[ "$field" == shell ]]; then
+            if usermod -s "$old" "$user" >/dev/null; then n=$((n + 1)); else rc=1; fi
+        elif [[ "$old" == 0 ]]; then
+            # Nothing but "!" (Rocky: "!!") was an empty password. Ubuntu's usermod
+            # refuses to bring that back but exits 0, so it is not asked.
+            if awk -F: -v u="$user" '$1==u && $2 ~ /^!+$/{f=1} END{exit !f}' "$d/shadow"; then
+                log_warn "${user} had no password before the apply — left locked." >&2
+            elif usermod -U "$user" >/dev/null; then
+                n=$((n + 1))
+            else
+                log_error "Could not unlock the password of ${user}"
+                rc=1
+            fi
+        fi
+    done < "$1/accounts_changed.txt"
+    echo "$n"
+    return "$rc"
+}
+
 # account_perms [dir] — "mode uid:gid path" of the account files. Their content is never
 # backed up. On openSUSE the hardening turns /etc/shadow from 640 root:shadow into 0 root:root.
 account_perms() {
@@ -1789,6 +1836,7 @@ note_before() {
     fi
     if ! sugroup_exists; then : > "$dir/pending_nosugroup" || return 1; fi
     fcontext_rules > "$dir/pending_fcontext.txt" || return 1
+    (umask 077; account_state > "$dir/pending_accounts.txt") || return 1
     # Last, and in one step: its presence says the note is complete.
     cp "$2/services_enabled.txt" "$dir/pending_services.tmp" \
         && mv "$dir/pending_services.tmp" "$dir/pending_services.txt"
@@ -1812,7 +1860,10 @@ record_changes() {
         record_kernel_args "$dir" "$(cat "$dir/pending_kargs.txt")" || return 1
     fi
     record_fcontext "$dir" "$(cat "$dir/pending_fcontext.txt")" || return 1
-    rm -f "$dir/pending_services.txt" "$dir/pending_kargs.txt" "$dir/pending_fcontext.txt" "$dir/pending_nosugroup"
+    # A note left by an older version has no accounts.
+    if [[ -f "$dir/pending_accounts.txt" ]]; then record_accounts "$dir" || return 1; fi
+    rm -f "$dir/pending_services.txt" "$dir/pending_kargs.txt" "$dir/pending_fcontext.txt" \
+        "$dir/pending_nosugroup" "$dir/pending_accounts.txt"
 }
 
 # record_removed <backup_dir> [orig_dir] — the packages this apply removed, so
@@ -5038,6 +5089,16 @@ revert_hardening() {
             fi
         done < <(grep -vxFf <(password_aging) "${backup_dir}/password_aging.txt")
         log_info "Password aging restored (${aged} account(s) changed)"
+    fi
+
+    if [[ -f "${backup_dir}/accounts_changed.txt" ]]; then
+        local back
+        if back=$(restore_accounts "$backup_dir"); then
+            log_info "Account shells and password locks restored (${back} changed)"
+        else
+            log_error "Some account shells or password locks could not be restored."
+            REVERT_FAILED=true
+        fi
     fi
 
     if [[ -f "${backup_dir}/perms.jsonl" ]]; then

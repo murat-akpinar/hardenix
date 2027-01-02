@@ -428,6 +428,7 @@ altına yedek alır:
 │   ├── configs.tar.gz          # Yedeklenen tüm config dizinleri
 │   ├── absent_paths.txt        # O an var olmayan config yolları
 │   ├── password_aging.txt      # Hesap başına parola yaşı (hash yok)
+│   ├── accounts_changed.txt   # Apply'ın değiştirdiği shell ve parola kilitleri (hash yok)
 │   ├── account_perms.txt      # /etc/passwd, shadow, group izin ve sahipliği (içeriği değil)
 │   ├── perms.jsonl             # Log, boot, ev dizini nokta dosyaları ve bazı /etc izinleri
 │   ├── services_enabled.txt    # Yedek anındaki enabled servisler
@@ -457,7 +458,9 @@ SSH host private key'leri ve `sudoers` içerirler.
 - **Sonradan yaptığın değişiklikler de geri alınır.** Yedeklenen yollardaki her dosya apply öncesi içeriğine döner;
   apply'dan sonra senin yaptığın değişiklikler dahil (`/etc/fstab`, `/etc/default`, depo dosyaları). `--unapply`
   apply'ı izleyen günler için bir geri alma, aylar sonra sıkılaştırmayı kaldırma yolu değil.
-- Parola yaşı (min/max/warn/inactive gün) geri yüklenir; parolalara dokunulmaz.
+- Parola yaşı (min/max/warn/inactive gün) geri yüklenir; parolalar değiştirilmez.
+- Sıkılaştırmanın kapattığı shell'ler ve kilitlediği parolalar (sistem hesapları) geri yüklenir. Parolası boş
+  olan hesap, uyarıyla kilitli kalır.
 - Hardening'in **kaldırdığı** paketler, değiştirilmiş config dosyalarıyla birlikte yeniden kurulur.
 - Servis enable/disable durumu geri yüklenir (masked unit'ler önce unmask edilir).
 - Hardening'in **eklediği** paketler ve OpenSCAP **korunur** — `--unapply` ayarları

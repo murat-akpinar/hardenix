@@ -152,6 +152,15 @@ VM'de denenmedi: `.rpmsave` geri yüklenirken `rpm -qc` hatası (yalnız birim t
 - Ubuntu 24.04, ilk apply öldürüldü: dosya kaldı, ölen çalıştırmanın kaldırdığı yedi paket geri geldi.
 - İkisinde de, öldürme durumunda: apply öncesindeki her paket, açık servis ve config özeti geri geldi.
 
+## Sistem hesaplarının shell ve parola kilidi (v1.29.12)
+
+`--apply --level 1` öncesi iki hesap eklendi: biri shell'li ve parolalı, biri boş parolalı. Düzeltmeden önce
+`--unapply` ilkini `/sbin/nologin` ve kilitli parolayla bırakıyordu (Rocky Linux 9).
+
+Düzeltmeden sonra Rocky Linux 9 ve Ubuntu 24.04'te, hem biten (iki kez çalıştırılan) hem `kill -9` ile
+öldürülen apply'da: shell ve parola hash'lerinde apply öncesine göre tek fark boş parolaydı; o, uyarıyla
+kilitli kalıyor.
+
 ## `--unapply` sonrası ne kalıyor
 
 - Sıkılaştırmanın kurduğu paketler ve varsayılan dosyaları. Bu bilerek böyle.

@@ -41,9 +41,12 @@ yalnız incelemede görüldü, düzeltmeden önce yeniden üretilir. Satır numa
       sorgusu başarısız veya boşsa apply duruyor, `--unapply` sorgu hatasını yutmuyor.
 - [x] **`if !` / `||` içinde çağrılan fonksiyonlar tarandı** (v1.29.10): `--scan`'in Lynis/CVE katmanlarında `set -e`
       kapalıydı; `grubby`, feed `mv`, eklenen paket ve `rpm -qc` sorgusu hataları yutuluyordu.
-- [ ] **Sistem hesaplarının kapatılan shell/parolası geri gelmiyor** (`no_shelllogin_for_systemaccounts` ve benzeri).
+- [x] **Sistem hesaplarının kapatılan shell/parolası geri gelmiyordu** (v1.29.12): apply'ın değiştirdiği shell ve
+      kilit `accounts_changed.txt`'ye yazılıyor (hash yok), `--unapply` yalnız hâlâ o halde olanı geri alıyor.
+      Boş parolalı hesap bilerek kilitli kalıyor.
 - [ ] **`ensure_pam_wheel_group_empty` boşalttığı `sugroup` üyeleri geri gelmiyor:** `/etc/group` yedeklenmiyor
-      (yalnız grubu apply yarattıysa siliniyor). Kodda görüldü, VM'de denenmedi.
+      (yalnız grubu apply yarattıysa siliniyor). `ensure_shadow_group_empty` da `shadow` grubunu aynı şekilde
+      boşaltıyor (Ubuntu datastream'inde görüldü). VM'de denenmedi.
 - [ ] **Geri alma hataları yutuluyor:** servis `enable/disable/unmask` `|| true`; `revert_hardening` içindeki `< <(…)` sorgularının (servis, parola süresi) hatası kayboluyor; yedekteki `profile.yml` okunmuyor
       (`--conf` ile apply, düz `--unapply`); yarıda kesilen unapply GRUB'u yeniden üretmiyor; yalnız hardening'in
       koyduğu `sysctl` değeri reboot'a kadar canlı kalıyor.

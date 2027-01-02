@@ -171,6 +171,15 @@ A file added under `/etc/sysctl.d` after the second apply, then `--unapply`:
 - Ubuntu 24.04, first apply killed: the file stays and the seven packages the killed run removed came back.
 - Both, killed case: every package, enabled unit and config checksum from before the apply was back.
 
+## Shells and password locks of system accounts (v1.29.12)
+
+Two accounts added before `--apply --level 1`: one with a shell and a password, one with an empty password.
+Before the fix, `--unapply` left the first with `/sbin/nologin` and a locked password (Rocky Linux 9).
+
+After it, on Rocky Linux 9 and Ubuntu 24.04, both after a finished apply (run twice) and after one killed with
+`kill -9`: the only difference in shells and password hashes from before the apply was the empty password,
+which stays locked with a warning.
+
 ## What stays after `--unapply`
 
 - Packages the hardening installed, with their default files. This is deliberate.
