@@ -76,7 +76,6 @@ yalnız incelemede görüldü, düzeltmeden önce yeniden üretilir. Satır numa
       [#15585](https://github.com/ComplianceAsCode/content/issues/15585). Leap'te `sudoers_validate_passwd` `/usr/etc/sudoers`'ı
       bilmiyor. Düzelince profillerdeki hariç tutmalar kalkar.
 - [ ] **Ubuntu 26.04 profili:** SSG 0.1.83 datastream'inde profil yok.
-- [ ] **RHEL 8/9/10 doğrulaması:** abonelikli imaj gerekiyor.
 
 ### İzlenen
 
@@ -106,6 +105,7 @@ yalnız incelemede görüldü, düzeltmeden önce yeniden üretilir. Satır numa
 
 ## Bilinen sınırlar
 
+- RHEL 8/9/10 denenmedi (abonelikli imaj yok, 2027-01-02); profiller Rocky ve AlmaLinux ile ortak kodu kullanıyor.
 - Apply'ın kurduğu paketler kalır; bu yüzden `--unapply` sonrası puan baseline'dan yüksek çıkabilir.
 - Apply'ın durdurduğu ama enabled olmayan (elle başlatılmış) servis `--unapply`'da başlatılmaz.
 - Servis kuralları yalnız apply anında kurulu paketi maskeler: **önce sıkılaştır, sonra kur.**
