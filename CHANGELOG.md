@@ -175,6 +175,7 @@ sudo drops SSH_CONNECTION, so the warning never showed. It no longer asks whethe
 - *(unapply)* Restore shells and password locks of system accounts ([13c6a42](https://github.com/murat-akpinar/hardenix/commit/13c6a42336c719c3945432957a8dfbecd67f1e84))
 - *(unapply)* Restore emptied sugroup and shadow group members ([5b1ab28](https://github.com/murat-akpinar/hardenix/commit/5b1ab28d7fd6426de3350af3b87be4c9941e7505))
 - *(unapply)* Report failed restore steps and undo what a reload leaves live ([e70f854](https://github.com/murat-akpinar/hardenix/commit/e70f8543bb13abda696208d8da4b131d19c7e489))
+- *(unapply)* Start the services the apply stopped ([fb06d1a](https://github.com/murat-akpinar/hardenix/commit/fb06d1a6a62db2d474017d5edfa142935987c1da))
 
 ### 🚜 Refactor
 
