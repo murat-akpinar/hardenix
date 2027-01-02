@@ -169,6 +169,20 @@ Düzeltmeden önce `--unapply` iki grubu da boş bırakıyordu (Rocky Linux 9, U
 Düzeltmeden sonra ikisinde de, hem biten (iki kez çalıştırılan) hem grup boşaldıktan sonra `kill -9` ile
 öldürülen apply'da, `/etc/group` ve `/etc/gshadow` üyeleri apply öncesiyle aynıydı.
 
+## `--unapply` hataları ve kalıntıları (v1.29.14)
+
+Rocky Linux 9 ve Ubuntu 24.04, `config_dirs`'e bir dizin ekleyen `--conf` profiliyle iki kez
+`--apply --level 1`; sonra o dizindeki dosya değiştirildi ve `--unapply` `--conf`'suz çalıştırıldı.
+
+- İkisinde de dosya geri geldi.
+- Bir servisi disable etmeyi reddeden `systemctl` ile koşu "Revert INCOMPLETE" dedi; sonraki `--unapply --from`
+  tamamladı ve enabled servisler apply öncesiyle aynıydı.
+- Apply'ın çalışan sistemde değiştirdiği kernel ayarları (Ubuntu'da 16, Rocky'de 14 anahtar) eski değerine döndü.
+- Ubuntu: `--unapply`, `update-grub` içinde `kill -9` ile öldürüldü; sonraki koşu `grub.cfg`'yi yeniden üretti ve
+  kernel satırları eskisiyle aynıydı.
+- Reboot'a kadar kalanlar: Ubuntu'da `apport` yeniden çalışmadı, `kernel.core_pattern` `core` kaldı; Rocky'de
+  `firewalld`'nin yüklediği `nf_conntrack` modülü yüklü kaldı.
+
 ## `--unapply` sonrası ne kalıyor
 
 - Sıkılaştırmanın kurduğu paketler ve varsayılan dosyaları. Bu bilerek böyle.

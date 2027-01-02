@@ -46,9 +46,11 @@ yalnız incelemede görüldü, düzeltmeden önce yeniden üretilir. Satır numa
       Boş parolalı hesap bilerek kilitli kalıyor.
 - [x] **Boşaltılan `sugroup` ve `shadow` üyeleri geri gelmiyordu** (v1.29.13): apply'ın çıkardığı üyeler
       `groups_removed.txt`'ye yazılıyor, `--unapply` `gpasswd -a` ile geri ekliyor. Eski yedeklerde bu liste yok.
-- [ ] **Geri alma hataları yutuluyor:** servis `enable/disable/unmask` `|| true`; `revert_hardening` içindeki `< <(…)` sorgularının (servis, parola süresi) hatası kayboluyor; yedekteki `profile.yml` okunmuyor
-      (`--conf` ile apply, düz `--unapply`); yarıda kesilen unapply GRUB'u yeniden üretmiyor; yalnız hardening'in
-      koyduğu `sysctl` değeri reboot'a kadar canlı kalıyor.
+- [x] **Geri alma hataları yutuluyordu** (v1.29.14): servis enable/disable hatası artık "Revert INCOMPLETE";
+      parola süresi ve paket sorgusu hatası yakalanıyor; `--conf`'suz `--unapply` yedekteki `profile.yml`'yi okuyor;
+      yarıda ölen unapply GRUB'u yeniden üretiyor; apply'ın değiştirdiği canlı `sysctl` değerleri geri yazılıyor.
+- [ ] **Apply'ın durdurduğu servis yeniden başlamıyor** (Ubuntu 24.04'te görüldü): config geri dönünce `apport`
+      "enabled" sayılıyor, başlatılmıyor; `kernel.core_pattern` reboot'a kadar `core` kalıyor.
 
 ### P2 — Dürüst rapor
 
